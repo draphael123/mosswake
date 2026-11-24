@@ -515,8 +515,8 @@ export function createView(canvas) {
       m.root.position.set(k.x, k.y, 0); world.add(m.root); dyn.pickups.push({ i, k, m });
     });
     dyn.moteList = moteList;
-    dyn.motes = new THREE.InstancedMesh(M.geo.octa, M.glowing(0xe6ff7a, 2.2), moteList.length); dyn.motes.frustumCulled = false; world.add(dyn.motes);
-    dyn.moteGlow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: M.haloTexture(), color: 0xd8ff6a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), moteList.length);
+    dyn.motes = new THREE.InstancedMesh(M.geo.octa, M.glowing(0xffe07a, 2.2), moteList.length); dyn.motes.frustumCulled = false; world.add(dyn.motes);
+    dyn.moteGlow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: M.haloTexture(), color: 0xffd76a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), moteList.length);
     dyn.moteGlow.frustumCulled = false; world.add(dyn.moteGlow);
     L.enemies.forEach((e) => { const m = M.makeEnemy(e.type); m.kind = e.type; world.add(m.root); dyn.enemies.push(m); m.rotY = Math.PI; });
     L.bounces.forEach((b) => { const m = M.makeBouncer(); m.root.position.set(b.x, b.y, 0); m.squash = 0; world.add(m.root); dyn.bouncers.push(m); });
@@ -604,7 +604,7 @@ export function createView(canvas) {
       }
       case 'pickup':
         if (e.kind !== 'mote') heroes[s.lead].cheer = 0.7;
-        if (e.kind === 'mote') burst('spark', e.x, e.y, 3, { color: 0xe6ff7a, power: 0.6 });
+        if (e.kind === 'mote') burst('spark', e.x, e.y, 3, { color: 0xffe07a, power: 0.6 });
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
@@ -657,10 +657,47 @@ export function createView(canvas) {
     M.poseHero(m, st);
     // An authored rig, when there is one, replaces the built body; the slash arc and ward stay.
     const useRig = options.rigs && hasRig(m.kind);
-    if (useRig && !m.authored) { m.authored = spawnRig(m.kind); m.root.add(m.authored.root); }      // (m.rig is already the built model's own inner group)
+    if (useRig && !m.authored) { m.authored = spawnRig(m.kind); dressHero(m); m.root.add(m.authored.root); }      // (m.rig is already the built model's own inner group)
     m.spin.visible = !useRig; if (m.authored) m.authored.root.visible = useRig;
     if (useRig) rigHero(m, st, dt);
   }
+  // ------------------------------------------------ our own touches on the rigs
+  // Every goblin wears the gang's red mask; every lantern-lighter carries a little lantern.
+  const bit = (geo, material, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, material); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = true; return m; };
+  const RED = M.material(0xb8281e, { roughness: 0.9 }), IRON = M.material(0x8a929c, { metalness: 0.6, roughness: 0.4 }), BONE = M.material(0xe9dfc0, { roughness: 0.6 });
+  function dressGoblin(rig, type, built, H) {
+    const band = new THREE.Group();
+    band.add(bit(M.geo.cyl, RED, 0.2 * H, 0.075 * H, 0.2 * H));
+    const knot = bit(M.geo.cone, RED, 0.05 * H, 0.2 * H, 0.03 * H, 0, 0, 1.9); knot.position.set(-0.24 * H, -0.02 * H, 0.04 * H); band.add(knot);
+    const knot2 = bit(M.geo.cone, RED, 0.04 * H, 0.16 * H, 0.03 * H, 0, 0, 2.4); knot2.position.set(-0.22 * H, -0.06 * H, -0.03 * H); band.add(knot2);
+    for (const z of [0.07, -0.07]) { const eye = bit(M.geo.sphere, M.glowing(0xffe36a, 2.4), 0.03 * H, 0.03 * H, 0.03 * H); eye.position.set(0.19 * H, 0.005 * H, z * H); band.add(eye); }
+    rig.attach('Head', band, [0.01 * H, 0.8 * H, 0]);
+    const hood = (hex) => rig.attach('Head', bit(M.geo.cone, M.material(hex, { roughness: 1 }), 0.19 * H, 0.34 * H, 0.19 * H, 0, 0, 0.35), [-0.05 * H, 1.02 * H, 0]);
+    if (type === 'rogue') { hood(0x3a2a4a); for (const z of [0.3, -0.3]) rig.attach(z > 0 ? 'ArmL' : 'ArmR', bit(M.geo.cone, IRON, 0.03 * H, 0.3 * H, 0.012 * H, 0, 0, -1.4), [0.3 * H, 0.42 * H, z * H]); }
+    else if (type === 'archer') { hood(0x33452a); if (built.bow) { const bow = built.bow.clone(); bow.scale.setScalar(1.05); rig.root.add(bow); bow.position.set(0.34, 0.66, 0.06); } }
+    else if (type === 'bruiser' || type === 'gknight') {
+      if (type === 'gknight') rig.attach('Head', bit(M.geo.dome, IRON, 0.215 * H, 0.2 * H, 0.215 * H), [0, 0.84 * H, 0]);
+      for (const x of type === 'gknight' ? [0] : [-0.1, 0.02, 0.14]) rig.attach('Head', bit(M.geo.cone, type === 'gknight' ? RED : BONE, 0.035 * H, (type === 'gknight' ? 0.3 : 0.2) * H, 0.035 * H), [x * H, (type === 'gknight' ? 1.12 : 1.0) * H, 0]);
+      if (built.shield) { const sh = built.shield.clone(); sh.scale.setScalar(type === 'gknight' ? 1.25 : 1.1); rig.root.add(sh); sh.position.set(0.5, 0.42 * H, 0.14); }
+    } else if (type === 'footpad') rig.attach('ArmR', bit(M.geo.cyl, M.material(0x7a5a36), 0.035 * H, 0.34 * H, 0.035 * H, 0, 0, -0.5), [0.2 * H, 0.42 * H, -0.36 * H]);
+  }
+  function dressHero(m) {
+    const rig = m.authored, lamp = new THREE.Group();
+    lamp.add(bit(M.geo.sphere, M.glowing(0xffc46a, 2.8), 0.055, 0.065, 0.055));
+    const cap = bit(M.geo.cone, M.material(0x2a2d33, { metalness: 0.6 }), 0.07, 0.06, 0.07); cap.position.y = 0.09; lamp.add(cap);
+    const foot = bit(M.geo.cyl, M.material(0x2a2d33, { metalness: 0.6 }), 0.06, 0.02, 0.06); foot.position.y = -0.07; lamp.add(foot);
+    M.halo(lamp, 0xffc46a, 0.9, 0.55);
+    rig.attach('hips', lamp, [0.1, 0.56, 0.24]);
+    if (m.kind === 'knight') {
+      rig.tintPart(/Cape/, 0xd0402c);
+      rig.attach('head', bit(M.geo.cone, M.material(0xd0402c), 0.07, 0.42, 0.05, 0, 0, 0.9), [-0.2, 1.7, 0]);
+      rig.attach('chest', bit(M.geo.octa, M.material(0xe3bb4e, { metalness: 0.6, roughness: 0.35 }), 0.02, 0.09, 0.09), [0.27, 0.98, 0]);      // a gold lantern badge
+    } else {
+      rig.tintPart(/Cape/, 0x2aa198);
+      m.spark = new THREE.Group(); m.spark.add(bit(M.geo.sphere, M.glowing(0x9fefff, 3), 0.045, 0.045, 0.045)); M.halo(m.spark, 0x7fe9ff, 0.8, 0.6); rig.root.add(m.spark);   // her familiar spark
+    }
+  }
+
   const vineAim = new THREE.Vector3();
   // Pick the clip for what the hero is doing and show only what they hold.
   function rigHero(m, st, dt) {
@@ -687,6 +724,7 @@ export function createView(canvas) {
     }
     m.lastAnim = a;
     g.update(dt);
+    if (m.spark) m.spark.position.set(Math.cos(st.time * 2.3) * 0.55, 1.15 + Math.sin(st.time * 3.1) * 0.3, Math.sin(st.time * 2.3) * 0.55);
     if (vine) {      // both hands up on the rope, one above the other
       const at = (up) => vineAim.set(m.root.position.x - Math.sin(th) * up, m.root.position.y + grip + Math.cos(th) * up, m.root.position.z);
       g.reach(['upperarml', 'lowerarml', 'wristl'], at(0.16)); g.reach(['upperarmr', 'lowerarmr', 'wristr'], at(0));
@@ -749,7 +787,7 @@ export function createView(canvas) {
         drawHero(m, a.x, a.y, who === 'mage' ? -0.45 : 0, a.face ?? 1, { anim: a.anim || 'idle', phase: a.phase || 0, time, dt, vx: a.vx || 0, vy: a.vy || 0, run: 7, attack: a.attack || 0, theta: 0, omega: 0, weapon: a.weapon || 0, shield: 0, land: a.land || 0 }, dt, a.turn ?? null, a.spin || 0);
       }
       const g = dyn.introGob;
-      if (!g.rig && options.rigs && hasRig('goblin')) { g.rig = spawnRig('goblin'); world.add(g.rig.root); }
+      if (!g.rig && options.rigs && hasRig('goblin')) { g.rig = spawnRig('goblin'); dressGoblin(g.rig, 'footpad', g, 1.2); world.add(g.rig.root); }
       const useRig = !!g.rig && options.rigs, body = useRig ? g.rig.root : g.root;
       g.root.visible = false; if (g.rig) g.rig.root.visible = false;
       body.visible = !!I.goblin.visible;
@@ -764,7 +802,7 @@ export function createView(canvas) {
     // Where an authored rig exists (and is switched on) it stands in for the built-in model.
     s.enemies.forEach((e, i) => {
       const m = dyn.enemies[i], d = dyn.dying[i], vr = RIG_FOR[e.type];
-      if (!m.rig && options.rigs && vr && hasRig(vr.rig)) { m.rig = spawnRig(vr.rig, vr); m.rig.root.visible = false; world.add(m.rig.root); }
+      if (!m.rig && options.rigs && vr && hasRig(vr.rig)) { m.rig = spawnRig(vr.rig, vr); dressGoblin(m.rig, e.type, m, vr.height); m.rig.root.visible = false; world.add(m.rig.root); }
       const useRig = !!m.rig && options.rigs, body = useRig ? m.rig.root : m.root;
       (useRig ? m.root : m.rig ? m.rig.root : body).visible = useRig ? false : m.rig ? false : body.visible;
       if (!e.alive) {

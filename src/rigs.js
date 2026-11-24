@@ -98,6 +98,15 @@ export function spawnRig(name, variant = {}) {
       cur = a; curState = state + (restart ? '*' : '');
     },
     hold(key, on) { if (props[key]) props[key].visible = !!on; },
+    // Fix something of our own to a bone. `at` is where it sits on the standing model, in game units
+    // from the feet (x forward, y up). Must be called straight after spawning, before any animation.
+    attach(bone, obj, at) {
+      root.add(obj); obj.position.set(at[0], at[1], at[2]);
+      if (!bones[bone]) return obj;
+      root.updateWorldMatrix(true, true); bones[bone].attach(obj);
+      return obj;
+    },
+    tintPart(match, hex) { inner.traverse((o) => { if (o.isMesh && match.test(o.name) && o.material.color) o.material.color.setHex(hex); }); },
     // Turn a chain of bones (shoulder, elbow, wrist) so the limb points at a spot in the world. Call after update().
     reach(names, target) {
       for (let i = 0; i < names.length - 1; i++) {

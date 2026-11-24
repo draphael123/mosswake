@@ -137,3 +137,10 @@ Each level has one mechanic of its own, its own look and light, a new enemy, and
 - Three moonstones per level, placed in the level; no bonus hollows in levels 2 to 5.
 - Vine tips catch from a little further away (kinder to near misses).
 - Settings > Gameplay > All levels open unlocks every stop on the map for testing.
+
+## Cohesion and "our own" touches (2026-11-24)
+
+- Every goblin type that walks on two legs uses the same rigged goblin at its own size and tint (footpad, rogue, brute, crossbow, knight); spiders, frogs, the drifter and the bosses are built from shapes.
+- The gang's mark: every goblin wears a red mask with a knotted tail and glowing yellow eyes. Rogues add a hood and daggers, the crossbow goblin a hood, the brute bone spikes and a spiked shield, the knight an iron helm with a red crest.
+- The lantern-lighters' mark: both heroes carry a small lit lantern at the hip. The knight has a red cape, a red plume and a gold badge; the mage has a teal cape and a familiar spark that circles her.
+- One palette: gold for rewards (motes are now gold), blue for magic, orange for danger. Menus use one storybook typeface.

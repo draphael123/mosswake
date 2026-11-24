@@ -6,9 +6,19 @@ import { createInput, ACTIONS, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, keyName
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
 
-const STORE = 'mosswake.settings.v1';
+const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 const NAMES = { knight: 'Sir Corwin', mage: 'Tansy' };
 const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// The road through the forest. Only stops with a `build` exist yet; the rest
+// are drawn on the map as dark lanterns so the shape of the journey shows.
+const STOPS = [
+  { id: 'forest', name: 'The Lantern Road', x: 250, y: 640, build: buildForest },
+  { id: 'camp', name: 'Bandit Camp', x: 560, y: 500 },
+  { id: 'oak', name: 'The Hollow Oak', x: 850, y: 640 },
+  { id: 'reach', name: 'Withered Reach', x: 1130, y: 420 },
+  { id: 'keep', name: 'Lantern Keep', x: 1390, y: 270 },
+];
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
@@ -26,7 +36,12 @@ function loadSettings() {
 const settings = loadSettings();
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* ignore */ } };
 
-const level = buildForest();
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch { progress = {}; }
+const saveProgress = () => { try { localStorage.setItem(SAVE, JSON.stringify(progress)); } catch { /* ignore */ } };
+const hasProgress = () => Object.keys(progress).length > 0;
+
+let level = buildForest(), stop = STOPS[0];
 const view = createView(document.getElementById('view'));
 const input = createInput(settings);
 const audio = createAudio(settings);
@@ -34,11 +49,18 @@ const ui = createUI(document.getElementById('ui'), (n) => audio.sfx(n));
 view.setLevel(level);
 const applyDisplay = () => view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom });
 applyDisplay();
-const newSim = () => createSim(level, { lives: settings.lives || Infinity });
+
+// A run starts knowing which moonstones were already found on earlier runs.
+function newSim() {
+  const s = createSim(level, { lives: settings.lives || Infinity });
+  const found = progress[level.id]?.stones || [];
+  level.pickups.forEach((k, i) => { if (k.type === 'moonstone' && found[k.id]) { s.stones[k.id] = true; s.taken[i] = true; } });
+  return s;
+}
 
 let sim = newSim();
-let state = 'title';            // title | starting | play | paused | results
-let time = 0, acc = 0, resultsT = -1, moteStreak = 0, moteAt = 0;
+let state = 'title';            // title | starting | map | play | paused | results
+let time = 0, acc = 0, resultsT = -1, moteStreak = 0, moteAt = 0, mapAt = 0;
 const blocked = new Set();
 const debug = { freeze: false };
 
@@ -47,12 +69,17 @@ const bar = (n) => `◂ ${'●'.repeat(n)}${'○'.repeat(10 - n)} ▸`;
 const footNav = () => `${input.device === 'gamepad' ? 'D-pad' : '↑ ↓'} choose · ${input.name('jump')} select · ${input.name('roll')} back`;
 
 function titleMenu() {
-  state = 'title'; ui.showHud(false); ui.hint(''); ui.card(''); ui.skip('');
+  state = 'title'; ui.showHud(false); ui.hint(''); ui.map(null);
   audio.music('title');
-  ui.menu({ big: true, clear: true, title: 'Mosswake', sub: 'A tale of two lantern-lighters', foot: footNav(), items: [
-    { label: 'Begin', act: () => { ui.closeMenu(); ui.fade(true); state = 'starting'; setTimeout(() => { begin(); ui.fade(false); }, 450); } },
+  const items = [
+    { label: hasProgress() ? 'Continue' : 'Begin', act: openMap },
     { label: 'Settings', act: () => settingsMenu(titleMenu) },
-  ] });
+  ];
+  if (hasProgress()) items.push({ label: 'Start over', act: () => ui.menu({ title: 'Start over?', sub: 'Every lantern goes dark again', back: titleMenu, start: 1, items: [
+    { label: 'Yes, erase my progress', act: () => { progress = {}; saveProgress(); sim = newSim(); titleMenu(); ui.toast('Progress erased'); } },
+    { label: 'No, keep it', act: titleMenu },
+  ] }) });
+  ui.menu({ logo: true, clear: true, side: true, sub: 'A lantern-lighter’s road', foot: footNav(), items });
 }
 
 // A setting that steps through a fixed list of values.
@@ -117,6 +144,7 @@ function pauseMenu() {
     { label: 'Resume', act: resume },
     { label: 'Settings', act: () => settingsMenu(pauseMenu) },
     { label: 'Restart level', act: () => begin() },
+    { label: 'Back to the map', act: openMap },
     { label: 'Quit to title', act: () => { sim = newSim(); view.cam.snap = true; titleMenu(); } },
   ] });
 }
@@ -125,40 +153,98 @@ function swallow() { for (const a of ACTIONS) blocked.add(a); input.settle(); }
 
 function resultsMenu() {
   state = 'results'; ui.hint('');
-  const won = sim.mode === 'complete', t = Math.floor(sim.time), stones = sim.stones.filter(Boolean).length;
+  const won = sim.mode === 'complete', stones = sim.stones.filter(Boolean).length, best = progress[level.id]?.best;
   ui.menu({
     title: won ? 'The lantern burns again' : 'The forest goes dark', clear: won, top: won,
     body: won
-      ? `Time <b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b> &nbsp;·&nbsp; Motes <b>${sim.motes} / ${sim.motesTotal}</b><br>Moonstones <b>${stones} / ${level.stones}</b> &nbsp;·&nbsp; Falls <b>${sim.deaths}</b>${stones === level.stones ? '<br>Every secret of the Mosswake found.' : '<br>The forest is still keeping secrets.'}`
+      ? `Time <b>${ui.clock(sim.time)}</b>${best !== undefined && Math.floor(best) === Math.floor(sim.time) ? ' (best)' : ''} &nbsp;·&nbsp; Motes <b>${sim.motes} / ${sim.motesTotal}</b><br>Moonstones <b>${stones} / ${level.stones}</b> &nbsp;·&nbsp; Falls <b>${sim.deaths}</b>`
       : 'Corwin and Tansy are lost among the trees.',
     foot: footNav(),
-    items: [{ label: won ? 'Play again' : 'Try again', act: () => begin() }, { label: 'Title', act: () => { sim = newSim(); view.cam.snap = true; titleMenu(); } }],
+    items: won ? [{ label: 'Onward', act: openMap }, { label: 'Play again', act: () => begin() }] : [{ label: 'Try again', act: () => begin() }, { label: 'Back to the map', act: openMap }],
   });
+}
+
+// -------------------------------------------------------------- world map
+const stopState = (i) => (progress[STOPS[i].id]?.done ? 'lit' : i === 0 || progress[STOPS[i - 1].id]?.done ? 'open' : 'locked');
+function stopInfo(i) {
+  const st = STOPS[i], rec = progress[st.id], state = stopState(i);
+  if (!st.build) return state === 'locked' ? 'The road ahead is dark. Light the lantern before it first.' : 'This stretch of the road has not been built yet.';
+  if (!rec) return 'Not yet travelled.';
+  const stones = (rec.stones || []).filter(Boolean).length;
+  return `${rec.done ? `Best time <b>${ui.clock(rec.best)}</b> &nbsp;·&nbsp; ` : ''}Most motes <b>${rec.motes || 0}</b> &nbsp;·&nbsp; Moonstones <b>${'☾'.repeat(stones)}${'·'.repeat(3 - stones)}</b>`;
+}
+function percent() {
+  const built = STOPS.filter((s) => s.build);
+  let got = 0;
+  for (const s of built) { const r = progress[s.id]; if (r?.done) got += 1; got += (r?.stones || []).filter(Boolean).length; }
+  return Math.round((got / (built.length * 4)) * 100);
+}
+function drawMapScreen() {
+  ui.map({
+    at: mapAt, percent: percent(),
+    nodes: STOPS.map((s, i) => ({ name: s.name, x: s.x, y: s.y, state: stopState(i), info: stopInfo(i) })),
+    foot: `${input.device === 'gamepad' ? 'D-pad' : '← →'} travel · ${input.name('jump')} enter · ${input.name('roll')} title`,
+  }, (i) => { if (i === mapAt) enterStop(); else { mapAt = i; audio.sfx('menu_move'); drawMapScreen(); } });
+}
+function openMap() {
+  ui.closeMenu(); ui.showHud(false); ui.hint('');
+  state = 'map'; audio.duck(1); audio.music('title'); input.settle();
+  sim = newSim(); view.cam.snap = true;
+  drawMapScreen();
+}
+function enterStop() {
+  const st = STOPS[mapAt], s = stopState(mapAt);
+  if (s === 'locked') { audio.sfx('menu_back'); ui.toast('The road there is still dark', 1.8); return; }
+  if (!st.build) { audio.sfx('menu_back'); ui.toast('That stretch of the road is not built yet', 2.2); return; }
+  audio.sfx('menu_select'); stop = st;
+  ui.fade(true); state = 'starting';
+  setTimeout(() => { ui.map(null); begin(); ui.fade(false); }, 450);
+}
+function updateMap(p) {
+  if (p.right || p.up) { if (mapAt < STOPS.length - 1) { mapAt++; audio.sfx('menu_move'); drawMapScreen(); } }
+  else if (p.left || p.down) { if (mapAt > 0) { mapAt--; audio.sfx('menu_move'); drawMapScreen(); } }
+  else if (p.confirm) enterStop();
+  else if (p.back || p.pause) { audio.sfx('menu_back'); ui.map(null); titleMenu(); }
 }
 
 function begin() {
   sim = newSim();
-  ui.closeMenu(); ui.card(''); ui.skip(''); ui.showHud(true);
+  ui.closeMenu(); ui.map(null); ui.showHud(true);
   state = 'play'; acc = 0; resultsT = -1; view.cam.snap = true; swallow();
   audio.duck(1); audio.music('forest');
+}
+
+function recordWin() {
+  const r = progress[level.id] || (progress[level.id] = { stones: [] });
+  r.done = true;
+  r.best = r.best === undefined ? sim.time : Math.min(r.best, sim.time);
+  r.motes = Math.max(r.motes || 0, sim.motes);
+  saveProgress();
+}
+function recordStones() {
+  const r = progress[level.id] || (progress[level.id] = { stones: [] });
+  sim.stones.forEach((on, i) => { if (on) r.stones[i] = true; });
+  saveProgress();
 }
 
 // ------------------------------------------------------------------ hints
 const kbd = (a) => `<kbd>${input.name(a)}</kbd>`;
 const HINTS = [
-  [0, 12, () => `Move ${kbd('left')}${kbd('right')} &nbsp; Jump ${kbd('jump')}`],
-  [12.5, 23, () => `Jump on a goblin, or roll through it with ${kbd('roll')}`],
-  [29, 37, () => `A sword lasts two blows. Swing with ${kbd('attack')}`],
-  [39.5, 48, () => 'A bruiser\'s spikes shrug off stomps and rolls. Use the blade, or jump clear'],
+  [0, 11, () => `Move ${kbd('left')}${kbd('right')} &nbsp; Jump ${kbd('jump')} &nbsp; Hold ${kbd('roll')} to run`],
+  [12.5, 23, () => `Jump on a goblin, or tap ${kbd('roll')} on the move to roll through it`],
+  [25, 30, () => `Hold ${kbd('roll')} beside a keg to lift it. Let go to throw; ${kbd('up')} lobs it, ${kbd('down')} sets it down`],
+  [30.5, 37, () => `A sword lasts two blows. Swing with ${kbd('attack')}`],
+  [39.5, 48, () => 'A bruiser\'s spikes shrug off stomps and rolls. Use a blade or a keg, or jump clear'],
   [55, 64, () => `Swap heroes with ${kbd('swap')}. Tansy jumps higher and floats`],
   [65.5, 72, () => `Leap to the vine. ${kbd('left')}${kbd('right')} swing, ${kbd('jump')} lets go`],
   [90.5, 96.5, () => 'Red caps throw you high'],
-  [134, 143.4, () => `Brambles give way to a roll ${kbd('roll')}`, 3],
+  [134, 143.4, () => `Brambles give way to a roll or a thrown keg`, 3],
   [149.5, 155, () => 'A lit lantern is where you return to'],
   [155.5, 160, () => 'A shield soaks two hits, then breaks'],
   [161, 168, () => 'Crossbowmen shoot on sight. Stomp them, or cut the bolt from the air'],
   [203.5, 212, () => 'A shrine calls back a lost companion'],
   [221, 224, () => 'Withered vines will not hold for long'],
+  [279, 284, () => 'A keg thrown along the ground bowls through a whole gang'],
 ];
 function updateHint() {
   if (state !== 'play' || sim.mode !== 'play') return ui.hint('');
@@ -179,15 +265,20 @@ function handle(e) {
   switch (e.type) {
     case 'jump': audio.sfx(e.vine ? 'vine_grab' : 'jump', { vol: 0.6, rate: sim.lead === 'mage' ? 1.18 : 1 }); break;
     case 'land': audio.sfx('land', { vol: e.hard ? 1 : 0.6 }); break;
+    case 'step': audio.sfx('land', { vol: e.fast ? 0.22 : 0.14, rate: (sim.lead === 'mage' ? 1.9 : 1.55) + Math.random() * 0.2, gap: 0.08 }); break;
     case 'roll': audio.sfx('roll', { vol: 0.7 }); break;
     case 'bounce': audio.sfx('bounce'); break;
+    case 'lift': audio.sfx('vine_grab', { rate: 0.8 }); break;
+    case 'throw': audio.sfx('sword_swing', { rate: e.soft ? 0.5 : 0.7, vol: e.soft ? 0.4 : 1 }); break;
+    case 'kegLand': audio.sfx('land', { rate: 0.7 }); break;
+    case 'kegBreak': audio.sfx('bramble_break', { vol: near(e.x) }); break;
     case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'hurt', { rate: 1.15 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); break;
     case 'swing': audio.sfx('sword_swing'); break;
     case 'cast': audio.sfx('staff_cast'); break;
     case 'weaponBreak': audio.sfx('weapon_break'); ui.toast(e.who === 'knight' ? 'The sword shatters' : 'The staff burns out', 1.6); break;
     case 'pickup':
       if (e.kind === 'mote') { moteStreak = time - moteAt < 0.7 ? Math.min(12, moteStreak + 1) : 0; moteAt = time; audio.sfx('mote', { rate: 2 ** (moteStreak / 12), vol: 0.55, gap: 0.03, vary: 0 }); }
-      else if (e.kind === 'moonstone') { audio.sfx('moonstone'); ui.toast('A moonstone!'); }
+      else if (e.kind === 'moonstone') { audio.sfx('moonstone'); ui.toast('A moonstone!'); recordStones(); }
       else audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
     case 'life': audio.sfx('extra_life'); ui.toast('One more life'); break;
@@ -210,7 +301,7 @@ function handle(e) {
     case 'doorShut': ui.toast('This hollow is spent', 1.6); break;
     case 'bonusClear': audio.sfx('bonus_clear'); break;
     case 'tick': audio.sfx('timer_tick'); break;
-    case 'complete': audio.music('complete', false); resultsT = 4.2; break;
+    case 'complete': audio.music('complete', false); recordWin(); resultsT = 4.2; break;
   }
 }
 
@@ -236,6 +327,7 @@ function frame(now) {
   if (input.takeAnyPress()) audio.unlock();
 
   if (ui.menuOpen) ui.nav(p);
+  else if (state === 'map') updateMap(p);
   else if (state === 'play') {
     if (p.pause && sim.mode === 'play') pauseMenu();
     else if (!debug.freeze) {
@@ -256,7 +348,7 @@ function frame(now) {
   updateHint();
   ui.showHud(state === 'play' || state === 'paused' || state === 'results');
   ui.hud(sim, settings); ui.update(dt); audio.update(dt);
-  view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' });
+  if (state !== 'map') view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' });
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && sim.mode === 'play') pauseMenu(); last = performance.now(); });
@@ -269,8 +361,8 @@ requestAnimationFrame(frame);
 // Hooks for testing from the console without the real-time loop.
 window.mosswake = {
   debug, view, level,
-  get sim() { return sim; }, get state() { return state; },
-  begin, titleMenu, resultsMenu,
+  get sim() { return sim; }, get state() { return state; }, get progress() { return progress; },
+  begin, titleMenu, resultsMenu, openMap,
   warp(x, y) { Object.assign(sim.p, { x, y, px: x, py: y, vx: 0, vy: 0, safeX: x, safeY: y, vine: -1 }); view.cam.snap = true; },
   step(n = 1, inp = {}) { for (let i = 0; i < n; i++) { step(sim, inp); for (const e of sim.events) handle(e); sim.events.length = 0; } },
   draw(dt = 1 / 60) { time += dt; ui.hud(sim, settings); updateHint(); view.draw(sim, 1, dt, time, { title: state === 'title' }); },

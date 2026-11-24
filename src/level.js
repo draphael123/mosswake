@@ -18,6 +18,8 @@ export function buildForest() {
   const brambles = [];
   const doors = [];
   const decorTrunks = [];
+  const items = [];
+  const keg = (x, y) => items.push({ type: 'keg', x, y });
 
   const ground = (x0, x1, top, bottom = DEEP) => solids.push({ x0, x1, y0: bottom, y1: top, kind: 'ground' });
   const branch = (x0, x1, top) => {
@@ -54,6 +56,7 @@ export function buildForest() {
   moteLine(6, 12, 1.2, 4);
   walker('footpad', 18, 0, 14, 23);
   moteArc(22, 27, 2.2, 1.2, 4);
+  keg(27.5, 1.5);
   pickups.push({ type: 'weapon', x: 33, y: 2.9 });
   walker('footpad', 39, 1.5, 36, 42);
   walker('bruiser', 44, 1.5, 42, 46);
@@ -66,6 +69,7 @@ export function buildForest() {
   moteArc(71.5, 81, 4.2, -0.9, 6);
   walker('footpad', 88, 1, 84, 92);
   walker('footpad', 97, 1, 95, 99.5, 1);
+  keg(84.5, 1);
   bounces.push({ x: 93.5, y: 1 });
   moteLine(93.5, 93.5, 4, 1); mote(93.5, 5.5); mote(93.5, 7);
   branch(85, 91.5, 6.5);
@@ -85,6 +89,7 @@ export function buildForest() {
   branch(138.5, 146.5, 6);
   walker('bruiser', 128, 0, 120, 136);
   moteLine(118, 126, 1.2, 5);
+  keg(118.5, 0);
   bounces.push({ x: 140.8, y: 0 });
   brambles.push({ x0: 143.6, x1: 145.4, y0: 0, y1: 3.6 });
   doors.push({ id: 'b1', x: 146.7, y: 0, zone: 'b1' });
@@ -96,6 +101,7 @@ export function buildForest() {
   walker('footpad', 164, 8, 159, 167);
   enemies.push({ type: 'archer', x: 171, y: 8 });
   moteLine(154, 158, 9.2, 3);
+  keg(150, 8);
 
   // D: the ravine. Vines in a chain, then vines that wither in the hand.
   vine(179.2, 18.5, 7.5);
@@ -115,6 +121,7 @@ export function buildForest() {
 
   // E: far bank, the second secret, the descent
   pickups.push({ type: 'weapon', x: 243, y: 7.4 });
+  keg(241, 6);
   walker('bruiser', 250, 6, 245.5, 256);
   glider(259.3, 8.0);
   glider(262.8, 10.6);
@@ -124,6 +131,8 @@ export function buildForest() {
   moteLine(264, 268, 5.2, 3);
   enemies.push({ type: 'archer', x: 276, y: 2 });
   pickups.push({ type: 'shield', x: 281, y: 1.4 });
+  keg(279.5, 0);
+  keg(300.5, 0);
   for (let i = 0; i < 5; i++) walker('footpad', 287 + i * 2.4, 0, 283, 300, -1);
   moteLine(286, 298, 1.2, 7);
   branch(303, 309, 3);
@@ -172,6 +181,6 @@ export function buildForest() {
 
   return {
     name: 'The Mosswake', spawn: { x: 5, y: 0 }, zones, solids, pickups, enemies, vines, bounces,
-    brambles, doors, checkpoints, shrines, goal, decorTrunks, stones: 3,
+    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, stones: 3, id: 'forest', campfire: { x: 8.4, y: 0 },
   };
 }

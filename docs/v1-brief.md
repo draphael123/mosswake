@@ -82,3 +82,7 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 
 - **Story intro removed** at his request ("not really relevant"): Begin goes straight into the level.
 - Fixed limbs that were drawn far too short, which left heroes' and bandits' arms and legs looking detached, most visibly in the dance.
+- **Run, roll and lift on one button** (asked for 11-24): hold it to run (knight 9.8, mage 8.2, against 7.5 and 6.3 walking), tap it on the move to roll, hold it beside a keg to lift the keg and let go to throw. Up lobs the keg, down sets it down. A thrown keg fells anything including bruisers and breaks brambles; one that lands rolling bowls through up to five small bandits.
+- **World map** (asked for 11-24): a road of five lanterns. Only The Lantern Road is built; the other four stops are drawn dark and say so when selected. Progress (lantern lit, best time, most motes, moonstones) is saved in the browser, and found moonstones stay found.
+- **Title screen** rebuilt (asked for 11-24): close camera on the heroes by a campfire at the forest edge, with a proper logo; Continue / Start over appear once there is progress.
+- Footstep sounds and running dust.

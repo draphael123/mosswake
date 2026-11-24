@@ -353,6 +353,8 @@ export function createView(canvas) {
     L.doors.forEach((d) => { const m = M.makeDoor(d.exit); m.root.position.set(d.x, d.y, 0); world.add(m.root); dyn.doors.push(m); });
     L.checkpoints.forEach((c) => { const m = M.makeLantern(false); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.lanterns.push(m); });
     L.shrines.forEach((c) => { const m = M.makeShrine(); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.shrines.push(m); });
+    dyn.items = (L.items || []).map(() => { const m = M.makeKeg(); world.add(m.root); return m; });
+    if (L.campfire) { dyn.fire = M.makeCampfire(); dyn.fire.root.position.set(L.campfire.x, L.campfire.y, -1.1); world.add(dyn.fire.root); }
     dyn.goal = M.makeLantern(true); dyn.goal.root.position.set(L.goal.x, L.goal.y, 0); world.add(dyn.goal.root);
     for (let i = 0; i < 14; i++) {
       const m = new THREE.Mesh(M.geo.sphere, M.glowing(0x7fe9ff, 2.8)); m.visible = false; world.add(m);
@@ -368,6 +370,11 @@ export function createView(canvas) {
       case 'jump': if (!e.vine) burst('dust', e.x, e.y + 0.1, 4, { up: true }); break;
       case 'land': burst('dust', e.x, e.y + 0.1, e.hard ? 10 : 5, { up: true, spread: 0.8 }); if (e.hard) cam.shake = 0.18; break;
       case 'roll': burst('dust', e.x, e.y + 0.15, 6, { up: true }); break;
+      case 'step': if (e.fast) burst('dust', e.x - s.p.face * 0.3, e.y + 0.08, 2, { up: true, power: 0.6 }); break;
+      case 'lift': burst('dust', e.x, e.y + 0.1, 5, { up: true }); break;
+      case 'throw': if (!e.soft) burst('dust', e.x, e.y, 3); break;
+      case 'kegLand': burst('dust', e.x, e.y + 0.1, 6, { up: true }); break;
+      case 'kegBreak': burst('bone', e.x, e.y, 18, { color: 0x9a6a3a, power: 1.2 }); burst('dust', e.x, e.y, 8); cam.shake = Math.max(cam.shake, 0.2); break;
       case 'bounce': { const i = level.bounces.findIndex((b) => b.x === e.x); if (i >= 0) dyn.bouncers[i].squash = 1; burst('spark', e.x, e.y + 0.8, 8, { up: true, color: 0xffc9a0 }); break; }
       case 'kill': {
         dyn.dying[e.id] = { t: 0, how: e.how, vx: (e.x >= s.p.x ? 1 : -1) * (4 + Math.random() * 3), vy: 9 + Math.random() * 3, spin: (e.x >= s.p.x ? -1 : 1) * (8 + Math.random() * 6) };
@@ -425,7 +432,7 @@ export function createView(canvas) {
     drawHero(lead, px, done ? lead.danceY : py, 0, p.face, {
       anim: done ? 'dance' : s.mode === 'dead' ? 'hurt' : p.anim, phase: p.runPhase, time, dt, vx: done ? 0 : p.vx, vy: done ? 0 : p.vy, run: HEROES[s.lead].run,
       attack: p.attackT > 0 && !done ? 1 - p.attackT / attackLen : 0, theta: p.vine >= 0 ? s.vines[p.vine].theta : 0, omega: p.vine >= 0 ? s.vines[p.vine].omega : 0,
-      weapon: s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, pop: lead.pop,
+      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint,
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
@@ -484,6 +491,22 @@ export function createView(canvas) {
     }
     for (; n < dyn.shots.length; n++) { dyn.shots[n].visible = false; dyn.shots[n].userData.arrow.visible = false; }
 
+    // Kegs: upright at rest or overhead, on their side and spinning once thrown.
+    s.items.forEach((it, i) => {
+      const m = dyn.items[i];
+      m.root.visible = it.state !== 'gone' && s.zone === 'main';
+      if (!m.root.visible) return;
+      const held = it.state === 'held', fly = it.state === 'thrown';
+      m.root.position.set(held ? px : lerp(it.px, it.x, alpha), held ? py + rules.boxH(s) + 0.02 + (lead.j.bob || 0) : lerp(it.py, it.y, alpha), held ? 0 : -0.1);
+      m.lay.rotation.x = fly ? Math.PI / 2 : 0; m.tilt.rotation.z = fly ? it.spin : 0;
+    });
+    if (dyn.fire) {
+      dyn.fire.flames.forEach((f, i) => { const k = 1 + Math.sin(time * (11 + i * 3) + i) * 0.18 + Math.sin(time * 23 + i * 2) * 0.08; f.scale.set(f.userData.r * (2 - k), f.userData.h * k, f.userData.r * (2 - k)); f.position.y = 0.2 + f.userData.h * k / 2; });
+      const fl = 1 + Math.sin(time * 9) * 0.08 + Math.sin(time * 17.3) * 0.06;
+      dyn.fire.light.intensity = 22 * fl; dyn.fire.glowS.material.opacity = 0.5 * fl;
+      if (dt > 0 && Math.random() < dt * 5) burst('spark', dyn.fire.root.position.x + (Math.random() - 0.5) * 0.3, dyn.fire.root.position.y + 0.8, 1, { up: true, color: 0xffb060, power: 0.5 });
+    }
+
     // Vines
     s.vines.forEach((v, i) => {
       const d = dyn.vines[i];
@@ -538,10 +561,10 @@ export function createView(canvas) {
     updateParticles(dt);
 
     // Camera: lead the hero a little, stay inside the zone, never jerk. Push in for the dance.
-    cam.z += ((done ? 13.5 : ZOOMS[options.zoom] || 22) - cam.z) * Math.min(1, dt * 1.5);
+    cam.z += ((done ? 13.5 : opts.title ? 12 : ZOOMS[options.zoom] || 22) - cam.z) * Math.min(1, dt * 1.5);
     const zone = L.zones[s.zone], halfH = Math.tan((FOV * Math.PI) / 360) * cam.z, halfW = halfH * camera.aspect;
     let tx, ty;
-    if (opts.title) { tx = 10.5 + Math.sin(time * 0.11) * 1.5; ty = 3.1 + Math.sin(time * 0.17) * 0.3; }
+    if (opts.title) { tx = 8.3 + Math.sin(time * 0.11) * 0.5; ty = 1.9 + Math.sin(time * 0.17) * 0.1; }
     else if (done) { tx = px - (s.partner ? 0.75 : 0); ty = L.goal.y + 2.7; }
     else {
       cam.look += (p.face * 2.6 - cam.look) * Math.min(1, dt * 2);

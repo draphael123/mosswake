@@ -6,9 +6,9 @@ export const DT = 1 / 60;
 
 export const HEROES = {
   // Heavy and quick on the ground, short sharp jump.
-  knight: { w: 0.8, h: 1.5, run: 7.5, accel: 60, airAccel: 34, friction: 55, jumpV: 16, gravity: 44, maxFall: 24, rollSpeed: 11.5, rollTime: 0.42 },
+  knight: { w: 0.8, h: 1.5, run: 7.5, sprint: 9.8, accel: 60, airAccel: 34, friction: 55, jumpV: 16, gravity: 44, maxFall: 24, rollSpeed: 11.5, rollTime: 0.42 },
   // Light and floaty: slower, higher, hangs in the air and drifts down.
-  mage: { w: 0.7, h: 1.6, run: 6.3, accel: 38, airAccel: 26, friction: 32, jumpV: 15, gravity: 30, maxFall: 13, rollSpeed: 9.6, rollTime: 0.42 },
+  mage: { w: 0.7, h: 1.6, run: 6.3, sprint: 8.2, accel: 38, airAccel: 26, friction: 32, jumpV: 15, gravity: 30, maxFall: 13, rollSpeed: 9.6, rollTime: 0.42 },
 };
 
 export const ENEMIES = {
@@ -36,7 +36,7 @@ export function createSim(level, opts = {}) {
     broken: level.brambles.map(() => false),
     shrineUsed: level.shrines.map(() => false),
     lit: level.checkpoints.map(() => false),
-    enemies: [], shots: [], vines: [], trail: [], events: [], prev: { ...NO_INPUT },
+    enemies: [], shots: [], vines: [], items: [], held: -1, trail: [], events: [], prev: { ...NO_INPUT },
     p: null, chain: 0, hitstop: 0,
   };
   s.motesTotal = level.pickups.filter((k) => k.type === 'mote' && (k.zone ?? 'main') === 'main').length;
@@ -49,7 +49,7 @@ function placeHero(s, x, y) {
   s.p = {
     x, y, px: x, py: y, vx: 0, vy: 0, ground: true, face: 1, rolling: 0, rollCd: 0, attackT: 0, slashHit: false,
     invuln: 0, vine: -1, vineR: 0, lastVine: -1, vineCd: 0, coyote: 0, jumpBuf: 0, swapCd: 0, dropT: 0,
-    noCut: false, anim: 'idle', safeX: x, safeY: y, runPhase: 0, landT: 0,
+    noCut: false, anim: 'idle', safeX: x, safeY: y, runPhase: 0, landT: 0, stride: 0, sprint: false,
   };
   s.trail.length = 0;
 }
@@ -61,6 +61,8 @@ function resetActors(s) {
     return { ...e, id: i, w: d.w, h: d.h, px: e.x, py: e.y, baseX: e.x, baseY: e.y, alive: true, t: i * 1.7, cool: 1.2 + (i % 3) * 0.5, face: -1 };
   });
   s.shots = [];
+  s.held = -1;
+  s.items = (L.items || []).map((k, i) => ({ id: i, type: k.type, ox: k.x, oy: k.y, x: k.x, y: k.y, px: k.x, py: k.y, vx: 0, vy: 0, state: 'rest', rolling: false, hits: 0, life: 0, spin: 0, back: 0 }));
   s.vines = L.vines.map((v, i) => ({ ...v, id: i, theta: 0, omega: 0, held: 0, gone: 0 }));
   // Weapons and shields come back after a death; motes and moonstones do not.
   L.pickups.forEach((k, i) => { if (k.type === 'weapon' || k.type === 'shield') s.taken[i] = false; });
@@ -89,13 +91,14 @@ export function step(s, input = NO_INPUT) {
     s.deadT -= DT;
     s.p.px = s.p.x; s.p.py = s.p.y;
     s.p.vy -= 30 * DT; s.p.y += s.p.vy * DT;
-    updateEnemies(s); updateShots(s);
+    updateEnemies(s); updateShots(s); updateItems(s);
     if (s.deadT <= 0) respawn(s);
     return;
   }
   updatePlayer(s, input, pressed);
   updateEnemies(s);
   updateShots(s);
+  updateItems(s);
   touchEnemies(s, input);
   touchThings(s, pressed);
   if (s.mode !== 'play') return;
@@ -199,9 +202,15 @@ function updatePlayer(s, input, pressed) {
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const wasGround = p.ground;
 
+  // One button runs, rolls and lifts: hold it to run, tap it on the move to roll,
+  // hold it beside a keg to lift the keg, and let go to throw.
+  if (s.held >= 0) { if (!input.roll) throwItem(s, input); }
+  else if (pressed.roll && p.ground && p.rolling <= 0) tryLift(s);
+  const top = s.held >= 0 ? H.run * 0.85 : input.roll ? H.sprint : H.run;
+
   // Roll: a committed burst along the ground that can be jumped out of, even
   // after it has carried you off a ledge.
-  if (pressed.roll && p.ground && p.rolling <= 0 && p.rollCd <= 0) {
+  if (pressed.roll && p.ground && p.rolling <= 0 && p.rollCd <= 0 && s.held < 0) {
     if (dir) p.face = dir;
     p.rolling = H.rollTime; p.rollCd = H.rollTime + 0.22; s.chain = 0;
     emit(s, 'roll', { x: p.x, y: p.y });
@@ -214,12 +223,12 @@ function updatePlayer(s, input, pressed) {
     if (dir) {
       p.face = dir;
       // Above run speed (out of a roll): bleed it off slowly so momentum carries.
-      if (Math.sign(p.vx) === dir && Math.abs(p.vx) > H.run) p.vx = approach(p.vx, dir * H.run, 14 * DT);
-      else p.vx = approach(p.vx, dir * H.run, H.accel * DT);
+      if (Math.sign(p.vx) === dir && Math.abs(p.vx) > top) p.vx = approach(p.vx, dir * top, 14 * DT);
+      else p.vx = approach(p.vx, dir * top, H.accel * DT);
     } else p.vx = approach(p.vx, 0, H.friction * DT);
   } else if (dir) {
     p.face = dir;
-    if (!(Math.sign(p.vx) === dir && Math.abs(p.vx) > H.run)) p.vx = approach(p.vx, dir * H.run, H.airAccel * DT);
+    if (!(Math.sign(p.vx) === dir && Math.abs(p.vx) > top)) p.vx = approach(p.vx, dir * top, H.airAccel * DT);
   } else p.vx = approach(p.vx, 0, H.airAccel * 0.3 * DT);
 
   // Jump (buffered, with coyote time; allowed any time during a roll).
@@ -241,7 +250,7 @@ function updatePlayer(s, input, pressed) {
 
   if (wasGround && !p.ground && p.vy <= 0) p.coyote = 0.1;
   if (!wasGround && p.ground) { s.chain = 0; if (p.landV < -9) { p.landT = 0.14; emit(s, 'land', { x: p.x, y: p.y, hard: p.landV < -17 }); } }
-  if (!p.ground && p.vy < 6 && tryGrabVine(s)) return;
+  if (!p.ground && p.vy < 6 && s.held < 0 && tryGrabVine(s)) return;
 
   // Mushroom caps throw you to a fixed height whoever you are.
   if (p.vy <= 0) {
@@ -254,6 +263,8 @@ function updatePlayer(s, input, pressed) {
   }
 
   p.runPhase += Math.abs(p.vx) * DT;
+  p.sprint = p.ground && Math.abs(p.vx) > H.run + 0.4;
+  if (p.ground && p.rolling <= 0 && Math.abs(p.vx) > 2) { p.stride += Math.abs(p.vx) * DT; if (p.stride > 1.75) { p.stride = 0; emit(s, 'step', { x: p.x, y: p.y, fast: p.sprint }); } }
   const skid = dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 2.5;
   p.anim = p.attackT > 0 ? 'attack' : p.rolling > 0 ? 'roll' : !p.ground ? (p.vy > 0 ? 'jump' : 'fall') : skid ? 'skid' : Math.abs(p.vx) > 0.6 ? 'run' : 'idle';
 }
@@ -322,6 +333,7 @@ function setSafe(p, r) {
 // The sword costs a use when a swing lands; the staff costs one per bolt.
 function updateAttack(s, pressed) {
   const p = s.p;
+  if (s.held >= 0) { if (pressed.attack) throwItem(s, s.prev); return; }
   if (p.attackT > 0) p.attackT = Math.max(0, p.attackT - DT);
   if (pressed.attack && p.attackT <= 0 && p.rolling <= 0) {
     if (s.weapon <= 0) emit(s, 'noWeapon');
@@ -355,6 +367,76 @@ const slashActive = (s) => s.p.attackT > 0.08 && s.p.attackT < 0.25 && s.weapon 
 function slashBox(s) {
   const p = s.p;
   return p.face > 0 ? [p.x - 0.1, p.x + 2.1, p.y - 0.1, p.y + 2.1] : [p.x - 2.1, p.x + 0.1, p.y - 0.1, p.y + 2.1];
+}
+
+// ------------------------------------------------------------------- kegs
+function tryLift(s) {
+  const p = s.p;
+  for (const it of s.items) {
+    if (it.state !== 'rest' || Math.abs(it.x - p.x) > 1.25 || Math.abs(it.y - p.y) > 0.9) continue;
+    it.state = 'held'; s.held = it.id; p.rollCd = 0.2;
+    emit(s, 'lift', { x: it.x, y: it.y });
+    return true;
+  }
+  return false;
+}
+
+// Straight ahead by default; up lobs it high, down sets it at your feet.
+function throwItem(s, input) {
+  const p = s.p, it = s.items[s.held];
+  s.held = -1; p.rollCd = 0.25;
+  it.state = 'thrown'; it.rolling = false; it.hits = 0; it.life = 6;
+  it.x = p.x + p.face * 0.3; it.y = p.y + hero(s).h * 0.75; it.px = it.x; it.py = it.y;
+  if (input.down) { it.vx = p.face * 1.5; it.vy = 1; it.x = p.x + p.face * 0.9; it.y = p.y + 0.3; }
+  else if (input.up) { it.vx = p.face * 3.5 + p.vx * 0.5; it.vy = 16; }
+  else { it.vx = p.face * 13 + p.vx * 0.4; it.vy = 4.5; }
+  emit(s, 'throw', { x: it.x, y: it.y, soft: !!input.down });
+}
+
+function breakItem(s, it) {
+  if (s.held === it.id) s.held = -1;
+  it.state = 'gone'; it.back = 5;
+  emit(s, 'kegBreak', { x: it.x, y: it.y + 0.4 });
+}
+
+function updateItems(s) {
+  if (s.zone !== 'main') return;
+  const p = s.p;
+  for (const it of s.items) {
+    it.px = it.x; it.py = it.y;
+    if (it.state === 'held') { it.x = p.x; it.y = p.y + boxH(s) + 0.05; it.px = p.px; it.py = p.py + boxH(s) + 0.05; continue; }
+    if (it.state === 'gone') { if ((it.back -= DT) <= 0 && Math.abs(it.ox - p.x) > 3) Object.assign(it, { state: 'rest', x: it.ox, y: it.oy, px: it.ox, py: it.oy, vx: 0, vy: 0, rolling: false }); continue; }
+    if (it.state !== 'thrown') continue;
+    it.life -= DT;
+    it.x += it.vx * DT;
+    let broke = false;
+    for (const r of solidsNear(s, it.x)) {
+      if (r.oneWay || !overlaps(it.x - 0.4, it.x + 0.4, it.y + 0.05, it.y + 0.8, r.x0, r.x1, r.y0, r.y1)) continue;
+      if (r.bramble !== undefined) breakBramble(s, r.bramble);
+      broke = true;
+    }
+    const wasY = it.y;
+    it.vy = Math.max(-26, it.vy - 34 * DT); it.y += it.vy * DT;
+    let landed = false;
+    for (const r of solidsNear(s, it.x)) {
+      if (!overlaps(it.x - 0.4, it.x + 0.4, it.y, it.y + 0.8, r.x0, r.x1, r.y0, r.y1)) continue;
+      if (it.vy <= 0 && wasY >= r.y1 - 0.5 && (!r.oneWay || wasY >= r.y1 - 0.02)) { it.y = r.y1; landed = true; }
+    }
+    if (landed) {
+      if (it.vy < -8 && !it.rolling) emit(s, 'kegLand', { x: it.x, y: it.y });
+      it.vy = 0;
+      if (Math.abs(it.vx) < 3) { it.state = 'rest'; it.vx = 0; it.rolling = false; continue; }   // set down gently: it stays put
+      it.rolling = true; it.vx = Math.sign(it.vx) * Math.max(9, Math.abs(it.vx) * 0.85);
+    }
+    it.spin -= it.vx * DT * 2.4;
+    for (const e of s.enemies) {
+      if (!e.alive || !overlaps(it.x - 0.45, it.x + 0.45, it.y, it.y + 0.85, e.x - e.w / 2, e.x + e.w / 2, e.y, e.y + e.h)) continue;
+      s.chain++; killEnemy(s, e, 'keg'); s.hitstop = 3;
+      if (!it.rolling || ++it.hits >= 5 || ENEMIES[e.type].spiked) broke = true;   // a rolling keg bowls through the small fry
+    }
+    if (broke || it.life <= 0) breakItem(s, it);
+    else if (it.y < s.level.zones.main.y0) { it.state = 'gone'; it.back = 4; }
+  }
 }
 
 // ---------------------------------------------------------------- enemies
@@ -439,6 +521,7 @@ function hurt(s, pushDir) {
   const p = s.p;
   if (p.invuln > 0 || s.mode !== 'play') return;
   if (p.vine >= 0) { p.lastVine = p.vine; p.vineCd = 0.6; p.vine = -1; }
+  if (s.held >= 0) breakItem(s, s.items[s.held]);
   p.rolling = 0; p.attackT = 0;
   if (s.shield > 0) {
     s.shield--; p.invuln = 1.0; p.vx = pushDir * 5; p.vy = Math.max(p.vy, 7); p.ground = false; s.hitstop = 4;
@@ -541,6 +624,7 @@ function exitBonus(s, why) {
 
 function warp(s, x, y) {
   const p = s.p;
+  if (s.held >= 0) { const it = s.items[s.held]; s.held = -1; Object.assign(it, { state: 'rest', x: it.ox, y: it.oy, px: it.ox, py: it.oy, vx: 0, vy: 0 }); }
   p.x = x; p.y = y; p.px = x; p.py = y; p.vx = 0; p.vy = 0; p.ground = true; p.vine = -1; p.rolling = 0; p.safeX = x; p.safeY = y;
   s.trail.length = 0; s.shots.length = 0;
 }

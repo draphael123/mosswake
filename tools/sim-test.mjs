@@ -70,6 +70,25 @@ for (const who of ['knight', 'mage']) {
   check('door behind it leads to bonus room', s.zone === 'b1', `zone=${s.zone} x=${s.p.x.toFixed(1)}`);
 }
 
+{
+  const s = fresh('knight', 26.6, 1.5);
+  s.enemies.forEach((e) => { if (e.type !== 'bruiser') e.alive = false; });
+  run(s, 2, { right: true }); run(s, 4, { roll: true });
+  const lifted = s.held >= 0;
+  run(s, 60, { roll: true, right: true });
+  const fast = Math.abs(s.p.vx);
+  run(s, 1, { right: true }); run(s, 150, {});
+  const bruiser = s.enemies.find((e) => e.type === 'bruiser' && e.x < 60);
+  check('holding run by a keg lifts it; letting go throws it and fells the bruiser', lifted && s.held < 0 && !bruiser.alive, `lifted=${lifted} carrySpeed=${fast.toFixed(1)} bruiserAlive=${bruiser.alive}`);
+}
+{
+  const s = fresh('knight', 4, 0); s.enemies.forEach((e) => (e.alive = false)); s.items.forEach((k) => (k.state = 'gone'));
+  run(s, 90, { right: true }); const walk = s.p.vx;
+  const s2 = fresh('knight', 4, 0); s2.enemies.forEach((e) => (e.alive = false)); s2.items.forEach((k) => { k.state = 'gone'; k.back = 99; });
+  run(s2, 90, { right: true, roll: true });
+  check('holding run is faster than walking', s2.p.vx > walk + 1.5, `walk=${walk.toFixed(1)} run=${s2.p.vx.toFixed(1)}`);
+}
+
 // ---- a bot crosses each stretch
 function bot() {
   let held = false;

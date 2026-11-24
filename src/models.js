@@ -243,6 +243,8 @@ export function poseHero(m, st) {
       if (!knight) { T.spread = 0.12; T.lean = Math.sin(t * 1.1) * 0.03; }
     }
   }
+  if (st.sprint && st.anim === 'run') { T.lean -= 0.14; T.head += 0.1; }
+  if (st.carry) { T.shA = T.shB = 3.0; T.elA = T.elB = 0.12; T.spread = 0; T.twist *= 0.3; if (st.anim === 'run') T.lean *= 0.4; }
   if (st.attack > 0) {
     const a = st.attack; quick = true;
     if (knight) {   // wind back over the shoulder, then cut down through the front with a step in
@@ -514,6 +516,30 @@ export function makeShrine() {
   const crystal = part(root, G.octa, new THREE.MeshStandardMaterial({ color: 0xbfa8ff, emissive: 0x9a7bff, emissiveIntensity: 0.3, roughness: 0.3 }), [0, 1.7, -0.6], [0.3, 0.5, 0.3]);
   const glowS = halo(root, 0xb89cff, 5, 0, [0, 1.7, -0.3]);
   return { root, crystal, glowS };
+}
+export function makeKeg() {
+  const root = new THREE.Group(), tilt = group(root, [0, 0.42, 0]), lay = group(tilt);
+  const wood = mat(0x8a5f34, { roughness: 0.85 }), iron = mat(0x4a4f57, { metalness: 0.7, roughness: 0.45 });
+  part(lay, new THREE.CylinderGeometry(0.34, 0.34, 0.84, 14), wood, [0, 0, 0]);
+  part(lay, new THREE.CylinderGeometry(0.41, 0.41, 0.4, 14), wood, [0, 0, 0]);
+  for (const y of [-0.28, 0.28]) part(lay, G.cyl, iron, [0, y, 0], [0.385, 0.06, 0.385]);
+  for (const y of [-0.42, 0.42]) part(lay, G.cyl, mat(0x6b4726), [0, y, 0], [0.31, 0.02, 0.31]);
+  part(lay, G.cyl, mat(0x2a1c14), [0.4, 0, 0], [0.05, 0.05, 0.05], [0, 0, Math.PI / 2]);   // bung
+  return { root, tilt, lay };
+}
+export function makeCampfire() {
+  const root = new THREE.Group();
+  const log = mat(0x3a2618, { roughness: 1 });
+  for (let i = 0; i < 4; i++) part(root, G.cyl, log, [0, 0.1, 0], [0.09, 0.9, 0.09], [Math.PI / 2, 0, 0]).rotation.set(Math.PI / 2 - 0.25, 0, i * 0.8);
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; part(root, G.ico, mat(0x777c74, { roughness: 1 }), [Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62], [0.16, 0.12, 0.16]); }
+  const flames = [[0xffb347, 0.3, 0.8], [0xff7a2f, 0.24, 0.6], [0xffe08a, 0.16, 0.5]].map(([c, r, h], i) => {
+    const f = part(root, G.cone, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), [(i - 1) * 0.12, 0.2 + h / 2, (i - 1) * 0.08], [r, h, r]);
+    f.castShadow = false; f.userData = { h, r };
+    return f;
+  });
+  const glowS = halo(root, 0xffa040, 5, 0.55, [0, 0.6, 0.3]);
+  const light = new THREE.PointLight(0xff9a4a, 22, 12, 1.6); light.position.set(0, 1, 0.8); root.add(light);
+  return { root, flames, glowS, light };
 }
 export const geo = G;
 export const material = mat;

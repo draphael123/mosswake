@@ -5,6 +5,7 @@ import { createView } from './render.js';
 import { createInput, ACTIONS, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, keyName, padName } from './input.js';
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
+import { loadRigs } from './rigs.js';
 
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 const NAMES = { knight: 'Sir Corwin', mage: 'Tansy' };
@@ -22,7 +23,7 @@ const STOPS = [
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
-  hints: true, timer: false, lives: 3, rumble: true, intro: true, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
+  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
 });
 function loadSettings() {
   const d = defaults();
@@ -48,11 +49,12 @@ const audio = createAudio(settings);
 const ui = createUI(document.getElementById('ui'), (n) => audio.sfx(n));
 view.setLevel(level);
 const applyDisplay = () => {
-  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes,
+  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs,
     sat: { soft: 1.08, vivid: 1.3, storybook: 1.55 }[settings.vivid] || 1.3, exposure: 0.9 + settings.brightness * 0.125, particles: { few: 0.45, normal: 1, lots: 1.6 }[settings.particles] || 1 });
   document.getElementById('ui').style.fontSize = { small: '1.8cqh', normal: '2.1cqh', large: '2.5cqh' }[settings.hud] || '2.1cqh';
 };
 applyDisplay();
+loadRigs();
 
 // A run starts knowing which moonstones were already found on earlier runs.
 function newSim() {
@@ -111,6 +113,7 @@ function settingsMenu(back, start = 0) {
       option('Brightness', 'brightness', [0, 1, 2, 3, 4], ['Darkest', 'Dark', 'Normal', 'Bright', 'Brightest'], applyDisplay),
       option('Particles', 'particles', ['few', 'normal', 'lots'], ['Few', 'Normal', 'Lots'], applyDisplay),
       toggle('Flashes', 'flashes', applyDisplay),
+      option('Characters', 'rigs', [true, false], ['Modelled', 'Simple'], applyDisplay),
       option('HUD size', 'hud', ['small', 'normal', 'large'], ['Small', 'Normal', 'Large'], applyDisplay),
       { label: 'Back', act: here(1) }] }) },
     { label: 'Gameplay', act: () => ui.menu({ title: 'Gameplay', back: here(2), foot: 'Lives apply from the next run', items: [

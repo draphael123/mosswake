@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import * as M from './models.js';
 import { view as rules, HEROES } from './sim.js';
+import { hasRig, spawnRig } from './rigs.js';
+
+// Which enemies have an authored, rigged model to use in place of the built-in one.
+const RIG_FOR = { footpad: 'goblin' };
 
 const FOG = 0x1f463d;
 // How each stretch of the road is lit: fog, sky light, sun colour, sun strength, drifting motes.
@@ -73,7 +77,7 @@ export function createView(canvas) {
   scene.fog = new THREE.Fog(FOG, 30, 105);
   scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 400);
-  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true };
+  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true };
 
   // Glow: the scene is drawn to a float buffer, its brightest parts are blurred
   // at two sizes and added back, then graded and tone-mapped in one last pass.
@@ -564,10 +568,10 @@ export function createView(canvas) {
 
   // ----------------------------------------------------------------- draw
   const lerp = (a, b, t) => a + (b - a) * t;
-  function whiten(m, on) {
-    if (!!m.white === on) return;
-    m.white = on;
-    m.root.traverse((o) => {
+  function whiten(body, on) {
+    if (!!body.userData.white === on) return;
+    body.userData.white = on;
+    body.traverse((o) => {
       const mt = o.material; if (!mt || !mt.emissive) return;
       if (on) { if (!mt.userData.keep) mt.userData.keep = [mt.emissive.getHex(), mt.emissiveIntensity]; mt.emissive.setHex(0xffffff); mt.emissiveIntensity = 1.6; }
       else if (mt.userData.keep) { mt.emissive.setHex(mt.userData.keep[0]); mt.emissiveIntensity = mt.userData.keep[1]; }
@@ -636,29 +640,43 @@ export function createView(canvas) {
         m.root.visible = !!a.visible; if (!a.visible) continue;
         drawHero(m, a.x, a.y, who === 'mage' ? -0.45 : 0, a.face ?? 1, { anim: a.anim || 'idle', phase: a.phase || 0, time, dt, vx: a.vx || 0, vy: a.vy || 0, run: 7, attack: a.attack || 0, theta: 0, omega: 0, weapon: a.weapon || 0, shield: 0, land: a.land || 0 }, dt, a.turn ?? null, a.spin || 0);
       }
-      const g = dyn.introGob; g.root.visible = !!I.goblin.visible;
-      if (I.goblin.visible) { g.root.position.set(I.goblin.x, I.goblin.y, 0.25); g.root.rotation.set(0, I.goblin.face > 0 ? 0 : Math.PI, I.goblin.spin || 0); M.poseEnemy(g, { t: I.goblin.still ? 0 : time, cool: 1 }, time, I.goblin.near || 0); }
-    } else if (dyn.introGob) dyn.introGob.root.visible = false;
+      const g = dyn.introGob;
+      if (!g.rig && options.rigs && hasRig('goblin')) { g.rig = spawnRig('goblin'); world.add(g.rig.root); }
+      const useRig = !!g.rig && options.rigs, body = useRig ? g.rig.root : g.root;
+      g.root.visible = false; if (g.rig) g.rig.root.visible = false;
+      body.visible = !!I.goblin.visible;
+      if (I.goblin.visible) {
+        body.position.set(I.goblin.x, I.goblin.y, 0.25); body.rotation.set(0, I.goblin.face > 0 ? 0 : Math.PI, I.goblin.spin || 0);
+        if (useRig) { g.rig.play(I.goblin.spin ? 'death' : I.goblin.near ? 'attack' : 'walk', { once: !!I.goblin.spin }); g.rig.update(dt); }
+        else M.poseEnemy(g, { t: time, cool: 1 }, time, I.goblin.near || 0);
+      }
+    } else if (dyn.introGob) { dyn.introGob.root.visible = false; if (dyn.introGob.rig) dyn.introGob.rig.root.visible = false; }
 
     // Enemies. A stomped bandit is flattened; anything else sends them tumbling.
+    // Where an authored rig exists (and is switched on) it stands in for the built-in model.
     s.enemies.forEach((e, i) => {
-      const m = dyn.enemies[i], d = dyn.dying[i];
+      const m = dyn.enemies[i], d = dyn.dying[i], kind = RIG_FOR[e.type];
+      if (!m.rig && options.rigs && kind && hasRig(kind)) { m.rig = spawnRig(kind); m.rig.root.visible = false; world.add(m.rig.root); }
+      const useRig = !!m.rig && options.rigs, body = useRig ? m.rig.root : m.root;
+      (useRig ? m.root : m.rig ? m.rig.root : body).visible = useRig ? false : m.rig ? false : body.visible;
       if (!e.alive) {
-        if (!d || d.t > 0.8) { m.root.visible = false; return; }
+        if (!d || d.t > 0.8) { body.visible = false; return; }
         d.t += dt;
-        whiten(m, d.t < 0.09);
-        if (d.t < 0.09) { m.root.scale.setScalar(1.18); return; }
-        if (d.how === 'stomp') { const f = Math.min(1, d.t / 0.14); m.root.scale.set(1 + f * 0.7, 1 - f * 0.85, 1 + f * 0.7); m.root.visible = d.t < 0.45; }
-        else { d.vy -= 28 * dt; m.root.position.x += d.vx * dt; m.root.position.y += d.vy * dt; m.root.rotation.z += d.spin * dt; m.root.scale.setScalar(Math.max(0.05, 1 - d.t * 0.7)); }
+        whiten(body, d.t < 0.09);
+        if (d.t < 0.09) { body.scale.setScalar(1.18); return; }
+        if (d.how === 'stomp') { const f = Math.min(1, d.t / 0.14); body.scale.set(1 + f * 0.7, 1 - f * 0.85, 1 + f * 0.7); body.visible = d.t < 0.45; }
+        else { d.vy -= 28 * dt; body.position.x += d.vx * dt; body.position.y += d.vy * dt; body.rotation.z += d.spin * dt; body.scale.setScalar(Math.max(0.05, 1 - d.t * 0.7)); }
+        if (useRig) { m.rig.play('death', { once: true }); m.rig.update(dt); }
         return;
       }
-      m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.z = 0; whiten(m, false);
+      body.visible = true; body.scale.setScalar(1); body.rotation.z = 0; whiten(body, false);
       m.hop = Math.max(0, (m.hop || 0) - dt * 3.2);
       m.rotY += ((e.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 10);
-      m.root.position.set(lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.type === 'glider' ? 0 : -0.05); m.root.rotation.y = m.rotY;
-      M.poseEnemy(m, e, time, Math.max(0, 1 - Math.hypot(e.x - p.x, e.y - p.y) / 6));
-      if (m.hop > 0) m.root.position.y += Math.sin(m.hop * Math.PI) * 0.45;      // a start of surprise
-      if (m.laugh > 0) { m.laugh -= dt; m.root.position.y += Math.abs(Math.sin(time * 15)) * 0.3; m.root.rotation.z = Math.sin(time * 15) * 0.15; }
+      body.position.set(lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.type === 'glider' ? 0 : -0.05); body.rotation.y = m.rotY;
+      if (useRig) { m.rig.play(e.alert ? 'run' : 'walk', { speed: e.alert ? 1.35 : 1 }); m.rig.update(dt); }
+      else M.poseEnemy(m, e, time, Math.max(0, 1 - Math.hypot(e.x - p.x, e.y - p.y) / 6));
+      if (m.hop > 0) body.position.y += Math.sin(m.hop * Math.PI) * 0.45;      // a start of surprise
+      if (m.laugh > 0) { m.laugh -= dt; body.position.y += Math.abs(Math.sin(time * 15)) * 0.3; body.rotation.z = Math.sin(time * 15) * 0.15; }
       if (e.type === 'archer' && e.alert && e.cool < 0.55 && Math.random() < dt * 30) burst('spark', e.x + e.face * 0.95, e.y + 0.82, 1, { color: 0xff6a4a, power: 0.25 });
     });
 

@@ -113,3 +113,9 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 - **Opening scene** (he asked for a proper intro in the spirit of a classic staged opener): press any key, a goblin creeps up on the first lantern, the knight dashes in and sends him flying, the mage floats down and lights it, the name drops in letter by letter. Any key skips; a setting turns it off. Original staging, characters and music.
 - **Polish:** wind through grass, leaves and blossom; butterflies; tall blooms and coloured toadstools; stones and roots in the cut face of the ground; stronger colour; idle fidgets; a cheer on picking something up; goblins jeer when a hero is lost.
 - **Settings added:** colour (soft / vivid / storybook), brightness, particles, flashes, HUD size, hold-to-run or always-run, opening scene on or off.
+
+## Rigged model trial (2026-11-24)
+
+- `src/rigs.js` loads authored glTF characters (three's GLTFLoader and SkeletonUtils are vendored under `vendor/three/examples/jsm`). Each rig is normalised to a standing height and to face +x, with a table mapping the file's clips to walk, run, idle, death, hit and attack.
+- Trial: goblin footpads (and the opening scene's goblin) use `assets/models/goblin.glb` (Quaternius, CC0). Display > Characters switches between Modelled and Simple; if a file is missing the built-in model is used.
+- `knight.glb` and `mage.glb` (KayKit Adventurers, CC0, 76 shared clips) are downloaded but not used yet. All their weapon and shield props show at once and must be hidden by node name. Sources and licences are in `assets/models/CREDITS.md`.

@@ -120,7 +120,7 @@ export function buildOak() {
     id: 'oak', name: 'The Hollow Oak', music: 'oak',
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
     dress: [{ x0: -20, x1: 320, kind: 'grove' }],
-    look: { sun: [-5, 30, 12], treeStep: 8, treeH: 5, canopy: true, trunks: 1.7, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
+    look: { sun: [-5, 30, 12], treeModel: null, canopy: true, trunks: 1.7, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
     hints: [[43, 47.5, 'Old bark gives way a moment after you land. Keep moving'], [70, 75, 'Spiders drop on a thread. Slip under as they climb, or bounce on their backs']],
   }, x1, 30);
 }
@@ -153,7 +153,8 @@ export function buildReach() {
     id: 'reach', name: 'Withered Reach', music: 'reach',
     regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
     dress: [{ x0: -20, x1: 330, kind: 'marsh' }],
-    look: { sun: [12, 20, 18], treeModel: null, canopy: false, trunks: 0.25, shafts: false, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658 },
+    look: { sun: [12, 20, 18], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, water: -0.22, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658,
+      leaves: [0x6a6644, 0x4a4a36, 0x8a8454], bark: 0xa8b0b4, bush: 0xb0a070, vine: 0x8a7a40, rock: 0x7c8488 },
     hints: [[19, 25.5, 'The wind is at your back here. Jump and let it carry you'], [84, 90, 'Now it blows against you. Take the short hops'],
       [48, 51.5, 'Lily pads sink a moment after you land'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
   }, x1, 12);

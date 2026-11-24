@@ -22,7 +22,7 @@ export function loadProps(onReady = () => {}) {
         const meshes = [];
         g.scene.traverse((o) => {
           if (!o.isMesh) return;
-          if (o.material && 'metalness' in o.material) o.material.metalness = 0;
+          if (o.material && 'metalness' in o.material) { o.material.metalness = 0; o.material.flatShading = true; }     // every pack is drawn faceted, so they read as one hand
           meshes.push({ geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
         });
         if (meshes.length && entry.h > 0) (cats[cat] = cats[cat] || []).push({ ...entry, meshes });

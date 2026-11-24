@@ -1,13 +1,6 @@
 {
  "tree": [
   {
-   "file": "quaternius/autumn_tree.glb",
-   "w": 1.663,
-   "h": 3.123,
-   "d": 2.541,
-   "minY": -0.054
-  },
-  {
    "file": "quaternius/tree_b.glb",
    "w": 1.889,
    "h": 2.481,
@@ -27,27 +20,6 @@
    "h": 5.589,
    "d": 2.64,
    "minY": 0
-  },
-  {
-   "file": "hexagon/trees_a_large.gltf",
-   "w": 1.945,
-   "h": 0.926,
-   "d": 1.967,
-   "minY": -0.013
-  },
-  {
-   "file": "hexagon/tree_single_a.gltf",
-   "w": 0.574,
-   "h": 1.196,
-   "d": 0.547,
-   "minY": -0.103
-  },
-  {
-   "file": "hexagon/tree_single_b.gltf",
-   "w": 0.685,
-   "h": 1.213,
-   "d": 0.72,
-   "minY": -0.1
   }
  ],
  "deadTree": [
@@ -128,20 +100,6 @@
  ],
  "bush": [
   {
-   "file": "quaternius/bush_a.glb",
-   "w": 2.069,
-   "h": 1.188,
-   "d": 2.065,
-   "minY": -0.289
-  },
-  {
-   "file": "quaternius/bush_b.glb",
-   "w": 1.915,
-   "h": 1.582,
-   "d": 1.965,
-   "minY": -0.235
-  },
-  {
    "file": "quaternius/bush_berries.glb",
    "w": 1.339,
    "h": 1.13,
@@ -163,13 +121,6 @@
    "h": 0.829,
    "d": 0.614,
    "minY": -0.009
-  },
-  {
-   "file": "quaternius/grass_c.glb",
-   "w": 1.703,
-   "h": 1.403,
-   "d": 1.171,
-   "minY": -0.021
   },
   {
    "file": "quaternius/grass_tall.glb",
@@ -486,6 +437,63 @@
    "h": 0.15,
    "d": 2,
    "minY": -0.1
+  }
+ ],
+ "autumnTree": [
+  {
+   "file": "quaternius/autumn_tree.glb",
+   "w": 1.663,
+   "h": 3.123,
+   "d": 2.541,
+   "minY": -0.054
+  }
+ ],
+ "conifer": [
+  {
+   "file": "hexagon/trees_a_large.gltf",
+   "w": 1.945,
+   "h": 0.926,
+   "d": 1.967,
+   "minY": -0.013
+  },
+  {
+   "file": "hexagon/tree_single_a.gltf",
+   "w": 0.574,
+   "h": 1.196,
+   "d": 0.547,
+   "minY": -0.103
+  },
+  {
+   "file": "hexagon/tree_single_b.gltf",
+   "w": 0.685,
+   "h": 1.213,
+   "d": 0.72,
+   "minY": -0.1
+  }
+ ],
+ "leafyBush": [
+  {
+   "file": "quaternius/bush_a.glb",
+   "w": 2.069,
+   "h": 1.188,
+   "d": 2.065,
+   "minY": -0.289
+  },
+  {
+   "file": "quaternius/bush_b.glb",
+   "w": 1.915,
+   "h": 1.582,
+   "d": 1.965,
+   "minY": -0.235
+  }
+ ],
+ "blockGrass": [
+  {
+   "file": "quaternius/grass_c.glb",
+   "w": 1.703,
+   "h": 1.403,
+   "d": 1.171,
+   "minY": -0.021
   }
  ]
 }

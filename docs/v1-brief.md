@@ -172,3 +172,17 @@ Asked for as a visuals-and-feel pass. Daniel played during it and added requests
 - **Test bot**: waits for a hoist to come level before jumping to it, and strokes when swimming.
 
 Not done from the original list, still open: the item-by-item feel review (camera look-ahead and dead zone, hit-stop and knockback tuning, pickup and throw anticipation, partner movement and tag swap), far background layers and parallax per level, a readability pass on enemies and hazards, and the particle review. Store and a less generic map were asked about and are suggestions only so far.
+
+### Boss fights made different (same session; asked: "all the boss arenas are the same and they all have the same attacks")
+
+`arena(k, X, Y, boss, kind)` in `src/levels.js` now takes a footing, and each chief has one attack of his own in `updateBoss`:
+
+| Chief | Arena | His own attack |
+|---|---|---|
+| The Toll-Keeper | three boughs (unchanged) | none added: slam, fire-pots, charge are the baseline |
+| Skrag | `hoists`: two rope hoists out of step, a cook-fire in the middle | `volley`: three cleavers, low, high, low (jump, duck, jump), then he is winded and open |
+| Grubnash | `ledges`: the three perches are old bark that crumbles | `rain`: thorn-pods fall the length of the floor; the ledges are clear |
+| Mirefang | `caps`: a red cap at each end, one high bough | `hex`: two slow witch-lights that weave; go through the gap |
+| The Bandit King | `roof`: two merlons, a hoist sweeping above, fire at both ends | `quake`: two hammer-blows and two sets of shockwaves; open after the second |
+
+The boss test reaches every new state and every chief still falls to stomps. None of this has been played by hand.

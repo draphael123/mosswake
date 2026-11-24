@@ -18,7 +18,7 @@ const CHANGES = [
     'The dash now dodges: it slips through spiked brutes, shields, bosses and bolts',
     'Hold down on a slope to slide, and bowl goblins over',
     'Vines swing wider and throw you further',
-    'Five different bosses: each has his own build, colours and weapon',
+    'Five different boss fights: each chief has his own arena, his own signature attack, and his own build, colours and weapon',
     'The Hollow Oak looks like the inside of a tree; its top third is no longer bare',
     'Smoother: the forest ran at about 45 frames a second and now holds 60. New setting: Steady frame rate',
     'New sword swing, overhead carry, vine hang, take-off and landing for both heroes',

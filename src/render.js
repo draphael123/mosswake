@@ -993,12 +993,12 @@ export function createView(canvas) {
     rig.root.scale.set(c.wide, 1, c.wide);
     return { rig, weapon, orc, ang: 0.5, lean: 0, last: '' };
   }
-  const CHIEF_CLIP = { wait: 'idle', roar: 'attack', stalk: 'walk', windup: 'idle', slam: 'attack', lobUp: 'idle', lob: 'attack', chargeUp: 'idle', charge: 'run', leapUp: 'idle', leap: 'jump', summon: 'attack', dazed: 'dizzy', reel: 'hit', dying: 'death' };
+  const CHIEF_CLIP = { volleyUp: 'idle', volley: 'attack', rainUp: 'attack', rain: 'idle', hexUp: 'idle', hex: 'attack', quakeUp: 'idle', quake: 'attack', wait: 'idle', roar: 'attack', stalk: 'walk', windup: 'idle', slam: 'attack', lobUp: 'idle', lob: 'attack', chargeUp: 'idle', charge: 'run', leapUp: 'idle', leap: 'jump', summon: 'attack', dazed: 'dizzy', reel: 'hit', dying: 'death' };
   const CHIEF_ARM = { wait: 0.5, stalk: 0.5, roar: 0.1, summon: 0.1, windup: 1.15, slam: -1.75, lobUp: 0.7, lob: 0.5, chargeUp: -0.9, charge: -1.2, leapUp: 0.9, leap: 1.0, dazed: -2.3, reel: 0.9, dying: -2.4 };
   const CHIEF_LEAN = { windup: 0.22, slam: -0.28, chargeUp: -0.18, charge: -0.32, leapUp: -0.15, reel: 0.3, roar: 0.15 };
   function poseBossRig(q, b, time, dt) {
     const k = Math.min(1, dt * (b.state === 'slam' ? 26 : 10)), fresh = q.last !== b.state;
-    const ORC = { roar: 'roar', windup: 'duck', lobUp: 'wave', lob: 'punch', chargeUp: 'duck', leapUp: 'duck', summon: 'wave' };
+    const ORC = { volleyUp: 'wave', volley: 'punch', rainUp: 'roar', rain: 'wave', hexUp: 'wave', hex: 'punch', quakeUp: 'duck', quake: 'attack', roar: 'roar', windup: 'duck', lobUp: 'wave', lob: 'punch', chargeUp: 'duck', leapUp: 'duck', summon: 'wave' };
     q.rig.play((q.orc && ORC[b.state]) || CHIEF_CLIP[b.state] || 'idle', { speed: b.state === 'charge' ? 1.7 : b.state === 'stalk' ? 1.3 : b.state === 'leap' ? 0.4 : 1, restart: fresh });
     q.last = b.state; q.rig.update(dt);
     if (q.orc) { q.lean += (((b.state === 'charge' ? -0.2 : 0)) - q.lean) * k; q.rig.root.rotation.z = q.lean; return; }
@@ -1207,14 +1207,14 @@ export function createView(canvas) {
     for (const sh of s.shots) {
       if (sh.life <= 0 || n >= dyn.shots.length) continue;
       const m = dyn.shots[n++], a = m.userData.arrow, x = lerp(sh.px, sh.x, alpha);
-      const orb = sh.friendly || sh.wave, c = sh.wave ? 0xff9a3a : 0x7fe9ff;
+      const orb = sh.friendly || sh.wave || sh.orb, c = sh.wave ? 0xff9a3a : sh.orb ? 0xb07aff : 0x7fe9ff;
       m.visible = orb; a.visible = !orb;
       if (orb) {
         const k = 1 + Math.sin(time * 30) * 0.15;
         m.material.color.setHex(c); m.material.emissive.setHex(c); m.userData.halo.material.color.setHex(c);
-        m.position.set(x, sh.y, 0.1); m.scale.set(sh.wave ? 0.3 : 0.4, (sh.wave ? 0.34 : 0.2) * k, 0.2 * k);
+        m.position.set(x, sh.y, 0.1); if (sh.orb) m.scale.setScalar(0.42 * k); else m.scale.set(sh.wave ? 0.3 : 0.4, (sh.wave ? 0.34 : 0.2) * k, 0.2 * k);
         if (sh.wave) { if (dt > 0) burst('dust', x, sh.y - 0.2, 1, { up: true, power: 1.2 }); } else if (Math.random() < 0.4) burst('magic', x, sh.y, 1, { power: 0.3 });
-      } else { a.position.set(x, sh.y, 0.1); a.rotation.y = sh.vx < 0 ? Math.PI : 0; a.rotation.x = time * 14; }
+      } else { a.position.set(x, sh.y, 0.1); a.rotation.y = sh.vx < 0 ? Math.PI : 0; a.rotation.x = time * 14; a.rotation.z = sh.blade ? time * 22 : 0; a.scale.setScalar(sh.blade ? 1.7 : 1); }      // a thrown cleaver tumbles end over end
     }
     for (; n < dyn.shots.length; n++) { dyn.shots[n].visible = false; dyn.shots[n].userData.arrow.visible = false; }
 

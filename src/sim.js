@@ -697,6 +697,7 @@ function updateShots(s) {
     if (sh.life <= 0) continue;
     sh.px = sh.x; sh.py = sh.y;
     sh.x += sh.vx * DT; sh.life -= DT;
+    if (sh.wob) { sh.t += DT; sh.y = sh.y0 + Math.sin(sh.t * 2.4 + sh.ph) * sh.wob; }
     { const sl = slopeAt(s, sh.x); if (sl && sh.y < surf(sl, sh.x) + 0.1) { sh.life = 0; emit(s, 'shotHit', { x: sh.x, y: sh.y, friendly: sh.friendly }); continue; } }
     for (const r of solidsNear(s, sh.x)) {
       if (r.oneWay || !overlaps(sh.x - 0.2, sh.x + 0.2, sh.y - 0.2, sh.y + 0.2, r.x0, r.x1, r.y0, r.y1)) continue;
@@ -764,7 +765,7 @@ function touchEnemies(s, input) {
 // of the clearing (get out of the way; he stuns himself on the far end).
 // Blades, bolts, runestones and flasks hurt him at any time he is not reeling.
 const bossBox = (b) => [b.x - BOSS.w / 2, b.x + BOSS.w / 2, b.y, b.y + BOSS.h];
-const bossOpen = (b) => b.state === 'slam' || b.state === 'dazed';
+const bossOpen = (b) => b.state === 'slam' || b.state === 'dazed' || b.state === 'quake';
 const bossSet = (b, state) => { b.state = state; b.t = 0; };
 
 function bossHit(s, x0, x1, y0, y1, how) {
@@ -843,6 +844,44 @@ function updateBoss(s) {
       }
       if (b.t > 1.3) { b.did = false; bossSet(b, 'stalk'); }
       break;
+    // Signature attacks, one per chief.
+    case 'volleyUp':                    // Skrag: three cleavers along the ground and at head height. Jump, duck, jump; then he is winded
+      b.face = p.x < b.x ? -1 : 1;
+      if (b.t > 0.7) { bossSet(b, 'volley'); b.n = 0; }
+      break;
+    case 'volley':
+      if (b.n < 3 && b.t > b.n * 0.5) {
+        const y = b.y + (b.n % 2 ? 1.25 : 0.45);
+        s.shots.push({ friendly: false, blade: true, x: b.x + b.face * 1.2, y, px: b.x + b.face * 1.2, py: y, vx: b.face * 8.5, life: 3 });
+        b.n++; emit(s, 'bossLob', { x: b.x, y: b.y + 1.4 });
+      }
+      if (b.t > 2.3) bossSet(b, 'dazed');
+      break;
+    case 'rainUp':                      // Grubnash: shakes thorn-pods out of the dark above. They fall the length of the floor; the ledges are clear
+      if (b.t > 0.8) {
+        bossSet(b, 'rain');
+        const n = 7, shift = (b.cycle % 2) * 1.4;
+        for (let i = 0; i < n; i++) { const tx = lo + 0.8 + shift + i * ((hi - lo - 3) / (n - 1)), T = 1.15 + (i % 3) * 0.16; s.bombs.push({ x0: tx, y0: L.y + 13, x: tx, y: L.y + 13, tx, ty: L.y, vx: 0, vy: -13 / T + 13 * T, t: -i * 0.08, T }); }
+        emit(s, 'bossLob', { x: b.x, y: b.y + 2.4 });
+      }
+      break;
+    case 'rain': if (b.t > 2.1) bossSet(b, 'stalk'); break;
+    case 'hexUp':                       // Mirefang: two slow witch-lights that weave as they come. Read the gap and go through it
+      b.face = p.x < b.x ? -1 : 1;
+      if (b.t > 0.8) {
+        bossSet(b, 'hex');
+        for (const d of [0, 1]) { const y = b.y + 1.3 + d * 1.7; s.shots.push({ friendly: false, orb: true, x: b.x + b.face, y, px: b.x + b.face, py: y, y0: y, ph: d * Math.PI, wob: 1.05, t: 0, vx: b.face * 3.6, life: 5.5 }); }
+        emit(s, 'bossLob', { x: b.x, y: b.y + 2.2 });
+      }
+      break;
+    case 'hex': if (b.t > 1.5) bossSet(b, 'stalk'); break;
+    case 'quakeUp':                     // the Bandit King: two hammer-blows, two sets of shockwaves. His hammer is stuck after the second
+      if (b.t > 0.9) { bossSet(b, 'quake'); b.n = 0; for (const d of [-1, 1]) s.shots.push({ friendly: false, wave: true, x: b.x + d * 1.2, y: b.y + 0.3, px: b.x, py: b.y + 0.3, vx: d * 9.5, life: 1.5 }); emit(s, 'bossSlam', { x: b.x, y: b.y }); }
+      break;
+    case 'quake':
+      if (!b.n && b.t > 0.6) { b.n = 1; for (const d of [-1, 1]) s.shots.push({ friendly: false, wave: true, x: b.x + d * 1.2, y: b.y + 0.3, px: b.x, py: b.y + 0.3, vx: d * 7, life: 2 }); emit(s, 'bossSlam', { x: b.x, y: b.y }); }
+      if (b.t > 2.2) bossSet(b, 'stalk');
+      break;
     case 'reel': b.x = Math.max(lo, Math.min(hi, b.x - b.face * 2.5 * DT * Math.max(0, 1 - b.t * 2))); if (b.t > 0.75) bossSet(b, 'stalk'); break;
     case 'dying': if (b.t > 1.5) { b.alive = false; emit(s, 'bossDown', { x: b.x, y: b.y }); } break;
   }
@@ -906,7 +945,7 @@ function touchBoss(s, input) {
     if (bossOpen(b)) bossHit(s, bx0, bx1, by0, by1, 'stomp');
     else if (b.state !== 'reel') hurt(s, p.x < b.x ? -1 : 1);      // antlers up: no landing there
   } else if (p.ghost > 0) { /* dashed through him */
-  } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp' || b.state === 'lobUp' || b.state === 'leapUp' || b.state === 'leap' || b.state === 'summon') hurt(s, p.x < b.x ? -1 : 1);
+  } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp' || b.state === 'lobUp' || b.state === 'leapUp' || b.state === 'leap' || b.state === 'summon' || b.state === 'volleyUp' || b.state === 'volley' || b.state === 'rainUp' || b.state === 'hexUp' || b.state === 'hex' || b.state === 'quakeUp') hurt(s, p.x < b.x ? -1 : 1);
 }
 
 // ---------------------------------------------------- damage, loss, death

@@ -37,23 +37,45 @@ function kit() {
   };
 }
 
-// The clearing every level ends in: flat ground from X - 4 to X + 42 at height Y.
-function arena(k, X, Y, boss) {
+// The clearing every level ends in: flat ground from X - 4 to X + 42 at height Y. Each chief fights on
+// footing of his own: `kind` picks it. `pads` are where his fire-pots are aimed besides at you.
+function arena(k, X, Y, boss, kind = 'boughs') {
   const { L } = k;
   k.lantern(X + 2.5, Y); k.weapon(X + 4.6, Y);
-  k.branch(X + 9.5, X + 12.5, Y + 2.4); k.branch(X + 21.5, X + 24.5, Y + 2.4); k.branch(X + 15, X + 19, Y + 4.7);
+  let pads = [{ x: X + 11, y: Y + 2.4 }, { x: X + 23, y: Y + 2.4 }, { x: X + 17, y: Y + 4.7 }];
+  if (kind === 'hoists') {            // Skrag's yard: two rope hoists rising and falling out of step, a cook-fire in the middle
+    k.mover(X + 11, Y + 2.7, 3, 0, 1.7, 4.2); k.mover(X + 23, Y + 2.7, 3, 0, 1.7, 4.2, 0.5); k.jet(X + 17, Y, 3, 0);
+    k.line(X + 10, X + 12, Y + 5.6, 3); k.line(X + 22, X + 24, Y + 5.6, 3);
+    pads = [{ x: X + 11, y: Y + 2.7 }, { x: X + 23, y: Y + 2.7 }];
+  } else if (kind === 'ledges') {     // Grubnash's hollow: the same three perches, but old bark that gives way under you
+    k.crumb(X + 9.5, X + 12.5, Y + 2.4); k.crumb(X + 21.5, X + 24.5, Y + 2.4); k.crumb(X + 15, X + 19, Y + 4.7);
+    k.line(X + 10, X + 12, Y + 3.5, 3); k.line(X + 22, X + 24, Y + 3.5, 3); k.line(X + 16, X + 18, Y + 5.8, 3);
+  } else if (kind === 'caps') {       // Mirefang's bog: a red cap at either end to throw you over his witch-lights, one high bough
+    k.bounce(X + 8.6, Y); k.bounce(X + 25.4, Y); k.branch(X + 15, X + 19, Y + 5.4);
+    k.line(X + 16, X + 18, Y + 6.5, 3); mote3(k, X + 8.6, Y + 4); mote3(k, X + 25.4, Y + 4);
+    pads = [{ x: X + 17, y: Y + 5.4 }];
+  } else if (kind === 'roof') {       // the King's roof: two low merlons, a hoist that sweeps across above them, fire at both ends
+    k.branch(X + 9.5, X + 12.5, Y + 2.4, false); k.branch(X + 21.5, X + 24.5, Y + 2.4, false); k.mover(X + 17, Y + 5, 3.4, 4.5, 0, 5.5);
+    k.jet(X + 7.6, Y, 3.2, 0); k.jet(X + 26.4, Y, 3.2, 0.5);
+    k.line(X + 10, X + 12, Y + 3.5, 3); k.line(X + 22, X + 24, Y + 3.5, 3); k.line(X + 15, X + 19, Y + 6.2, 3);
+    pads = [{ x: X + 11, y: Y + 2.4 }, { x: X + 23, y: Y + 2.4 }];
+  } else {
+    k.branch(X + 9.5, X + 12.5, Y + 2.4); k.branch(X + 21.5, X + 24.5, Y + 2.4); k.branch(X + 15, X + 19, Y + 4.7);
+    k.line(X + 10, X + 12, Y + 3.5, 3); k.line(X + 22, X + 24, Y + 3.5, 3); k.line(X + 16, X + 18, Y + 5.8, 3);
+  }
   k.rune(X + 8, Y); k.flask(X + 26, Y);
-  k.line(X + 10, X + 12, Y + 3.5, 3); k.line(X + 22, X + 24, Y + 3.5, 3); k.line(X + 16, X + 18, Y + 5.8, 3);
   if (boss.attacks.includes('summon')) for (const dx of [10.5, 23.5]) k.foe(boss.gang || 'footpad', X + dx, Y, X + 7.5, X + 26.3, { reserve: true });
   L.boss = {
     type: 'tollkeeper', x: X + 18, y: Y, x0: X + 6.5, x1: X + 27.3,
-    pads: [{ x: X + 11, y: Y + 2.4 }, { x: X + 23, y: Y + 2.4 }, { x: X + 17, y: Y + 4.7 }],
+    pads,
     gate: { x0: X + 27.3, x1: X + 28.5, y0: Y, y1: Y + 9, kind: 'gate' }, ...boss,
   };
   L.goal = { x: X + 31.5, y: Y };
   k.ground(X + 42, X + 54, Y + 32);
   return X + 42;
 }
+
+function mote3(k, x, y) { for (let i = 0; i < 3; i++) k.mote(x, y + i * 1.3); }
 
 function finish(k, meta, x1, yTop) {
   return Object.assign(k.L, { spawn: { x: 5, y: 0 }, stones: 3, zones: { main: { id: 'main', x0: 0, x1, y0: -8, y1: yTop + 24 } } }, meta);
@@ -83,7 +105,7 @@ export function buildCamp() {
   jet(210, 2, 2.6, 0); jet(215, 2, 2.6, 0.33); jet(220, 2, 2.6, 0.66); line(212.5, 217.5, 3.2, 2);
   foe('rogue', 227, 2, 223, 231);
   ground(236, 294, 2); foe('footpad', 242, 2, 238, 247); arc(232, 236, 3.2, 0.8, 3);
-  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', look: 'skrag', hp: 5, attacks: ['lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a });
+  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', look: 'skrag', hp: 5, attacks: ['volleyUp', 'lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a }, 'hoists');
   return finish(k, {
     id: 'camp', name: 'Bandit Camp', music: 'camp',
     regions: [{ x0: -20, x1: 130, kind: 'dusk' }, { x0: 130, x1: 400, kind: 'ember' }],
@@ -117,7 +139,7 @@ export function buildOak() {
   ground(218, 226, 24); foe('footpad', 222, 24, 219, 225);
   crumb(229, 232, 24.5); crumb(235, 238, 25);
   ground(241, 298, 25); arc(226, 241, 26.4, 0.5, 6);
-  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', look: 'grub', hp: 5, attacks: ['leapUp', 'windup', 'lobUp'], tint: 0x4a6a2a });
+  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', look: 'grub', hp: 5, attacks: ['rainUp', 'leapUp', 'windup'], tint: 0x4a6a2a }, 'ledges');
   return finish(k, {
     id: 'oak', name: 'The Hollow Oak', music: 'oak', fallDepth: 11,
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
@@ -152,7 +174,7 @@ export function buildReach() {
   crumb(238, 241, 0.3); crumb(244, 247, 0.3); mote(239.5, 1.6); mote(245.5, 1.6);
   crumb(241.2, 243.8, 3.1); stone(2, 242.5, 6.2);                                 // a pad above the pads
   ground(250, 306, 0); life(253, 1.3);
-  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', look: 'mire', hp: 5, attacks: ['lobUp', 'summon', 'leapUp'], gang: 'frog', tint: 0x5a4a7a });
+  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', look: 'mire', hp: 5, attacks: ['hexUp', 'summon', 'leapUp', 'lobUp'], gang: 'frog', tint: 0x5a4a7a }, 'caps');
   return finish(k, {
     id: 'reach', name: 'Withered Reach', music: 'reach',
     regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
@@ -202,7 +224,7 @@ export function buildKeep() {
   ground(368, 380, 34.6); foe('archer', 377, 34.6); life(372, 38);
   mover(382.4, 37.5, 3.2, 0, 2.9, 5); stone(2, 382.4, 43.6);                           // ride the lift to its top and jump
   ground(384, 442, 40.4);
-  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', look: 'king', hp: 7, attacks: ['windup', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a });
+  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', look: 'king', hp: 7, attacks: ['quakeUp', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a }, 'roof');
   return finish(k, {
     id: 'keep', name: 'Lantern Keep', music: 'keep', fallDepth: 11,
     regions: [{ x0: -20, x1: 200, kind: 'tower' }, { x0: 200, x1: 386, kind: 'towerHigh' }, { x0: 386, x1: 520, kind: 'keep' }],

@@ -1,0 +1,192 @@
+// Levels two to five. Each has one idea of its own, its own look and light, a
+// new kind of enemy, and a mini-boss before the lantern with his own mix of attacks.
+//
+// Reach limits (the knight is the tighter hero): step up 2.4, plain gap 4,
+// a pickup up to about 4 above the ground. Headwind gaps 2.5; tailwind gaps 6.
+const DEEP = -14;
+
+function kit() {
+  const L = { solids: [], slopes: [], pickups: [], enemies: [], vines: [], bounces: [], brambles: [], doors: [], checkpoints: [], shrines: [], decorTrunks: [], items: [], movers: [], crumbs: [], hazards: [], winds: [] };
+  const mote = (x, y) => L.pickups.push({ type: 'mote', x, y });
+  return {
+    L, mote,
+    ground: (x0, x1, top, bottom = DEEP) => L.solids.push({ x0, x1, y0: bottom, y1: top, kind: 'ground' }),
+    branch: (x0, x1, top, trunk = true) => { L.solids.push({ x0, x1, y0: top - 0.5, y1: top, oneWay: true, kind: 'branch' }); if (trunk) L.decorTrunks.push({ x: (x0 + x1) / 2, top: top + 30 }); },
+    slope: (x0, x1, yA, yB) => L.slopes.push({ x0, x1, yA, yB, grad: (yB - yA) / (x1 - x0) }),
+    line: (x0, x1, y, n) => { for (let i = 0; i < n; i++) mote(x0 + ((x1 - x0) * i) / Math.max(1, n - 1), y); },
+    arc: (x0, x1, y, peak, n) => { for (let i = 0; i < n; i++) { const t = i / (n - 1); mote(x0 + (x1 - x0) * t, y + peak * 4 * t * (1 - t)); } },
+    foe: (type, x, y, x0, x1, extra = {}) => L.enemies.push({ type, x, y, x0: x0 ?? x, x1: x1 ?? x, dir: -1, ...extra }),
+    vine: (x, y, len = 7.5, wither = false) => L.vines.push({ x, y, len, wither }),
+    rune: (x, y) => L.items.push({ type: 'rune', x, y }),
+    flask: (x, y) => L.items.push({ type: 'flask', x, y }),
+    weapon: (x, y) => L.pickups.push({ type: 'weapon', x, y: y + 1.4 }),
+    shield: (x, y) => L.pickups.push({ type: 'shield', x, y: y + 1.4 }),
+    stone: (id, x, y) => L.pickups.push({ type: 'moonstone', id, x, y }),
+    life: (x, y) => L.pickups.push({ type: 'life', x, y }),
+    bounce: (x, y) => L.bounces.push({ x, y }),
+    lantern: (x, y) => L.checkpoints.push({ x, y }),
+    shrine: (x, y) => L.shrines.push({ x, y }),
+    // A platform on a set path: (ax, ay) is how far it swings either side of (x, y).
+    mover: (x, y, w, ax, ay, period, phase = 0) => L.movers.push({ x, y, w, ax, ay, period, phase }),
+    crumb: (x0, x1, y) => L.crumbs.push({ x0, x1, y }),
+    spikes: (x0, x1, y) => L.hazards.push({ kind: 'spikes', x0, x1, y0: y, y1: y + 0.7 }),
+    jet: (x, y, period = 2.6, phase = 0) => L.hazards.push({ kind: 'jet', x0: x - 0.45, x1: x + 0.45, y0: y, y1: y + 3.2, period, phase, duty: 0.42 }),
+    wind: (x0, x1, y0, y1, ax) => L.winds.push({ x0, x1, y0, y1, ax }),
+  };
+}
+
+// The clearing every level ends in: flat ground from X - 4 to X + 42 at height Y.
+function arena(k, X, Y, boss) {
+  const { L } = k;
+  k.lantern(X + 2.5, Y); k.weapon(X + 4.6, Y);
+  k.branch(X + 9.5, X + 12.5, Y + 2.4); k.branch(X + 21.5, X + 24.5, Y + 2.4); k.branch(X + 15, X + 19, Y + 4.7);
+  k.rune(X + 8, Y); k.flask(X + 26, Y);
+  k.line(X + 10, X + 12, Y + 3.5, 3); k.line(X + 22, X + 24, Y + 3.5, 3); k.line(X + 16, X + 18, Y + 5.8, 3);
+  if (boss.attacks.includes('summon')) for (const dx of [10.5, 23.5]) k.foe(boss.gang || 'footpad', X + dx, Y, X + 7.5, X + 26.3, { reserve: true });
+  L.boss = {
+    type: 'tollkeeper', x: X + 18, y: Y, x0: X + 6.5, x1: X + 27.3,
+    pads: [{ x: X + 11, y: Y + 2.4 }, { x: X + 23, y: Y + 2.4 }, { x: X + 17, y: Y + 4.7 }],
+    gate: { x0: X + 27.3, x1: X + 28.5, y0: Y, y1: Y + 9, kind: 'gate' }, ...boss,
+  };
+  L.goal = { x: X + 31.5, y: Y };
+  k.ground(X + 42, X + 54, Y + 32);
+  return X + 42;
+}
+
+function finish(k, meta, x1, yTop) {
+  return Object.assign(k.L, { spawn: { x: 5, y: 0 }, stones: 3, zones: { main: { id: 'main', x0: 0, x1, y0: -8, y1: yTop + 24 } } }, meta);
+}
+
+// ------------------------------------------------------------ 2. Bandit Camp
+// Rope hoists: platforms that carry you across pits and up walls.
+export function buildCamp() {
+  const k = kit(), { ground, branch, slope, line, arc, foe, rune, flask, weapon, shield, stone, lantern, shrine, mover, spikes, jet, mote } = k;
+  ground(-12, 0, 32);
+  ground(0, 30, 0); ground(30, 34, -1.5); spikes(30, 34, -1.5); ground(34, 60, 0);
+  line(6, 11, 1.2, 4); foe('footpad', 16, 0, 12, 22); rune(24.5, 0);
+  branch(17.5, 21.5, 3.3, false); stone(0, 19.5, 4.5);                       // the mage's jump reaches this scaffold
+  arc(29.5, 34.5, 2.2, 1.2, 5);
+  shield(38, 0); foe('rogue', 45, 0, 40, 50); line(46, 52, 1.2, 4); foe('archer', 57, 0);
+  mover(65, 0, 3, 3, 0, 4); arc(61, 69, 1.5, 0.5, 5);
+  ground(70, 84, 0); flask(72, 0); foe('footpad', 77, 0, 73, 82); foe('rogue', 81, 0, 75, 83);
+  ground(84, 100, 2); weapon(86, 2); foe('bruiser', 93, 2, 88, 98);
+  mover(102, 4.6, 3.2, 0, 2.9, 5); mote(102, 4.2); mote(102, 6.4); mote(102, 8.6); stone(1, 102, 10.6);     // jump from the top of the hoist
+  ground(104, 130, 7.5); lantern(108, 7.5); line(110, 116, 8.7, 4); foe('rogue', 115, 7.5, 111, 119); foe('archer', 122, 7.5); foe('archer', 128, 7.5);
+  mover(134.5, 7.5, 3, 2.5, 0, 4.4); mover(144.5, 7.5, 3, 2.5, 0, 4.4, 0.5);
+  arc(131, 139, 8.9, 0.4, 4); arc(141, 149, 8.9, 0.4, 4);
+  stone(2, 139.5, 10.9);                                                       // high over the gap between the two hoists
+  ground(150, 180, 7.5); shrine(153, 7.5); foe('bruiser', 165, 7.5, 159, 172); rune(176, 7.5);
+  slope(180, 192, 7.5, 2); for (let i = 0; i < 5; i++) mote(181.5 + i * 2.2, 7.5 - (i * 2.2 + 1.5) * (5.5 / 12) + 1.2);
+  ground(192, 232, 2); for (let i = 0; i < 4; i++) foe('footpad', 196.5 + i * 2.2, 2, 194, 206);
+  jet(210, 2, 2.6, 0); jet(215, 2, 2.6, 0.33); jet(220, 2, 2.6, 0.66); line(212.5, 217.5, 3.2, 2);
+  foe('rogue', 227, 2, 223, 231);
+  ground(236, 294, 2); foe('footpad', 242, 2, 238, 247); arc(232, 236, 3.2, 0.8, 3);
+  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', hp: 5, attacks: ['lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a });
+  return finish(k, {
+    id: 'camp', name: 'Bandit Camp', music: 'camp',
+    regions: [{ x0: -20, x1: 130, kind: 'dusk' }, { x0: 130, x1: 400, kind: 'ember' }],
+    dress: [{ x0: -20, x1: 300, kind: 'camp' }, { x0: 178, x1: 236, kind: 'hills' }],
+    look: { canopy: false, trunks: 0.3, shafts: false, sky: ['#ffd9a0', '#e8824a', '#6a3a58', '#1c1630'], moss: 0xc2b674, earth: 0xb09070 },
+    hints: [[0, 11, 'The camp is lit and watched. Mind the spikes'], [39, 47, 'Goblin rogues crouch, then spring. Jump as they come'], [56.5, 60, 'Wait for the hoist, then step on'],
+      [97, 100, 'This hoist goes up. Ride it to the top'], [205, 209, 'Cook-fires flare on a beat. Cross between flares']],
+  }, x1, 12);
+}
+
+// ---------------------------------------------------------- 3. The Hollow Oak
+// A climb inside the great tree on bark that crumbles underfoot.
+export function buildOak() {
+  const k = kit(), { ground, branch, slope, line, arc, foe, vine, rune, flask, weapon, shield, stone, bounce, lantern, shrine, crumb, mote } = k;
+  ground(-12, 0, 40);
+  ground(0, 20, 0); ground(20, 34, 2); ground(34, 46, 4);
+  line(6, 12, 1.2, 4); foe('footpad', 14, 0, 9, 19); foe('footpad', 27, 2, 22, 33); weapon(22, 2);
+  bounce(38, 4); mote(38, 7); mote(38, 9); stone(0, 38, 11.4);
+  crumb(48, 51, 4.5); crumb(54, 57, 5.5); crumb(60, 63, 6.5);
+  mote(49.5, 5.8); mote(55.5, 6.8); mote(61.5, 7.8);
+  ground(66, 84, 7.5); lantern(69.5, 7.5); foe('spider', 76, 12.6, 76, 76, { drop: 3.6 }); line(72, 80, 8.7, 4); rune(82, 7.5);
+  ground(84, 92, 9.8); ground(92, 100, 12); foe('footpad', 96, 12, 93, 99); shield(88, 9.8);
+  vine(104.2, 22.5); vine(112.8, 22.5); arc(101, 108, 15.5, -0.8, 5); arc(109.5, 117, 15.5, -0.8, 5);
+  ground(118.3, 140, 12); shrine(123, 12); foe('spider', 131, 17.2, 131, 131, { drop: 3.6 }); foe('bruiser', 134, 12, 127, 138); flask(125.5, 12);
+  branch(127.5, 131.5, 15.4); stone(1, 129.5, 16.6);                            // only the mage reaches this bough
+  crumb(142, 145, 13); crumb(148, 151, 14.5); crumb(154, 157, 16); crumb(160, 163, 17.5);
+  mote(143.5, 14.3); mote(149.5, 15.8); mote(155.5, 17.3); mote(161.5, 18.8);
+  ground(166, 190, 19); lantern(168.5, 19); foe('archer', 181, 19); foe('spider', 175, 24.2, 175, 175, { drop: 3.6 }); foe('footpad', 186, 19, 183, 189); weapon(171, 19);
+  slope(190, 202, 19, 24); for (let i = 0; i < 5; i++) mote(191.5 + i * 2.2, 19 + (i * 2.2 + 1.5) * (5 / 12) + 1.2);
+  ground(202, 214, 24); foe('spider', 209, 29.2, 209, 209, { drop: 3.6 }); crumb(204.5, 207.5, 26.3); stone(2, 206, 29.6);
+  ground(218, 226, 24); foe('footpad', 222, 24, 219, 225);
+  crumb(229, 232, 24.5); crumb(235, 238, 25);
+  ground(241, 298, 25); arc(226, 241, 26.4, 0.5, 6);
+  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', hp: 5, attacks: ['leapUp', 'windup', 'lobUp'], tint: 0x4a6a2a });
+  return finish(k, {
+    id: 'oak', name: 'The Hollow Oak', music: 'oak',
+    regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
+    dress: [{ x0: -20, x1: 320, kind: 'grove' }],
+    look: { canopy: true, trunks: 1.7, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
+    hints: [[43, 47.5, 'Old bark gives way a moment after you land. Keep moving'], [70, 75, 'Spiders drop on a thread. Slip under as they climb, or bounce on their backs']],
+  }, x1, 30);
+}
+
+// -------------------------------------------------------- 4. Withered Reach
+// Wind over a dead marsh: it carries you across some gaps and fights you on others.
+export function buildReach() {
+  const k = kit(), { ground, branch, slope, line, arc, foe, vine, rune, flask, weapon, shield, stone, life, lantern, shrine, crumb, wind, mote } = k;
+  ground(-12, 0, 32);
+  ground(0, 26, 0); line(6, 12, 1.2, 4); foe('frog', 17, 0, 11, 24); weapon(8, 0);
+  wind(23, 35, -3, 12, 3.2); arc(26, 32, 2.6, 0.9, 5);                           // a tailwind over a gap too wide to jump in still air
+  ground(32, 50, 0); foe('frog', 40, 0, 34, 48); foe('footpad', 45, 0, 36, 49); shield(34.5, 0);
+  crumb(52, 55, 0.3); crumb(58, 61, 0.3); crumb(64, 67, 0.3); mote(53.5, 1.6); mote(59.5, 1.6); mote(65.5, 1.6);
+  ground(70, 90, 1); lantern(72.5, 1); foe('archer', 86, 1); foe('frog', 79, 1, 74, 84); rune(74.5, 1);
+  wind(88, 100, -3, 12, -3);                                                      // a headwind: short hops only
+  ground(92.5, 96, 1); ground(98.5, 120, 1); mote(91.2, 2.6); mote(97.2, 2.6);
+  foe('bruiser', 108, 1, 102, 114); flask(101, 1); branch(109, 113, 4.3); stone(0, 111, 5.5);       // the mage's bough
+  vine(124.2, 11.5, 7.5, true); vine(133.5, 11.5, 7.5, true); vine(142.8, 11.5, 7.5, true);
+  arc(121, 128, 4.5, -0.8, 5); arc(130, 137, 4.5, -0.8, 5); arc(139.5, 146.5, 4.5, -0.8, 5);
+  ground(148.8, 170, 1); shrine(152, 1); foe('frog', 158, 1, 154, 162); foe('frog', 165, 1, 160, 169); weapon(155, 1);
+  slope(170, 180, 1, 5); ground(180, 196, 5); lantern(182.5, 5); foe('archer', 192, 5); foe('glider', 199, 6.4);
+  wind(193, 205, 1, 16, 3.2); arc(196, 202, 7.2, 0.8, 5); stone(1, 199, 9.6);       // high in the tailwind, over the drifter
+  ground(202, 216, 5); foe('footpad', 209, 5, 204, 214); rune(204, 5);
+  slope(216, 226, 5, 0); ground(226, 236, 0); foe('frog', 231, 0, 227, 235);
+  crumb(238, 241, 0.3); crumb(244, 247, 0.3); mote(239.5, 1.6); mote(245.5, 1.6);
+  crumb(241.2, 243.8, 3.1); stone(2, 242.5, 6.2);                                 // a pad above the pads
+  ground(250, 306, 0); life(253, 1.3);
+  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', hp: 5, attacks: ['lobUp', 'summon', 'leapUp'], gang: 'frog', tint: 0x5a4a7a });
+  return finish(k, {
+    id: 'reach', name: 'Withered Reach', music: 'reach',
+    regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
+    dress: [{ x0: -20, x1: 330, kind: 'marsh' }],
+    look: { canopy: false, trunks: 0.25, shafts: false, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658 },
+    hints: [[19, 25.5, 'The wind is at your back here. Jump and let it carry you'], [84, 90, 'Now it blows against you. Take the short hops'],
+      [48, 51.5, 'Lily pads sink a moment after you land'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
+  }, x1, 12);
+}
+
+// ----------------------------------------------------------- 5. Lantern Keep
+// The ruined castle at night: fire on a timer, and everything the road has taught you.
+export function buildKeep() {
+  const k = kit(), { ground, branch, slope, line, arc, foe, rune, flask, weapon, shield, stone, life, lantern, shrine, mover, crumb, spikes, jet, mote } = k;
+  ground(-12, 0, 36);
+  ground(0, 24, 0); line(6, 12, 1.2, 4); foe('footpad', 15, 0, 11, 22); weapon(9, 0);
+  ground(24, 36, 2.2); ground(36, 60, 4.4); foe('gknight', 30, 2.2, 26, 35); rune(25, 2.2);
+  jet(42, 4.4, 2.6, 0); jet(47, 4.4, 2.6, 0.33); jet(52, 4.4, 2.6, 0.66); line(44.5, 49.5, 5.6, 2); foe('archer', 57.5, 4.4);
+  ground(64, 80, 4.4); lantern(66.5, 4.4); foe('rogue', 73, 4.4, 68, 78); shield(69, 4.4); arc(60, 64, 5.6, 0.8, 3);
+  branch(70, 74, 7.7, false); stone(0, 72, 8.9);                                  // the mage's ledge
+  mover(82, 7.3, 3.2, 0, 2.9, 5); mote(82, 7); mote(82, 9.2); mote(82, 11.4);
+  ground(84, 96, 10.2); ground(96, 100, 8.8); spikes(96, 100, 8.8); ground(100, 110, 10.2);
+  foe('gknight', 90, 10.2, 86, 95); flask(85.5, 10.2); foe('footpad', 105, 10.2, 101, 109); arc(95.5, 100.5, 12.2, 1, 4);
+  crumb(112, 115, 10.2); crumb(118, 121, 10.2); crumb(124, 127, 10.2); mote(113.5, 11.5); mote(119.5, 11.5); mote(125.5, 11.5);
+  crumb(118, 121, 13); stone(1, 119.5, 16);                                       // a second ledge above the crumbling bridge
+  ground(130, 150, 10.2); shrine(133, 10.2); foe('archer', 146, 10.2); foe('rogue', 140, 10.2, 135, 144); weapon(136, 10.2);
+  mover(154.5, 10.2, 3, 2.5, 0, 4.4); mover(164.5, 10.2, 3, 2.5, 0, 4.4, 0.5); arc(151, 159, 11.6, 0.4, 4); arc(161, 169, 11.6, 0.4, 4);
+  ground(170, 196, 10.2); lantern(172.5, 10.2); foe('gknight', 182, 10.2, 176, 188); foe('archer', 192, 10.2); rune(174.5, 10.2); life(190, 13.6);
+  slope(196, 210, 10.2, 4); for (let i = 0; i < 6; i++) mote(197.5 + i * 2.2, 10.2 - (i * 2.2 + 1.5) * (6.2 / 14) + 1.2);
+  ground(210, 226, 4); jet(214.5, 4, 2.2, 0); jet(219.5, 4, 2.2, 0.5); foe('rogue', 223, 4, 221, 225.5);
+  mover(228, 6.4, 2.6, 0, 2.2, 3.6); stone(2, 228, 11.6);                          // a small lift over the last gap; the stone is at its top
+  ground(230, 288, 4); foe('footpad', 236, 4, 232, 241);
+  const x1 = arena(k, 246, 4, { name: 'The Bandit King', hp: 7, attacks: ['windup', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a });
+  return finish(k, {
+    id: 'keep', name: 'Lantern Keep', music: 'keep',
+    regions: [{ x0: -20, x1: 130, kind: 'keep' }, { x0: 130, x1: 400, kind: 'keepDeep' }],
+    dress: [{ x0: -20, x1: 320, kind: 'ruins' }, { x0: -20, x1: 320, kind: 'keep' }],
+    look: { canopy: false, trunks: 0.2, shafts: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a94a0, earth: 0x70727c },
+    hints: [[25, 30, 'A goblin knight\'s shield stops everything from the front. Land on his helm, or get behind him'], [37, 41, 'The keep\'s fires flare on a beat']],
+  }, x1, 16);
+}

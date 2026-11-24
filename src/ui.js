@@ -50,7 +50,7 @@ export function createUI(root, onSound) {
     k('time').textContent = secs < 0 ? '' : clock(secs);
     const fight = s.boss && s.boss.active && s.boss.alive;
     show(el.boss, !!fight);
-    if (fight) el.boss.innerHTML = `${s.level.boss.name} &nbsp; <b>${'◆'.repeat(Math.max(0, s.boss.hp))}</b><span class="off">${'◆'.repeat(5 - Math.max(0, s.boss.hp))}</span>`;
+    if (fight) el.boss.innerHTML = `${s.level.boss.name} &nbsp; <b>${'◆'.repeat(Math.max(0, s.boss.hp))}</b><span class="off">${'◆'.repeat(s.boss.max - Math.max(0, s.boss.hp))}</span>`;
     show(el.bonus, !!s.bonus);
     if (s.bonus) el.bonus.innerHTML = s.bonus.clear ? 'Hollow cleared! <b>Take the moonstone</b>' : `Gather every mote &nbsp; <b>${s.bonus.got} / ${s.bonus.total}</b> &nbsp; · &nbsp; <b>${Math.max(0, Math.ceil(s.bonus.timer))}</b>s`;
   }

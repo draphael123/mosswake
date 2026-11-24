@@ -19,6 +19,10 @@ export const ENEMIES = {
   bruiser: { w: 1.1, h: 1.7, speed: 1.1, spiked: true },
   glider: { w: 0.9, h: 0.8, flying: true },
   archer: { w: 1.0, h: 1.3 },
+  rogue: { w: 0.9, h: 1.0, speed: 2.2 },            // crouches, then lunges
+  spider: { w: 1.0, h: 0.8, flying: true },         // drops on a thread and climbs back
+  frog: { w: 1.0, h: 0.7 },                         // sits, then hops
+  gknight: { w: 1.1, h: 1.6, speed: 1.2 },          // shield up: nothing gets through from the front
 };
 
 const ROLL_H = 0.9;
@@ -53,22 +57,24 @@ function placeHero(s, x, y) {
   s.p = {
     x, y, px: x, py: y, vx: 0, vy: 0, ground: true, face: 1, rolling: 0, rollCd: 0, attackT: 0, slashHit: false,
     invuln: 0, vine: -1, vineR: 0, lastVine: -1, vineCd: 0, coyote: 0, jumpBuf: 0, swapCd: 0, dropT: 0,
-    noCut: false, anim: 'idle', safeX: x, safeY: y, runPhase: 0, landT: 0, stride: 0, sprint: false, duck: false, look: 0, lookT: 0,
+    noCut: false, anim: 'idle', safeX: x, safeY: y, runPhase: 0, landT: 0, stride: 0, sprint: false, duck: false, look: 0, lookT: 0, plat: -1, wind: 0,
   };
   s.trail.length = 0;
-  s.f = { x: x - 1.1, y, px: x - 1.1, py: y, vx: 0, vy: 0, ground: true, oneWay: false, face: 1, anim: 'idle', phase: 0, mode: 'follow', stuck: 0, tries: 0, dropT: 0, theta: 0, omega: 0 };
+  s.f = { x: x - 1.1, y, px: x - 1.1, py: y, vx: 0, vy: 0, ground: true, oneWay: false, face: 1, anim: 'idle', phase: 0, mode: 'follow', stuck: 0, tries: 0, dropT: 0, theta: 0, omega: 0, plat: -1 };
 }
 
 function resetActors(s) {
   const L = s.level;
   s.enemies = L.enemies.map((e, i) => {
     const d = ENEMIES[e.type];
-    return { ...e, id: i, w: d.w, h: d.h, px: e.x, py: e.y, baseX: e.x, baseY: e.y, alive: true, t: i * 1.7, cool: 1.2 + (i % 3) * 0.5, face: -1 };
+    return { ...e, id: i, w: d.w, h: d.h, px: e.x, py: e.y, baseX: e.x, baseY: e.y, alive: !e.reserve, t: i * 1.7, cool: 1.2 + (i % 3) * 0.5, face: -1 };
   });
   s.shots = [];
   s.held = -1;
   s.bombs = [];
-  s.boss = L.boss ? { x: L.boss.x, px: L.boss.x, y: L.boss.y, hp: BOSS.hp, state: 'wait', t: 0, face: -1, alive: true, active: false, hurtT: 0, cycle: 0 } : null;
+  s.movers = (L.movers || []).map((d, i) => ({ def: d, mover: i, oneWay: true, x0: d.x - d.w / 2, x1: d.x + d.w / 2, y1: d.y, y0: d.y - 0.4 }));
+  s.crumbs = (L.crumbs || []).map((d, i) => ({ crumb: i, oneWay: true, x0: d.x0, x1: d.x1, y1: d.y, y0: d.y - 0.5, state: 'solid', t: 0 }));
+  s.boss = L.boss ? { x: L.boss.x, px: L.boss.x, y: L.boss.y, hp: L.boss.hp ?? BOSS.hp, max: L.boss.hp ?? BOSS.hp, state: 'wait', t: 0, face: -1, alive: true, active: false, hurtT: 0, cycle: 0 } : null;
   s.items = (L.items || []).map((k, i) => ({ id: i, type: k.type, ox: k.x, oy: k.y, x: k.x, y: k.y, px: k.x, py: k.y, vx: 0, vy: 0, state: 'rest', rolling: false, hits: 0, life: 0, spin: 0, back: 0 }));
   s.vines = L.vines.map((v, i) => ({ ...v, id: i, theta: 0, omega: 0, held: 0, gone: 0 }));
   // Weapons and shields come back after a death; motes and moonstones do not.
@@ -115,6 +121,7 @@ export function step(s, input = NO_INPUT) {
     if (s.deadT <= 0) respawn(s);
     return;
   }
+  updateMovers(s);
   updatePlayer(s, input, pressed);
   updateFollower(s);
   updateEnemies(s);
@@ -124,6 +131,7 @@ export function step(s, input = NO_INPUT) {
   updateBombs(s);
   touchEnemies(s, input);
   touchBoss(s, input);
+  touchHazards(s);
   touchThings(s, pressed);
   if (s.mode !== 'play') return;
 
@@ -190,7 +198,7 @@ function tryGrabVine(s) {
     if (v.id === p.lastVine && p.vineCd > 0) continue;
     const sx = Math.sin(v.theta), sy = -Math.cos(v.theta);
     const along = (cx - v.x) * sx + (cy - v.y) * sy;
-    if (along < 2 || along > v.len + 0.4) continue;
+    if (along < 2 || along > v.len + 1.3) continue;      // a generous reach for the tip: a near miss still catches
     const perp = Math.abs((cx - v.x) * sy - (cy - v.y) * sx);
     if (perp > 0.65) continue;
     p.vine = v.id; p.vineR = Math.max(2.5, Math.min(v.len, along));
@@ -311,6 +319,8 @@ function canStand(s) {
 
 function* solidsNear(s, x) {
   for (const r of s.level.solids) if (r.x1 > x - 3 && r.x0 < x + 3) yield r;
+  for (const m of s.movers) if (m.x1 > x - 3 && m.x0 < x + 3) yield m;
+  for (const c of s.crumbs) if (c.state !== 'gone' && c.x1 > x - 3 && c.x0 < x + 3) yield c;
   for (let i = 0; i < s.level.brambles.length; i++) {
     const b = s.level.brambles[i];
     if (!s.broken[i] && b.x1 > x - 3 && b.x0 < x + 3) { b.bramble = i; yield b; }
@@ -334,7 +344,10 @@ function moveHero(s) {
   const was = p.ground;
   p.px = p.x; p.py = p.y;
 
-  p.x += p.vx * DT;
+  // Wind carries anyone off the ground along with it.
+  p.wind = 0;
+  if (!was) for (const w of s.level.winds || []) if (p.x > w.x0 && p.x < w.x1 && p.y > w.y0 && p.y < w.y1) p.wind = w.ax;
+  p.x += (p.vx + p.wind) * DT;
   for (const r of solidsNear(s, p.x)) {
     if (r.oneWay) continue;
     if (!overlaps(p.x - hw, p.x + hw, p.y + 0.02, p.y + h, r.x0, r.x1, r.y0, r.y1)) continue;
@@ -349,13 +362,15 @@ function moveHero(s) {
   const wasY = p.y;
   p.y += p.vy * DT;
   p.landV = p.vy;
-  p.ground = false; p.groundOneWay = false;
+  p.ground = false; p.groundOneWay = false; p.plat = -1;
   h = boxH(s);
   for (const r of solidsNear(s, p.x)) {
     if (!overlaps(p.x - hw, p.x + hw, p.y, p.y + h, r.x0, r.x1, r.y0, r.y1)) continue;
     if (r.oneWay) {
       if (p.vy > 0 || p.dropT > 0 || wasY < r.y1 - 0.02) continue;
       p.y = r.y1; p.vy = 0; p.ground = true; p.groundOneWay = true; setSafe(p, r);
+      if (r.mover !== undefined) p.plat = r.mover;
+      if (r.crumb !== undefined && r.state === 'solid') { r.state = 'shaking'; r.t = 0; emit(s, 'crumbStart', { x: (r.x0 + r.x1) / 2, y: r.y1 }); }
     } else if (p.vy <= 0 && wasY >= r.y1 - 0.6) {
       p.y = r.y1; p.vy = 0; p.ground = true; p.groundOneWay = false; setSafe(p, r);
     } else if (p.vy > 0) { p.y = r.y0 - h; p.vy = 0; }
@@ -365,7 +380,7 @@ function moveHero(s) {
 }
 
 function setSafe(p, r) {
-  if (r.bramble !== undefined) return;
+  if (r.bramble !== undefined || r.mover !== undefined || r.crumb !== undefined) return;
   if (p.x > r.x0 + 0.9 && p.x < r.x1 - 0.9) { p.safeX = p.x; p.safeY = r.y1; }
 }
 
@@ -389,7 +404,8 @@ function updateAttack(s, pressed) {
   let landed = false;
   for (const e of s.enemies) {
     if (!e.alive || !overlaps(x0, x1, y0, y1, e.x - e.w / 2, e.x + e.w / 2, e.y, e.y + e.h)) continue;
-    killEnemy(s, e, 'sword'); landed = true;
+    if (!blocked(s, e, p.x)) killEnemy(s, e, 'sword');
+    landed = true;
   }
   for (let i = 0; i < s.level.brambles.length; i++) {
     const b = s.level.brambles[i];
@@ -425,10 +441,10 @@ function moveBody(s, b, w, h, drop) {
     b.x = b.vx > 0 ? r.x0 - hw : b.vx < 0 ? r.x1 + hw : b.x < (r.x0 + r.x1) / 2 ? r.x0 - hw : r.x1 + hw; b.vx = 0; wall = true;
   }
   const wasY = b.y;
-  b.y += b.vy * DT; b.ground = false; b.oneWay = false;
+  b.y += b.vy * DT; b.ground = false; b.oneWay = false; b.plat = -1;
   for (const r of solidsNear(s, b.x)) {
     if (!overlaps(b.x - hw, b.x + hw, b.y, b.y + h, r.x0, r.x1, r.y0, r.y1)) continue;
-    if (r.oneWay) { if (b.vy > 0 || drop || wasY < r.y1 - 0.02) continue; b.y = r.y1; b.vy = 0; b.ground = true; b.oneWay = true; }
+    if (r.oneWay) { if (b.vy > 0 || drop || wasY < r.y1 - 0.02) continue; b.y = r.y1; b.vy = 0; b.ground = true; b.oneWay = true; if (r.mover !== undefined) b.plat = r.mover; }
     else if (b.vy <= 0 && wasY >= r.y1 - 0.6) { b.y = r.y1; b.vy = 0; b.ground = true; }
     else if (b.vy > 0) { b.y = r.y0 - h; b.vy = 0; }
   }
@@ -471,7 +487,7 @@ function updateFollower(s) {
   let drop = false;
   if (f.ground) {
     const ahead = f.x + dir * 0.75;
-    const floor = !!slopeAt(s, ahead) || s.level.solids.some((r) => ahead > r.x0 && ahead < r.x1 && r.y1 <= f.y + 0.1 && r.y1 >= f.y - 2.2);
+    const floor = !!slopeAt(s, ahead) || s.movers.some((r) => ahead > r.x0 && ahead < r.x1 && Math.abs(r.y1 - f.y) < 2.2) || s.crumbs.some((r) => r.state !== 'gone' && ahead > r.x0 && ahead < r.x1 && Math.abs(r.y1 - f.y) < 2.2) || s.level.solids.some((r) => ahead > r.x0 && ahead < r.x1 && r.y1 <= f.y + 0.1 && r.y1 >= f.y - 2.2);
     const wall = s.level.solids.some((r) => !r.oneWay && ahead > r.x0 && ahead < r.x1 && f.y + 0.4 > r.y0 && f.y + 0.4 < r.y1);
     const above = ty > f.y + 0.8 && Math.abs(gap) < 3.5;
     if (above) f.tries++; else if (Math.abs(ty - f.y) < 0.8) f.tries = 0;
@@ -559,6 +575,7 @@ function updateItems(s) {
     it.spin -= it.vx * DT * 2.4;
     for (const e of s.enemies) {
       if (!e.alive || !overlaps(it.x - 0.45, it.x + 0.45, it.y, it.y + 0.85, e.x - e.w / 2, e.x + e.w / 2, e.y, e.y + e.h)) continue;
+      if (it.type !== 'flask' && blocked(s, e, it.px)) { broke = true; continue; }
       chainUp(s); killEnemy(s, e, it.type); s.hitstop = 3;
       if (it.type === 'flask') broke = true;
       if (!it.rolling || ++it.hits >= 5 || ENEMIES[e.type].spiked) broke = true;   // a rolling keg bowls through the small fry
@@ -575,16 +592,43 @@ function updateEnemies(s) {
   for (const e of s.enemies) {
     if (!e.alive) continue;
     e.px = e.x; e.py = e.y; e.t += DT;
-    if (e.type === 'footpad' || e.type === 'bruiser') {
+    if (e.type === 'footpad' || e.type === 'bruiser' || e.type === 'rogue' || e.type === 'gknight') {
       // On their own stretch of ground they notice you, turn, and come on faster.
       const seen = s.mode === 'play' && Math.abs(p.x - e.x) < 5.5 && Math.abs(p.y - e.y) < 1.6 && p.x > e.x0 - 1.5 && p.x < e.x1 + 1.5;
       if (seen && !e.alert) emit(s, 'alert', { id: e.id, x: e.x, y: e.y + e.h });
       e.alert = seen;
-      if (seen && Math.abs(p.x - e.x) > 0.3) e.dir = p.x < e.x ? -1 : 1;
-      e.x += e.dir * ENEMIES[e.type].speed * (seen ? 1.35 : 1) * DT;
+      const want = p.x < e.x ? -1 : 1;
+      if (seen && Math.abs(p.x - e.x) > 0.3 && !(e.lt > 0.4)) {
+        if (e.type === 'gknight' && want !== e.dir) { e.bt = (e.bt || 0) + DT; if (e.bt > 0.8) { e.dir = want; e.bt = 0; } }     // slow to turn: get behind him
+        else e.dir = want;
+      }
+      let mul = seen ? 1.35 : 1;
+      if (e.type === 'rogue') {          // crouch 0.4, spring 0.6, catch breath 0.9
+        e.lt = seen || e.lt > 0 ? (e.lt || 0) + DT : 0;
+        if (e.lt > 1.9) e.lt = 0;
+        if (e.lt > 0.4 && e.lt - DT <= 0.4) emit(s, 'lunge', { id: e.id, x: e.x, y: e.y });
+        mul = !e.lt ? 1 : e.lt < 0.4 ? 0 : e.lt < 1.0 ? 3.6 : 0;
+      }
+      e.x += e.dir * ENEMIES[e.type].speed * mul * DT;
       if (e.x < e.x0) { e.x = e.x0; e.dir = 1; } else if (e.x > e.x1) { e.x = e.x1; e.dir = -1; }
       e.face = e.dir;
       if (e.hill) { const sl = slopeAt(s, e.x); if (sl) e.y = surf(sl, e.x); }
+    } else if (e.type === 'spider') {
+      e.y = e.baseY - (e.drop || 3.4) * (0.5 - 0.5 * Math.cos(e.t * 1.5));
+    } else if (e.type === 'frog') {
+      e.ht = (e.ht ?? -(e.id % 3) * 0.35) + DT;
+      if (e.ht >= 1.1) {
+        if (!e.hop) {
+          e.hop = true; e.hx = e.x;
+          if (s.mode === 'play' && Math.abs(p.x - e.x) < 7 && Math.abs(p.y - e.y) < 3) e.dir = p.x < e.x ? -1 : 1;
+          if (e.x + e.dir * 2.8 < e.x0 || e.x + e.dir * 2.8 > e.x1) e.dir = -e.dir;
+          emit(s, 'hop', { id: e.id, x: e.x, y: e.y });
+        }
+        const k = (e.ht - 1.1) / 0.7;
+        if (k >= 1) { e.x = e.hx + e.dir * 2.8; e.y = e.baseY; e.ht = 0; e.hop = false; }
+        else { e.x = e.hx + e.dir * 2.8 * k; e.y = e.baseY + 8 * k * (1 - k); }
+      }
+      e.face = e.dir;
     } else if (e.type === 'glider') {
       e.y = e.baseY + 0.35 * Math.sin(e.t * 2.1);
       e.x = e.baseX + (e.ax || 0) * Math.sin(e.t * 0.9);
@@ -621,7 +665,8 @@ function updateShots(s) {
     if (sh.friendly) {
       for (const e of s.enemies) {
         if (!e.alive || !overlaps(sh.x - 0.35, sh.x + 0.35, sh.y - 0.35, sh.y + 0.35, e.x - e.w / 2, e.x + e.w / 2, e.y, e.y + e.h)) continue;
-        killEnemy(s, e, 'bolt'); sh.life = 0; emit(s, 'shotHit', { x: sh.x, y: sh.y, friendly: true }); break;
+        if (!blocked(s, e, sh.px)) killEnemy(s, e, 'bolt');
+        sh.life = 0; emit(s, 'shotHit', { x: sh.x, y: sh.y, friendly: true }); break;
       }
       if (sh.life > 0 && bossHit(s, sh.x - 0.35, sh.x + 0.35, sh.y - 0.35, sh.y + 0.35, 'bolt')) { sh.life = 0; emit(s, 'shotHit', { x: sh.x, y: sh.y, friendly: true }); }
     } else if (s.mode === 'play') {
@@ -634,6 +679,13 @@ function updateShots(s) {
 
 // A run of kills without touching the ground. Eight in a row earns a life.
 function chainUp(s) { if (++s.chain === 8) { s.lives++; emit(s, 'life', { x: s.p.x, y: s.p.y + 1, chain: true }); } }
+
+// A goblin knight's shield turns aside anything that comes at his front.
+function blocked(s, e, fromX) {
+  if (e.type !== 'gknight' || Math.sign(fromX - e.x) !== e.face) return false;
+  if (s.time - (e.blockT || -9) > 0.25) { e.blockT = s.time; emit(s, 'block', { id: e.id, x: e.x + e.face * 0.6, y: e.y + 0.9 }); }
+  return true;
+}
 
 function killEnemy(s, e, how) {
   e.alive = false;
@@ -651,7 +703,7 @@ function touchEnemies(s, input) {
       chainUp(s);
       killEnemy(s, e, 'stomp');
       p.vy = input.jump ? 17 : 12; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, e.y + e.h * 0.5); s.hitstop = 3;
-    } else if (p.rolling > 0 && !spiked) {
+    } else if (p.rolling > 0 && !spiked && !blocked(s, e, p.px)) {
       chainUp(s);
       killEnemy(s, e, 'roll');
       p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); s.hitstop = 2;   // a kill keeps the roll going
@@ -678,7 +730,8 @@ function bossHit(s, x0, x1, y0, y1, how) {
   if (!overlaps(x0, x1, y0, y1, bx0, bx1, by0, by1)) return false;
   b.hp -= how === 'flask' ? 2 : 1; b.hurtT = 1.0; s.hitstop = 6;
   emit(s, 'bossHit', { how, hp: Math.max(0, b.hp), x: b.x, y: b.y + 1.2 });
-  if (b.hp <= 0) { bossSet(b, 'dying'); s.bombs = []; s.shots = s.shots.filter((sh) => !sh.wave); emit(s, 'bossFall', { x: b.x, y: b.y }); }
+  b.y = s.level.boss.y;
+  if (b.hp <= 0) { bossSet(b, 'dying'); s.bombs = []; for (const e of s.enemies) if (e.reserve && e.alive) killEnemy(s, e, 'flask'); s.shots = s.shots.filter((sh) => !sh.wave); emit(s, 'bossFall', { x: b.x, y: b.y }); }
   else bossSet(b, 'reel');
   return true;
 }
@@ -689,13 +742,13 @@ function updateBoss(s) {
   const p = s.p, L = s.level.boss;
   b.px = b.x; b.t += DT; b.hurtT = Math.max(0, b.hurtT - DT);
   if (!b.active) { if (p.x > L.x0 + 0.6 && s.mode === 'play') { b.active = true; bossSet(b, 'roar'); emit(s, 'bossStart', { x: b.x, y: b.y }); } return; }
-  const haste = 1 + (BOSS.hp - b.hp) * 0.13, lo = L.x0 + 1, hi = L.x1 - 1;
+  const haste = 1 + (b.max - b.hp) * 0.13, lo = L.x0 + 1, hi = L.x1 - 1;
   switch (b.state) {
     case 'roar': b.face = p.x < b.x ? -1 : 1; if (b.t > 1.3) bossSet(b, 'stalk'); break;
     case 'stalk':
       b.face = p.x < b.x ? -1 : 1;
       b.x = Math.max(lo, Math.min(hi, b.x + b.face * 2.4 * haste * DT));
-      if (b.t > 1.5 / haste || Math.abs(p.x - b.x) < 2.3) bossSet(b, ['windup', 'lobUp', 'chargeUp'][b.cycle++ % 3]);
+      if (b.t > 1.5 / haste || Math.abs(p.x - b.x) < 2.3) { const list = L.attacks || ['windup', 'lobUp', 'chargeUp']; bossSet(b, list[b.cycle++ % list.length]); }
       break;
     case 'windup':
       if (b.t > 0.7) {
@@ -725,6 +778,27 @@ function updateBoss(s) {
       }
       break;
     case 'lob': if (b.t > 1.5) bossSet(b, 'stalk'); break;
+    case 'leapUp':                      // crouches, then jumps to where you stand
+      b.face = p.x < b.x ? -1 : 1;
+      if (b.t > 0.55) { bossSet(b, 'leap'); b.lx = b.x; b.tx = Math.max(lo, Math.min(hi, p.x)); emit(s, 'bossCharge', { x: b.x, y: b.y }); }
+      break;
+    case 'leap': {
+      const k = Math.min(1, b.t / 0.85);
+      b.x = b.lx + (b.tx - b.lx) * k; b.y = L.y + 22 * k * (1 - k);
+      if (k >= 1) {
+        b.y = L.y; bossSet(b, 'slam');
+        for (const d of [-1, 1]) s.shots.push({ friendly: false, wave: true, x: b.x + d * 1.2, y: b.y + 0.3, px: b.x, py: b.y + 0.3, vx: d * 9.5, life: 1.5 });
+        emit(s, 'bossSlam', { x: b.x, y: b.y });
+      }
+      break;
+    }
+    case 'summon':                      // whistles up two of the gang
+      if (b.t > 0.6 && !b.did) {
+        b.did = true; let n = 0;
+        for (const e of s.enemies) if (e.reserve && !e.alive && n < 2) { n++; Object.assign(e, { alive: true, x: e.baseX, px: e.baseX, y: e.baseY, py: e.baseY, lt: 0 }); emit(s, 'summon', { id: e.id, x: e.x, y: e.y }); }
+      }
+      if (b.t > 1.3) { b.did = false; bossSet(b, 'stalk'); }
+      break;
     case 'reel': b.x = Math.max(lo, Math.min(hi, b.x - b.face * 2.5 * DT * Math.max(0, 1 - b.t * 2))); if (b.t > 0.75) bossSet(b, 'stalk'); break;
     case 'dying': if (b.t > 1.5) { b.alive = false; emit(s, 'bossDown', { x: b.x, y: b.y }); } break;
   }
@@ -746,6 +820,37 @@ function updateBombs(s) {
   s.bombs = s.bombs.filter((q) => !q.done);
 }
 
+// Lifts and hoists move on a set path and carry whoever stands on them; old bark
+// and lily pads give way a moment after they are stepped on, and grow back.
+function updateMovers(s) {
+  const p = s.p, f = s.f;
+  for (const m of s.movers) {
+    const d = m.def, k = Math.sin((s.time / d.period + (d.phase || 0)) * Math.PI * 2);
+    const nx = d.x + (d.ax || 0) * k, ny = d.y + (d.ay || 0) * k, dx = nx - (m.x0 + d.w / 2);
+    m.x0 += dx; m.x1 += dx; m.y1 = ny; m.y0 = ny - 0.4;
+    if (s.mode === 'play' && p.ground && p.plat === m.mover && p.vine < 0) { p.x += dx; p.y = ny; }
+    if (s.partner && f.mode === 'follow' && f.ground && f.plat === m.mover) { f.x += dx; f.y = ny; }
+  }
+  for (const c of s.crumbs) {
+    if (c.state === 'shaking') { if ((c.t += DT) > 0.55) { c.state = 'gone'; c.t = 0; emit(s, 'crumble', { x: (c.x0 + c.x1) / 2, y: c.y1 }); } }
+    else if (c.state === 'gone' && (c.t += DT) > 3.5) { c.state = 'solid'; c.t = 0; }
+  }
+}
+
+// Spikes always bite; fire jets only while they are lit.
+const jetOn = (s, h) => ((s.time / h.period + (h.phase || 0)) % 1) < (h.duty || 0.45);
+function touchHazards(s) {
+  if (s.mode !== 'play' || s.zone !== 'main') return;
+  const p = s.p, hw = hero(s).w / 2;
+  for (const h of s.level.hazards || []) {
+    if (h.kind === 'jet' && !jetOn(s, h)) continue;
+    if (!overlaps(p.x - hw, p.x + hw, p.y, p.y + boxH(s), h.x0, h.x1, h.y0, h.y1)) continue;
+    const had = p.invuln > 0;
+    hurt(s, p.vx >= 0 ? -1 : 1);
+    if (!had && h.kind === 'spikes' && s.mode === 'play') p.vy = Math.max(p.vy, 11);
+  }
+}
+
 function touchBoss(s, input) {
   const b = s.boss, p = s.p;
   if (!b || !b.alive || !b.active || s.mode !== 'play' || b.state === 'dying') return;
@@ -756,7 +861,7 @@ function touchBoss(s, input) {
     p.vy = input.jump ? 17 : 13; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, by1 - 0.2);
     if (bossOpen(b)) bossHit(s, bx0, bx1, by0, by1, 'stomp');
     else if (b.state !== 'reel') hurt(s, p.x < b.x ? -1 : 1);      // antlers up: no landing there
-  } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp' || b.state === 'lobUp') hurt(s, p.x < b.x ? -1 : 1);
+  } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp' || b.state === 'lobUp' || b.state === 'leapUp' || b.state === 'leap' || b.state === 'summon') hurt(s, p.x < b.x ? -1 : 1);
 }
 
 // ---------------------------------------------------- damage, loss, death
@@ -876,4 +981,4 @@ function warp(s, x, y) {
 }
 
 // Read-only helpers for drawing and tests.
-export const view = { slashActive, slashBox, boxH, WITHER_TIME, WEAPON_USES, SHIELD_HITS };
+export const view = { jetOn, slashActive, slashBox, boxH, WITHER_TIME, WEAPON_USES, SHIELD_HITS };

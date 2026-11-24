@@ -65,3 +65,16 @@ Keyboard and gamepad from the start, both remappable. No touch in v1.
 ## Done means
 
 Daniel can open the live URL, watch the intro, start from the menu, play the forest level from start to finish as either hero with a pad or keyboard, swap heroes, use every pickup, find the bonus rooms, change settings, and hear music and effects the whole way.
+
+## Changes Daniel asked for during the build (2026-11-23)
+
+- **Enemies are bandits, human or goblin**, not forest creatures: goblin footpad (stomp or roll through), human bruiser with spiked helm and spiked shield (only a blade or bolt stops him), goblin drifter under a patched canopy (bounce on it), hooded human crossbowman (stationary, shoots bolts).
+- **Victory dance:** when the lantern is lit both heroes turn to the camera and dance; the camera pushes in and the results appear over it.
+- **Livelier animation:** two-segment limbs, poses eased rather than snapped, cape, scarf, plume and hat that trail the body, idle look-arounds, skid, apex tuck, bandits that react as you approach.
+- **Lighting and visuals:** soft glow pass with colour grade and vignette, backlit canopy gaps, a warm light that travels with the heroes, bushes, flowers, hanging moss, drifting pollen.
+- **More settings:** Sound (master, music, effects), Display (fullscreen, graphics quality, glow, camera distance, screen shake), Gameplay (lives 3 / 5 / unlimited, hints, run timer, controller rumble), keyboard and gamepad remapping, restore defaults.
+
+## Testing
+
+- `node tools/sim-test.mjs` checks jump metrics, pickup and tag-team rules, and has a bot cross each stretch of the level as each hero.
+- In the page: `mosswake.debug.freeze = true`, then `mosswake.warp(x, y)`, `mosswake.step(n, input)` and `mosswake.draw()` stage any moment without the real-time loop.

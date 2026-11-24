@@ -4,25 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mosswake</title>
-<meta name="description" content="Mosswake: a knight and a mage cross an enchanted forest. A storybook platformer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23183a2c'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23ffd76a'/%3E%3C/svg%3E">
+<meta name="description" content="Mosswake: a knight and a mage cross an enchanted forest to relight its lanterns. A storybook platformer.">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.js" } }
 </script>
 <style>
+  :root { --ink: #eef3df; --gold: #e2c26a; --panel: rgba(9, 22, 19, 0.82); --line: rgba(226, 194, 106, 0.55); }
   html, body { margin: 0; height: 100%; background: #060a09; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; }
-  #stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); background: #000; }
+  body { display: flex; align-items: center; justify-content: center; font-family: Georgia, 'Times New Roman', serif; color: var(--ink); user-select: none; }
+  #stage { position: relative; width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); background: #000; overflow: hidden; container-type: size; }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    color: #e8f0d8; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0 2px 18px #000; pointer-events: none; }
-  #title h1 { margin: 0; font-size: clamp(32px, 8vw, 96px); letter-spacing: 0.12em; font-weight: normal; }
-  #title p { margin: 0.6em 0 0; font-size: clamp(12px, 1.6vw, 20px); opacity: 0.75; letter-spacing: 0.2em; text-transform: uppercase; }
+  #ui { position: absolute; inset: 0; font-size: 2.1cqh; text-shadow: 0 0.15em 0.5em rgba(0, 0, 0, 0.9); }
+  #ui > * { position: absolute; }
+  .hidden { display: none !important; }
+
+  #hud { left: 2.2cqw; top: 2.4cqh; right: 2.2cqw; display: flex; gap: 1.6em; align-items: center; pointer-events: none; }
+  .chip { display: flex; align-items: center; gap: 0.45em; padding: 0.25em 0.8em 0.25em 0.3em; border-radius: 2em; background: rgba(6, 16, 14, 0.6); border: 0.08em solid transparent; opacity: 0.75; }
+  .chip i { width: 1.5em; height: 1.5em; border-radius: 50%; display: block; border: 0.12em solid rgba(255, 255, 255, 0.6); }
+  .chip.knight i { background: linear-gradient(#b9c5d6, #5b6a80); } .chip.mage i { background: linear-gradient(#6d74d8, #2c2f73); }
+  .chip.lead { border-color: var(--gold); opacity: 1; } .chip.lost { opacity: 0.35; text-decoration: line-through; }
+  .stat { display: flex; align-items: center; gap: 0.35em; } .stat b { color: var(--gold); font-weight: normal; font-size: 1.25em; }
+  .pips { letter-spacing: 0.12em; } .pips .off { opacity: 0.25; }
+  .stones span { opacity: 0.25; font-size: 1.3em; } .stones span.on { opacity: 1; color: #cfe6ff; text-shadow: 0 0 0.6em #9fc8ff; }
+  #hud .spacer { flex: 1; }
+
+  #bonus { top: 9cqh; left: 50%; transform: translateX(-50%); text-align: center; font-size: 1.5em; padding: 0.3em 1.2em; background: var(--panel); border: 0.08em solid var(--line); border-radius: 0.5em; }
+  #bonus b { color: var(--gold); font-weight: normal; }
+  #hint { bottom: 5cqh; left: 50%; transform: translateX(-50%); padding: 0.5em 1.3em; background: var(--panel); border-radius: 2em; border: 0.08em solid var(--line); white-space: nowrap; transition: opacity 0.3s; }
+  #hint kbd { font-family: inherit; color: #10201c; background: var(--gold); border-radius: 0.3em; padding: 0.05em 0.45em; margin: 0 0.15em; text-shadow: none; }
+  #toast { top: 20cqh; left: 50%; transform: translateX(-50%); font-size: 1.7em; letter-spacing: 0.06em; color: var(--gold); opacity: 0; transition: opacity 0.4s; white-space: nowrap; pointer-events: none; }
+  #toast.on { opacity: 1; }
+
+  #shade { inset: 0; background: radial-gradient(ellipse at center, rgba(4, 10, 9, 0.35), rgba(4, 10, 9, 0.88)); }
+  #fade { inset: 0; background: #050908; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+  #fade.on { opacity: 1; }
+  #menu { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3em; }
+  #menu.top { justify-content: flex-start; padding-top: 5cqh; box-sizing: border-box; }
+  #menu.top .items { flex-direction: row; min-width: 0; }
+  #menu h1 { margin: 0; font-weight: normal; font-size: 6.2em; letter-spacing: 0.14em; color: #f3f6e4; text-shadow: 0 0 0.5em rgba(170, 230, 150, 0.45), 0 0.06em 0.3em #000; }
+  #menu h2 { margin: 0 0 0.2em; font-weight: normal; font-size: 2.6em; letter-spacing: 0.1em; color: var(--gold); }
+  #menu p.sub { margin: 0 0 1.4em; letter-spacing: 0.25em; text-transform: uppercase; opacity: 0.8; font-size: 0.95em; }
+  #menu .body { margin-bottom: 1em; text-align: center; line-height: 1.7; font-size: 1.15em; }
+  #menu .body b { color: var(--gold); font-weight: normal; }
+  #menu .items { display: flex; flex-direction: column; gap: 0.35em; min-width: 21em; max-height: 62cqh; overflow-y: auto; padding: 0.2em 0.6em; }
+  #menu .item { display: flex; justify-content: space-between; gap: 2em; padding: 0.42em 1.1em; font: inherit; font-size: 1.2em; color: var(--ink); background: rgba(9, 22, 19, 0.6); border: 0.07em solid rgba(226, 194, 106, 0.18); border-radius: 0.35em; cursor: pointer; text-shadow: inherit; }
+  #menu .item.sel { background: rgba(40, 78, 58, 0.85); border-color: var(--gold); color: #fff; }
+  #menu .item span:last-child:not(:first-child) { color: var(--gold); }
+  #menu .foot { margin-top: 1.2em; opacity: 0.6; font-size: 0.9em; letter-spacing: 0.08em; }
+  #card { inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16cqw; font-size: 2.3em; line-height: 1.5; opacity: 0; transition: opacity 0.9s; pointer-events: none; }
+  #card.on { opacity: 1; }
+  #skip { right: 2.5cqw; bottom: 3cqh; opacity: 0.55; font-size: 0.95em; letter-spacing: 0.1em; }
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="view"></canvas>
-  <div id="title"><h1>Mosswake</h1><p>In the making</p></div>
+  <div id="ui"></div>
 </div>
 <script type="module" src="src/main.js"></script>
 </body>

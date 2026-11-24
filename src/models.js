@@ -334,7 +334,8 @@ function humanHead(parent, pos, hoodColor) {
   return h;
 }
 
-export function makeEnemy(type) {
+export function makeEnemy(kind) {
+  const type = { rogue: 'footpad', gknight: 'bruiser' }[kind] || kind;       // stand-ins when no rigged model is in use
   const root = new THREE.Group(), body = group(root);
   const m = { root, body, type };
   const leather = mat(0x6b4a2b), darkL = mat(0x3c2a1c), iron = mat(0x70767f, { metalness: 0.7, roughness: 0.4 }), wood = mat(0x7a5a36);
@@ -394,12 +395,44 @@ export function makeEnemy(type) {
     m.bolt = part(m.bow, G.cyl, mat(0xe9e2d0), [0.3, 0.05, 0], [0.018, 0.5, 0.018], [0, 0, Math.PI / 2]);
     m.arms = [-1, 1].map((sgn) => { const l = limb(m.torso, [0.02, 0.36, sgn * 0.3], 0.22, 0.22, mat(0x55613a), mat(GOB), 0.075); l.a.rotation.z = 1.25; l.b.rotation.z = 0.3; l.a.rotation.x = -sgn * 0.5; return l; });
   }
+  if (type === 'spider') {             // hangs on a thread; the back is safe to land on
+    const hide = mat(0x3a2a4a, { roughness: 0.7 }), leg = mat(0x241a30);
+    part(root, G.cyl, mat(0xe8e8f0, { transparent: true, opacity: 0.55 }), [0, 7.4, 0], [0.012, 13.6, 0.012]).castShadow = false;
+    part(body, G.sphere, hide, [-0.12, 0.45, 0], [0.44, 0.36, 0.4]);
+    part(body, G.sphere, hide, [0.3, 0.38, 0], [0.24, 0.22, 0.24]);
+    part(body, G.sphere, mat(0xb84a6a), [-0.16, 0.62, 0], [0.2, 0.1, 0.18]);
+    for (const z of [0.1, -0.1]) part(body, G.sphere, glow(0xff5a4a, 2.2), [0.48, 0.44, z], 0.05);
+    m.legs = [];
+    for (let i = 0; i < 8; i++) {
+      const sgn = i < 4 ? 1 : -1, k = (i % 4) - 1.5, g = group(body, [k * 0.16, 0.42, sgn * 0.22]);
+      part(g, G.cyl, leg, [0, 0.14, sgn * 0.2], [0.025, 0.5, 0.025], [sgn * 0.9, 0, 0]);
+      part(g, G.cyl, leg, [0, 0.02, sgn * 0.52], [0.02, 0.56, 0.02], [-sgn * 0.5, 0, 0]);
+      g.rotation.y = -k * 0.35; m.legs.push(g);
+    }
+  } else if (type === 'frog') {        // a marsh frog the size of a goblin's head
+    const skin = mat(0x5a9a4a, { roughness: 0.6 }), belly = mat(0xd9d6a0);
+    part(body, G.sphere, skin, [0, 0.3, 0], [0.5, 0.32, 0.44]);
+    part(body, G.sphere, belly, [0.12, 0.2, 0], [0.4, 0.22, 0.36]);
+    m.throat = part(body, G.sphere, belly, [0.36, 0.2, 0], 0.16);
+    for (const z of [0.2, -0.2]) { part(body, G.sphere, skin, [0.22, 0.58, z], 0.13); part(body, G.sphere, glow(0xffe36a, 1.4), [0.3, 0.6, z], 0.08); part(body, G.sphere, mat(0x101010), [0.36, 0.6, z], 0.04); }
+    m.legs = [0.34, -0.34].map((z) => { const g = group(body, [-0.26, 0.2, z]); part(g, G.sphere, skin, [0, 0, 0], [0.26, 0.16, 0.14]); part(g, G.sphere, skin, [0.16, -0.14, 0], [0.24, 0.06, 0.1]); return g; });
+    for (const z of [0.2, -0.2]) part(body, G.sphere, skin, [0.3, 0.05, z], [0.12, 0.05, 0.1]);
+  }
   return m;
 }
 
 // near: 0..1, how close the heroes are (bandits get worked up as you approach)
 export function poseEnemy(m, e, time, near = 0) {
   const t = e.t;
+  if (m.type === 'spider') { m.legs.forEach((g, i) => { g.rotation.x = Math.sin(time * 9 + i * 1.3) * 0.22; }); m.body.rotation.z = Math.sin(t * 1.5) * 0.1; return; }
+  if (m.type === 'frog') {
+    const air = e.hop ? Math.min(1, (e.ht - 1.1) / 0.7) : 0, crouch = !e.hop && e.ht > 0.8 ? (e.ht - 0.8) / 0.3 : 0;
+    m.body.scale.set(1 + crouch * 0.12 - (e.hop ? 0.1 : 0), 1 - crouch * 0.22 + (e.hop ? 0.18 : 0), 1 + crouch * 0.12);
+    m.body.rotation.z = e.hop ? 0.5 - air : 0;
+    m.legs.forEach((g) => { g.rotation.z = e.hop ? -1.1 : 0; });
+    m.throat.scale.setScalar(0.16 * (1 + Math.max(0, Math.sin(time * 3 + e.id)) * (e.hop ? 0 : 0.7)));
+    return;
+  }
   if (m.type === 'footpad') {
     const ph = t * 10, s = Math.sin(ph), c = Math.cos(ph);
     m.legs[0].a.rotation.z = s * 0.8; m.legs[1].a.rotation.z = -s * 0.8;
@@ -610,11 +643,11 @@ export function poseBoss(m, b, time, dt) {
   const walk = (rate, amp) => { const s = Math.sin(time * rate), c = Math.cos(time * rate); T.hipA = s * amp; T.hipB = -s * amp; T.kneeA = -(0.15 + Math.max(0, c) * amp); T.kneeB = -(0.15 + Math.max(0, -c) * amp); T.bob = Math.abs(c) * 0.07; T.shA = -s * 0.4; };
   switch (b.state) {
     case 'wait': T.bob = Math.sin(time * 1.6) * 0.03; T.shB = 2.4; T.elB = 1.9; T.ham = -0.2; break;                       // hammer on the shoulder
-    case 'roar': T.shA = 2.9; T.shB = 2.9; T.elA = 0.3; T.elB = 0.3; T.ham = 0.2; T.lean = 0.3; T.head = 0.5; T.bob = Math.sin(time * 30) * 0.02; break;
+    case 'summon': case 'leap': case 'roar': T.shA = 2.9; T.shB = 2.9; T.elA = 0.3; T.elB = 0.3; T.ham = 0.2; T.lean = 0.3; T.head = 0.5; T.bob = Math.sin(time * 30) * 0.02; break;
     case 'stalk': walk(6.5, 0.6); T.shB = 2.4; T.elB = 1.9; T.ham = -0.2; T.lean = -0.1; break;
     case 'windup': T.shB = 3.3; T.elB = 0.5; T.shA = 2.8; T.elA = 0.9; T.ham = 0.5; T.lean = 0.35; T.hipA = 0.4; T.hipB = -0.4; T.bob = Math.sin(time * 40) * 0.02; break;
     case 'slam': T.shB = 1.15; T.elB = 0.1; T.shA = 1.0; T.elA = 0.3; T.ham = -0.55; T.lean = -0.5; T.hipA = 0.7; T.kneeA = -0.7; T.hipB = -0.4; T.head = t > 0.5 ? Math.sin(time * 9) * 0.15 : -0.2; break;   // hammer buried, tugging at it
-    case 'chargeUp': T.lean = -0.5; T.hipA = 0.6; T.kneeA = -1.0; T.hipB = -0.7; T.kneeB = -0.3; T.shB = 0.2; T.elB = 2.0; T.ham = -1.3; T.shA = -0.6; T.bob = -0.12 + Math.sin(time * 40) * 0.02; T.head = 0.3; break;
+    case 'leapUp': case 'chargeUp': T.lean = -0.5; T.hipA = 0.6; T.kneeA = -1.0; T.hipB = -0.7; T.kneeB = -0.3; T.shB = 0.2; T.elB = 2.0; T.ham = -1.3; T.shA = -0.6; T.bob = -0.12 + Math.sin(time * 40) * 0.02; T.head = 0.3; break;
     case 'charge': walk(17, 1.0); T.lean = -0.6; T.shB = 0.2; T.elB = 2.0; T.ham = -1.3; T.head = 0.4; break;
     case 'lobUp': T.shA = 3.0; T.elA = 0.9; T.shB = 0.5; T.elB = 1.5; T.ham = -1.3; T.lean = 0.3; T.head = 0.4; T.bob = Math.sin(time * 36) * 0.02; break;   // a pot held high
     case 'lob': T.shA = t < 0.6 ? 1.2 + Math.sin(t * 16) * 1.2 : 0.4; T.elA = 0.3; T.shB = 0.5; T.elB = 1.5; T.ham = -1.3; T.lean = t < 0.6 ? -0.2 : 0.15; T.head = Math.sin(time * 14) * 0.15; break;

@@ -121,3 +121,19 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 - `knight.glb` and `mage.glb` (KayKit Adventurers, CC0, 76 shared clips) are downloaded but not used yet. All their weapon and shield props show at once and must be hidden by node name. Sources and licences are in `assets/models/CREDITS.md`.
 - **Heroes rigged (11-24):** the knight and mage use the KayKit models with clips for idle, run, walk (carrying), air, dash, attack, duck (sitting), cheer (pickups and the victory dance) and death. Sword, shield and staff show only while held; the slash arc and the ward bubble are kept from the built models. `mosswake.rigInfo()` in the console lists every clip and part name.
 - **Tree bases** (he found the dirt mounds ugly): the plain cones are replaced by a flared trunk with roots running out and moss clumps.
+
+## Levels two to five (2026-11-24, built overnight at Daniel's request)
+
+Each level has one mechanic of its own, its own look and light, a new enemy, and a mini-boss with his own mix of attacks. All are in `src/levels.js`; `node tools/level-test.mjs` runs a bot through each as both heroes.
+
+| Level | Mechanic | New enemy | Mini-boss (attacks) |
+|---|---|---|---|
+| Bandit Camp (dusk) | rope hoists that carry you; spikes; cook-fire jets | goblin rogue: crouches, then lunges | Skrag the Quartermaster: fire-pots, summons rogues, charge |
+| The Hollow Oak (amber interior) | bark ledges that crumble; a steady climb | spider on a thread | Grubnash the Climber: leap, slam, fire-pots |
+| Withered Reach (grey marsh) | wind: tailwinds over wide gaps, headwinds over short ones; sinking lily pads; withering vines | marsh frog: sits, then hops | Mirefang the Hexer: fire-pots, summons frogs, leap |
+| Lantern Keep (night, moon) | timed fire jets plus everything earlier | goblin knight: shield blocks everything from the front | The Bandit King: all five attacks, 7 health |
+
+- New boss attacks: leap (lands on your position with shockwaves) and summon (two of the gang).
+- Three moonstones per level, placed in the level; no bonus hollows in levels 2 to 5.
+- Vine tips catch from a little further away (kinder to near misses).
+- Settings > Gameplay > All levels open unlocks every stop on the map for testing.

@@ -1,6 +1,7 @@
 // Screens, the frame loop, and the glue between rules, drawing, sound and menus.
 import { createSim, step, DT } from './sim.js';
 import { buildForest } from './level.js';
+import { buildCamp, buildOak, buildReach, buildKeep } from './levels.js';
 import { createView } from './render.js';
 import { createInput, ACTIONS, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, keyName, padName } from './input.js';
 import { createAudio } from './audio.js';
@@ -15,15 +16,15 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // are drawn on the map as dark lanterns so the shape of the journey shows.
 const STOPS = [
   { id: 'forest', name: 'The Lantern Road', x: 250, y: 640, build: buildForest },
-  { id: 'camp', name: 'Bandit Camp', x: 560, y: 500 },
-  { id: 'oak', name: 'The Hollow Oak', x: 850, y: 640 },
-  { id: 'reach', name: 'Withered Reach', x: 1130, y: 420 },
-  { id: 'keep', name: 'Lantern Keep', x: 1390, y: 270 },
+  { id: 'camp', name: 'Bandit Camp', x: 560, y: 500, build: buildCamp },
+  { id: 'oak', name: 'The Hollow Oak', x: 850, y: 640, build: buildOak },
+  { id: 'reach', name: 'Withered Reach', x: 1130, y: 420, build: buildReach },
+  { id: 'keep', name: 'Lantern Keep', x: 1390, y: 270, build: buildKeep },
 ];
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
-  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
+  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
 });
 function loadSettings() {
   const d = defaults();
@@ -74,7 +75,12 @@ const debug = { freeze: false };
 const bar = (n) => `◂ ${'●'.repeat(n)}${'○'.repeat(10 - n)} ▸`;
 const footNav = () => `${input.device === 'gamepad' ? 'D-pad' : '↑ ↓'} choose · ${input.name('jump')} select · ${input.name('roll')} back`;
 
+// The music a level asks for, or the forest's if that track is not there.
+const levelMusic = () => (audio.hasMusic(level.music) ? level.music : 'forest');
+function loadLevel(st) { if (st.id === level.id) return; stop = st; level = st.build(); view.setLevel(level); }
+
 function titleMenu(drop) {
+  if (level.id !== 'forest') { loadLevel(STOPS[0]); sim = newSim(); }       // the title scene is staged at the forest's edge
   state = 'title'; ui.showHud(false); ui.hint(''); ui.map(null);
   audio.music('title');
   const items = [
@@ -123,6 +129,7 @@ function settingsMenu(back, start = 0) {
       toggle('Controller rumble', 'rumble'),
       option('Run', 'autoRun', [false, true], ['Hold to run', 'Always run'], null),
       toggle('Opening scene', 'intro'),
+      toggle('All levels open', 'openAll'),
       { label: 'Back', act: here(2) }] }) },
     { label: 'Keyboard controls', act: () => bindMenu('key', here(3)) },
     { label: 'Gamepad controls', act: () => bindMenu('pad', here(4)) },
@@ -179,7 +186,7 @@ function resultsMenu() {
 }
 
 // -------------------------------------------------------------- world map
-const stopState = (i) => (progress[STOPS[i].id]?.done ? 'lit' : i === 0 || progress[STOPS[i - 1].id]?.done ? 'open' : 'locked');
+const stopState = (i) => (progress[STOPS[i].id]?.done ? 'lit' : i === 0 || settings.openAll || progress[STOPS[i - 1].id]?.done ? 'open' : 'locked');
 function stopInfo(i) {
   const st = STOPS[i], rec = progress[st.id], state = stopState(i);
   if (!st.build) return state === 'locked' ? 'The road ahead is dark. Light the lantern before it first.' : 'This stretch of the road has not been built yet.';
@@ -222,10 +229,11 @@ function updateMap(p) {
 }
 
 function begin() {
+  loadLevel(stop);
   sim = newSim();
   ui.closeMenu(); ui.map(null); ui.showHud(true);
   state = 'play'; acc = 0; resultsT = -1; view.cam.snap = true; swallow();
-  audio.duck(1); audio.music('forest');
+  audio.duck(1); audio.music(levelMusic());
   ui.toast(stop.name, 3.2);
 }
 
@@ -317,7 +325,8 @@ function updateHint() {
       return ui.hint(`${kbd('up')} ${d.exit ? 'leave the hollow' : 'enter the hollow'}`);
   }
   if (sim.zone !== 'main' || !settings.hints) return ui.hint('');
-  for (const [x0, x1, text, yMax] of HINTS) if (p.x >= x0 && p.x <= x1 && (yMax === undefined || p.y < yMax)) return ui.hint(text());
+  const list = level.hints ? level.hints.map(([a, b, text]) => [a, b, () => text]) : HINTS;
+  for (const [x0, x1, text, yMax] of list) if (p.x >= x0 && p.x <= x1 && (yMax === undefined || p.y < yMax)) return ui.hint(text());
   ui.hint('');
 }
 
@@ -343,7 +352,7 @@ function handle(e) {
     case 'bossCrash': audio.sfx('shield_break', { rate: 0.6 }); rumble(1, 300); break;
     case 'bossHit': audio.sfx('boss_hit', { alt: 0.8 }); rumble(0.6, 150); break;
     case 'bossFall': audio.sfx('hero_lost', { rate: 0.6 }); slowT = 0.9; break;      // let the last blow hang in the air
-    case 'bossDown': audio.music('forest'); audio.sfx('boss_down'); audio.sfx('stone_break', { alt: 1 }); ui.toast('The way is open'); break;
+    case 'bossDown': audio.music(levelMusic()); audio.sfx('boss_down'); audio.sfx('stone_break', { alt: 1 }); ui.toast('The way is open'); break;
     case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'goblin_bop', { alt: 1.15, rate: 1 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); if (e.chain >= 2 && e.how !== 'sword' && e.how !== 'bolt') ui.float('×' + e.chain, ...view.toScreen(e.x, e.y + 1), e.chain >= 5); break;
     case 'swing': audio.sfx('sword_swing'); break;
     case 'cast': audio.sfx('staff_cast'); break;
@@ -358,8 +367,14 @@ function handle(e) {
     case 'shieldBreak': if (settings.flashes) ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
     case 'heroLost': if (settings.flashes) ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;
     case 'death': audio.sfx('death'); rumble(1, 400); ui.hurtFlash(); { const at = view.toScreen(e.x, e.y + 1); setTimeout(() => { if (sim.mode === 'dead') ui.iris(false, at[0], at[1]); }, 750); } break;
-    case 'respawn': audio.music('forest'); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 100); break;
+    case 'respawn': audio.music(levelMusic()); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 100); break;
     case 'alert': ui.float('!', ...view.toScreen(e.x, e.y + 0.6)); audio.sfx('goblin_alert', { alt: 1.7, vol: 0.6, gap: 0.2 }); break;
+    case 'crumbStart': audio.sfx('vine_snap', { vol: 0.5, rate: 1.3 }); break;
+    case 'crumble': audio.sfx('stone_break', { vol: near(e.x) * 0.8, alt: 1.2 }); break;
+    case 'hop': audio.sfx('bounce', { vol: near(e.x) * 0.5, rate: 0.8, gap: 0.15 }); break;
+    case 'lunge': audio.sfx('dash', { vol: near(e.x) }); break;
+    case 'summon': audio.sfx('goblin_alert', { alt: 1.4 }); break;
+    case 'block': audio.sfx('shield_hit', { rate: 1.3 }); ui.float('Blocked', ...view.toScreen(e.x, e.y + 0.8)); break;
     case 'thud': audio.sfx('land', { rate: 0.6 }); ui.toast('Solid rock. It wants something stronger', 1.8); break;
     case 'gameover': audio.music('gameover', false); resultsT = 1.2; ui.iris(true); break;
     case 'checkpoint': audio.sfx('checkpoint'); ui.toast('Lantern lit'); break;
@@ -372,7 +387,7 @@ function handle(e) {
     case 'deflect': audio.sfx('shield_hit', { rate: 1.4 }); break;
     case 'swap': audio.sfx('swap', { rate: e.who === 'mage' ? 1.2 : 0.9 }); break;
     case 'enterBonus': audio.sfx('door'); audio.music('bonus'); ui.toast('A hidden hollow!'); break;
-    case 'exitBonus': audio.sfx('door'); audio.music('forest'); if (e.why === 'time') ui.toast('Too slow, this time'); else if (e.why === 'fall') ui.toast('Dropped out of the hollow'); break;
+    case 'exitBonus': audio.sfx('door'); audio.music(levelMusic()); if (e.why === 'time') ui.toast('Too slow, this time'); else if (e.why === 'fall') ui.toast('Dropped out of the hollow'); break;
     case 'doorShut': ui.toast('This hollow is spent', 1.6); break;
     case 'bonusClear': audio.sfx('bonus_clear'); break;
     case 'tick': audio.sfx('timer_tick'); break;
@@ -441,7 +456,9 @@ requestAnimationFrame(frame);
 
 // Hooks for testing from the console without the real-time loop.
 window.mosswake = {
-  debug, view, level, rigInfo,
+  debug, view, rigInfo,
+  get level() { return level; },
+  go(id) { stop = STOPS.find((q) => q.id === id) || STOPS[0]; begin(); },
   get sim() { return sim; }, get state() { return state; }, get progress() { return progress; },
   begin, titleMenu, resultsMenu, openMap,
   warp(x, y) { Object.assign(sim.p, { x, y, px: x, py: y, vx: 0, vy: 0, safeX: x, safeY: y, vine: -1 }); view.cam.snap = true; },

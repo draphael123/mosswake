@@ -101,6 +101,7 @@ export function createAudio(settings) {
     unlock, sfx, music, update,
     duck(k) { if (current) current.duck = k; },
     applyVolumes() { if (sfxGain) sfxGain.gain.value = sfxVol(); },
+    hasMusic: (name) => !!manifest.music[name],
     get hasFiles() { return Object.keys(manifest.sfx).length > 0; },
   };
 }

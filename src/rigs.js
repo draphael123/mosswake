@@ -64,7 +64,7 @@ export function loadRigs(onReady = () => {}) {
 }
 
 // One independent copy with its own skeleton, materials and animation state.
-export function spawnRig(name) {
+export function spawnRig(name, variant = {}) {
   const L = loaded[name], cfg = L.cfg;
   const inner = cloneSkinned(L.scene), props = {};
   inner.traverse((o) => {
@@ -72,7 +72,9 @@ export function spawnRig(name) {
     for (const key in cfg.props || {}) if (cfg.props[key].test(o.name)) { props[key] = o; o.visible = false; }
     if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); }
   });
-  inner.scale.setScalar(L.scale); inner.position.y = L.lift; inner.rotation.y = cfg.turn;
+  const size = (variant.height || cfg.height) / cfg.height;
+  inner.scale.setScalar(L.scale * size); inner.position.y = L.lift * size; inner.rotation.y = cfg.turn;
+  if (variant.tint) inner.traverse((o) => { if (o.isMesh && o.material.color) { o.material.color.setRGB(...variant.tint); if (variant.glow !== undefined) o.material.emissive.setHex(variant.glow); } });
   const root = new THREE.Group(); root.add(inner);
   const mixer = new THREE.AnimationMixer(inner), actions = {};
   for (const state in L.clips) actions[state] = mixer.clipAction(L.clips[state]);

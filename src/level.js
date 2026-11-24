@@ -19,7 +19,8 @@ export function buildForest() {
   const doors = [];
   const decorTrunks = [];
   const items = [];
-  const keg = (x, y) => items.push({ type: 'keg', x, y });
+  const rune = (x, y) => items.push({ type: 'rune', x, y });        // carved stone: thrown, it lands rolling
+  const flask = (x, y) => items.push({ type: 'flask', x, y });      // alchemist's fire: bursts where it lands
 
   const ground = (x0, x1, top, bottom = DEEP) => solids.push({ x0, x1, y0: bottom, y1: top, kind: 'ground' });
   const branch = (x0, x1, top) => {
@@ -56,7 +57,7 @@ export function buildForest() {
   moteLine(6, 12, 1.2, 4);
   walker('footpad', 18, 0, 14, 23);
   moteArc(22, 27, 2.2, 1.2, 4);
-  keg(27.5, 1.5);
+  rune(27.5, 1.5);
   pickups.push({ type: 'weapon', x: 33, y: 2.9 });
   walker('footpad', 39, 1.5, 36, 42);
   walker('bruiser', 44, 1.5, 42, 46);
@@ -69,7 +70,7 @@ export function buildForest() {
   moteArc(71.5, 81, 4.2, -0.9, 6);
   walker('footpad', 88, 1, 84, 92);
   walker('footpad', 97, 1, 95, 99.5, 1);
-  keg(84.5, 1);
+  flask(84.5, 1);
   bounces.push({ x: 93.5, y: 1 });
   moteLine(93.5, 93.5, 4, 1); mote(93.5, 5.5); mote(93.5, 7);
   branch(85, 91.5, 6.5);
@@ -89,7 +90,7 @@ export function buildForest() {
   branch(138.5, 146.5, 6);
   walker('bruiser', 128, 0, 120, 136);
   moteLine(118, 126, 1.2, 5);
-  keg(118.5, 0);
+  rune(118.5, 0);
   bounces.push({ x: 140.8, y: 0 });
   brambles.push({ x0: 143.6, x1: 145.4, y0: 0, y1: 3.6 });
   doors.push({ id: 'b1', x: 146.7, y: 0, zone: 'b1' });
@@ -101,7 +102,7 @@ export function buildForest() {
   walker('footpad', 164, 8, 159, 167);
   enemies.push({ type: 'archer', x: 171, y: 8 });
   moteLine(154, 158, 9.2, 3);
-  keg(150, 8);
+  flask(159, 8);
 
   // D: the ravine. Vines in a chain, then vines that wither in the hand.
   vine(179.2, 18.5, 7.5);
@@ -112,7 +113,6 @@ export function buildForest() {
   moteArc(194.5, 202.5, 11.5, -0.8, 5);
   const shrines = [{ x: 207.5, y: 8 }];
   vine(215.2, 18.5, 7.5);
-  glider(220, 12.6, 0);
   vine(224.5, 18.5, 7.5, true);
   vine(233.5, 18.5, 7.5, true);
   moteArc(212, 219, 11.5, -0.8, 5);
@@ -121,7 +121,7 @@ export function buildForest() {
 
   // E: far bank, the second secret, the descent
   pickups.push({ type: 'weapon', x: 243, y: 7.4 });
-  keg(241, 6);
+  rune(241, 6);
   walker('bruiser', 250, 6, 245.5, 256);
   glider(259.3, 8.0);
   glider(262.8, 10.6);
@@ -131,14 +131,18 @@ export function buildForest() {
   moteLine(264, 268, 5.2, 3);
   enemies.push({ type: 'archer', x: 276, y: 2 });
   pickups.push({ type: 'shield', x: 281, y: 1.4 });
-  keg(279.5, 0);
-  keg(300.5, 0);
+  rune(279.5, 0);
   for (let i = 0; i < 5; i++) walker('footpad', 287 + i * 2.4, 0, 283, 300, -1);
   moteLine(286, 298, 1.2, 7);
-  branch(303, 309, 3);
-  walker('bruiser', 306, 0, 302, 312);
-  moteLine(304, 308, 4.1, 3);
-  moteLine(314, 319, 1.2, 4);
+  checkpoints.push({ x: 298, y: 0 });
+  pickups.push({ type: 'weapon', x: 300.4, y: 1.4 });
+  branch(305, 308, 2.4);
+  branch(313.5, 316.5, 2.4);
+  rune(302.5, 0);
+  flask(318.6, 0);
+  moteLine(305.5, 307.5, 3.5, 3);
+  moteLine(314, 316, 3.5, 3);
+  const boss = { type: 'tollkeeper', name: 'The Toll-Keeper', x: 312, y: 0, x0: 301.5, x1: 320.3, gate: { x0: 320.3, x1: 321.5, y0: 0, y1: 9, kind: 'gate' } };
   const goal = { x: 324, y: 0 };
 
   // ------------------------------------------------------------ bonus room 1
@@ -181,6 +185,11 @@ export function buildForest() {
 
   return {
     name: 'The Mosswake', spawn: { x: 5, y: 0 }, zones, solids, pickups, enemies, vines, bounces,
-    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, stones: 3, id: 'forest', campfire: { x: 8.4, y: 0 },
+    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, id: 'forest',
+    // Stretches of the road with their own look. The renderer dresses and lights each one differently.
+    regions: [
+      { x0: -20, x1: 70, kind: 'glade' }, { x0: 70, x1: 148, kind: 'grove' }, { x0: 148, x1: 178, kind: 'camp' },
+      { x0: 178, x1: 236, kind: 'ravine' }, { x0: 236, x1: 282, kind: 'autumn' }, { x0: 282, x1: 360, kind: 'ruins' },
+    ], campfire: { x: 8.4, y: 0 },
   };
 }

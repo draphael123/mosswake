@@ -86,3 +86,13 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 - **World map** (asked for 11-24): a road of five lanterns. Only The Lantern Road is built; the other four stops are drawn dark and say so when selected. Progress (lantern lit, best time, most motes, moonstones) is saved in the browser, and found moonstones stay found.
 - **Title screen** rebuilt (asked for 11-24): close camera on the heroes by a campfire at the forest edge, with a proper logo; Continue / Start over appear once there is progress.
 - Footstep sounds and running dust.
+
+## Second round of play notes (2026-11-24)
+
+- **Every level ends in a mini-boss before its lantern** (Daniel's rule). The Lantern Road has the Toll-Keeper: an antlered bandit chief with a hammer, 4 health, in a clearing with two low branches, a runestone and a fire flask. He stalks, slams (jump the shockwaves; stomp him while the hammer is stuck) or charges (he stuns himself on the far end). Blades, bolts and thrown things hurt him whenever he is not reeling; a flask does 2. A barricade bars the lantern until he falls. A second return lantern stands just before the clearing.
+- **Throwables are fantasy objects, not barrels** (his request): runestones (land rolling and bowl through small bandits) and fire flasks (burst and catch everything within about 2.4).
+- **Duck, look and a real partner:** hold down to duck under crossbow bolts; stand still holding up or down to look that way; the partner is its own body that runs and jumps after you, hangs on below on vines and sails back when stranded. Enemies ignore it.
+- **Distinct stretches** along the level, each dressed and lit differently: glade, lantern-mushroom grove, bandit camp, waterfall ravine, autumn reach, ruins.
+- **Animation** joints are sprung rather than eased, so stances flow and settle.
+- **Hit feedback:** starburst where a blow lands, hero pop on a stomp or roll kill, red edge flash when hurt, chain counter popups (eight kills without landing earns a life), slow motion on the boss's last blow.
+- Removed the goblin drifter that sat in the swing line between two ravine vines (reported as hard to avoid).

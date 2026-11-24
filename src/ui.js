@@ -16,14 +16,17 @@ export function createUI(root, onSound) {
       <div class="stat">♥ <b data-k="lives">3</b></div>
     </div>
     <div id="bonus" class="hidden"></div>
+    <div id="boss" class="hidden"></div>
     <div id="toast"></div>
     <div id="hint" class="hidden"></div>
     <div id="shade" class="hidden"></div>
     <div id="map" class="hidden"></div>
     <div id="menu" class="hidden"></div>
+    <div id="floats"></div>
+    <div id="flash"></div>
     <div id="fade"></div>`;
   const $ = (id) => root.querySelector('#' + id), k = (name) => root.querySelector(`[data-k="${name}"]`);
-  const el = { hud: $('hud'), bonus: $('bonus'), toast: $('toast'), hint: $('hint'), shade: $('shade'), map: $('map'), menu: $('menu'), fade: $('fade') };
+  const el = { hud: $('hud'), bonus: $('bonus'), boss: $('boss'), toast: $('toast'), hint: $('hint'), shade: $('shade'), map: $('map'), menu: $('menu'), fade: $('fade') };
   let menuDef = null, sel = 0, toastT = 0, lastHud = '';
   const show = (node, on) => node.classList.toggle('hidden', !on);
   const pips = (n, max) => `<span class="pips">${'▮'.repeat(n)}<span class="off">${'▮'.repeat(max - n)}</span></span>`;
@@ -31,7 +34,7 @@ export function createUI(root, onSound) {
 
   function hud(s, o = {}) {
     const secs = o.timer ? Math.floor(s.time) : -1;
-    const key = [secs, s.lead, s.partner, s.weapon, s.shield, s.motes, s.lives, s.stones.join(), s.held, s.bonus ? Math.ceil(s.bonus.timer) + ':' + s.bonus.got + s.bonus.clear : ''].join('|');
+    const key = [secs, s.lead, s.partner, s.weapon, s.shield, s.motes, s.lives, s.stones.join(), s.held, s.boss ? s.boss.active + ':' + s.boss.hp + s.boss.alive : '', s.bonus ? Math.ceil(s.bonus.timer) + ':' + s.bonus.got + s.bonus.clear : ''].join('|');
     if (key === lastHud) return;
     lastHud = key;
     for (const who of ['knight', 'mage']) {
@@ -42,6 +45,9 @@ export function createUI(root, onSound) {
     k('stones').innerHTML = s.stones.map((on) => `<span class="${on ? 'on' : ''}">☾</span>`).join('');
     k('motes').textContent = s.motes; k('lives').textContent = Number.isFinite(s.lives) ? s.lives : '∞';
     k('time').textContent = secs < 0 ? '' : clock(secs);
+    const fight = s.boss && s.boss.active && s.boss.alive;
+    show(el.boss, !!fight);
+    if (fight) el.boss.innerHTML = `${s.level.boss.name} &nbsp; <b>${'◆'.repeat(Math.max(0, s.boss.hp))}</b><span class="off">${'◆'.repeat(4 - Math.max(0, s.boss.hp))}</span>`;
     show(el.bonus, !!s.bonus);
     if (s.bonus) el.bonus.innerHTML = s.bonus.clear ? 'Hollow cleared! <b>Take the moonstone</b>' : `Gather every mote &nbsp; <b>${s.bonus.got} / ${s.bonus.total}</b> &nbsp; · &nbsp; <b>${Math.max(0, Math.ceil(s.bonus.timer))}</b>s`;
   }
@@ -135,6 +141,9 @@ export function createUI(root, onSound) {
     toast(text, seconds = 2.6) { el.toast.textContent = text; el.toast.classList.add('on'); toastT = seconds; },
     hint(html) { show(el.hint, !!html); if (html && el.hint.dataset.t !== html) { el.hint.dataset.t = html; el.hint.innerHTML = html; } },
     fade(on) { el.fade.classList.toggle('on', on); },
+    // A number that pops at a spot on screen and drifts up.
+    float(text, fx, fy, big) { const d = document.createElement('div'); d.className = 'float' + (big ? ' big' : ''); d.textContent = text; d.style.left = (fx * 100).toFixed(1) + '%'; d.style.top = (fy * 100).toFixed(1) + '%'; $('floats').appendChild(d); setTimeout(() => d.remove(), 900); },
+    hurtFlash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
     update(dt) { if (toastT > 0 && (toastT -= dt) <= 0) el.toast.classList.remove('on'); },
   };
 }

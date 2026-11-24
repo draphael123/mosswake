@@ -60,7 +60,7 @@ function newSim() {
 
 let sim = newSim();
 let state = 'title';            // title | starting | map | play | paused | results
-let time = 0, acc = 0, resultsT = -1, moteStreak = 0, moteAt = 0, mapAt = 0;
+let time = 0, acc = 0, slowT = 0, resultsT = -1, moteStreak = 0, moteAt = 0, mapAt = 0;
 const blocked = new Set();
 const debug = { freeze: false };
 
@@ -232,19 +232,22 @@ const kbd = (a) => `<kbd>${input.name(a)}</kbd>`;
 const HINTS = [
   [0, 11, () => `Move ${kbd('left')}${kbd('right')} &nbsp; Jump ${kbd('jump')} &nbsp; Hold ${kbd('roll')} to run`],
   [12.5, 23, () => `Jump on a goblin, or tap ${kbd('roll')} on the move to roll through it`],
-  [25, 30, () => `Hold ${kbd('roll')} beside a keg to lift it. Let go to throw; ${kbd('up')} lobs it, ${kbd('down')} sets it down`],
+  [25, 30, () => `Hold ${kbd('roll')} beside a runestone or flask to lift it. Let go to throw; ${kbd('up')} lobs it, ${kbd('down')} sets it down`],
   [30.5, 37, () => `A sword lasts two blows. Swing with ${kbd('attack')}`],
-  [39.5, 48, () => 'A bruiser\'s spikes shrug off stomps and rolls. Use a blade or a keg, or jump clear'],
+  [39.5, 48, () => 'A bruiser\'s spikes shrug off stomps and rolls. Use a blade or a runestone, or jump clear'],
   [55, 64, () => `Swap heroes with ${kbd('swap')}. Tansy jumps higher and floats`],
   [65.5, 72, () => `Leap to the vine. ${kbd('left')}${kbd('right')} swing, ${kbd('jump')} lets go`],
+  [82.5, 88, () => 'A fire flask bursts where it lands and catches everything close by'],
   [90.5, 96.5, () => 'Red caps throw you high'],
-  [134, 143.4, () => `Brambles give way to a roll or a thrown keg`, 3],
+  [296, 303, () => 'The Toll-Keeper bars the lantern. Jump his shockwaves, then stomp him while his hammer is stuck'],
+  [134, 143.4, () => `Brambles give way to a roll or a thrown runestone`, 3],
   [149.5, 155, () => 'A lit lantern is where you return to'],
+  [172, 175.5, () => `Stand still and hold ${kbd('down')} or ${kbd('up')} to look that way`],
   [155.5, 160, () => 'A shield soaks two hits, then breaks'],
-  [161, 168, () => 'Crossbowmen shoot on sight. Stomp them, or cut the bolt from the air'],
+  [161, 168, () => `Crossbowmen shoot on sight. Duck under the bolt with ${kbd('down')}, or stomp them`],
   [203.5, 212, () => 'A shrine calls back a lost companion'],
   [221, 224, () => 'Withered vines will not hold for long'],
-  [279, 284, () => 'A keg thrown along the ground bowls through a whole gang'],
+  [279, 284, () => 'A runestone thrown along the ground bowls through a whole gang'],
 ];
 function updateHint() {
   if (state !== 'play' || sim.mode !== 'play') return ui.hint('');
@@ -270,9 +273,16 @@ function handle(e) {
     case 'bounce': audio.sfx('bounce'); break;
     case 'lift': audio.sfx('vine_grab', { rate: 0.8 }); break;
     case 'throw': audio.sfx('sword_swing', { rate: e.soft ? 0.5 : 0.7, vol: e.soft ? 0.4 : 1 }); break;
-    case 'kegLand': audio.sfx('land', { rate: 0.7 }); break;
-    case 'kegBreak': audio.sfx('bramble_break', { vol: near(e.x) }); break;
-    case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'hurt', { rate: 1.15 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); break;
+    case 'itemLand': audio.sfx('land', { rate: 0.7 }); break;
+    case 'itemBreak': if (e.kind === 'flask') { audio.sfx('shield_break', { rate: 0.7, vol: near(e.x) }); audio.sfx('bolt_hit', { rate: 0.6, vol: near(e.x) }); rumble(0.7, 200); } else audio.sfx('bramble_break', { vol: near(e.x), rate: 0.8 }); break;
+    case 'bossStart': audio.sfx('death', { rate: 0.6 }); ui.toast(level.boss.name + '!'); rumble(0.8, 400); break;
+    case 'bossSlam': audio.sfx('bramble_break', { rate: 0.55 }); audio.sfx('land', { rate: 0.5 }); rumble(0.9, 250); break;
+    case 'bossCharge': audio.sfx('roll', { rate: 0.6 }); break;
+    case 'bossCrash': audio.sfx('shield_break', { rate: 0.6 }); rumble(1, 300); break;
+    case 'bossHit': audio.sfx('sword_hit', { rate: 0.8 }); audio.sfx('hurt', { rate: 0.7 }); rumble(0.6, 150); break;
+    case 'bossFall': audio.sfx('hero_lost', { rate: 0.6 }); slowT = 0.9; break;      // let the last blow hang in the air
+    case 'bossDown': audio.sfx('bonus_clear'); audio.sfx('bramble_break'); ui.toast('The way is open'); break;
+    case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'hurt', { rate: 1.15 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); if (e.chain >= 2 && e.how !== 'sword' && e.how !== 'bolt') ui.float('×' + e.chain, ...view.toScreen(e.x, e.y + 1), e.chain >= 5); break;
     case 'swing': audio.sfx('sword_swing'); break;
     case 'cast': audio.sfx('staff_cast'); break;
     case 'weaponBreak': audio.sfx('weapon_break'); ui.toast(e.who === 'knight' ? 'The sword shatters' : 'The staff burns out', 1.6); break;
@@ -281,11 +291,11 @@ function handle(e) {
       else if (e.kind === 'moonstone') { audio.sfx('moonstone'); ui.toast('A moonstone!'); recordStones(); }
       else audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
-    case 'life': audio.sfx('extra_life'); ui.toast('One more life'); break;
-    case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); break;
-    case 'shieldBreak': rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
-    case 'heroLost': rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;
-    case 'death': audio.sfx('death'); rumble(1, 400); break;
+    case 'life': audio.sfx('extra_life'); ui.toast(e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
+    case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); ui.hurtFlash(); break;
+    case 'shieldBreak': ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
+    case 'heroLost': ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;
+    case 'death': audio.sfx('death'); rumble(1, 400); ui.hurtFlash(); break;
     case 'gameover': audio.music('gameover', false); resultsT = 1.2; break;
     case 'checkpoint': audio.sfx('checkpoint'); ui.toast('Lantern lit'); break;
     case 'freed': audio.sfx('hero_freed'); ui.toast(`${NAMES[e.who]} returns`); break;
@@ -332,7 +342,8 @@ function frame(now) {
     if (p.pause && sim.mode === 'play') pauseMenu();
     else if (!debug.freeze) {
       const gi = gameInput(st);
-      acc += dt;
+      slowT = Math.max(0, slowT - dt);
+      acc += dt * (slowT > 0 ? 0.3 : 1);
       let n = 0;
       while (acc >= DT && n < 5) {
         acc -= DT; n++;

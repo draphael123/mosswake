@@ -5,6 +5,15 @@ import * as M from './models.js';
 import { view as rules, HEROES } from './sim.js';
 
 const FOG = 0x1f463d;
+// How each stretch of the road is lit: fog, sky light, sun colour, sun strength, drifting motes.
+const MOODS = {
+  glade: [0x1f463d, 0xb4ead6, 0xffe2ac, 3.3, 0xd6ec8f],
+  grove: [0x123f4a, 0x9fe6ee, 0xc9f1ff, 2.5, 0x8ff0e0],
+  camp: [0x3b3322, 0xf5d9a2, 0xffbe72, 3.5, 0xffc27a],
+  ravine: [0x1b3552, 0xa8cdf5, 0xd6e6ff, 2.4, 0xcfe4ff],
+  autumn: [0x46331c, 0xf2c68a, 0xffac5a, 3.3, 0xff9a3a],
+  ruins: [0x282646, 0xc3b8f5, 0xd9d0ff, 2.6, 0xc9b8ff],
+};
 const FOV = 30, ZOOMS = { close: 18.5, normal: 22, far: 26 };
 
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; }
@@ -107,7 +116,7 @@ export function createView(canvas) {
     };
   })();
 
-  scene.add(new THREE.HemisphereLight(0xb4ead6, 0x3a2e1e, 1.7));
+  const hemi = new THREE.HemisphereLight(0xb4ead6, 0x3a2e1e, 1.7); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe2ac, 3.3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 1, far: 90 });
@@ -133,7 +142,15 @@ export function createView(canvas) {
   };
 
   let world = null, level = null, dyn = null;
-  const cam = { x: 0, y: 4, z: 22, look: 2, shake: 0, snap: true };
+  const mood = { fog: new THREE.Color(FOG), sky: new THREE.Color(0xb4ead6), sun: new THREE.Color(0xffe2ac), power: 3.3, drift: new THREE.Color(0xd6ec8f), a: new THREE.Color(), b: new THREE.Color() };
+  const rings = [];
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.arc(64, 64, 50, 0, 7); x.stroke(); x.lineWidth = 5; for (let i = 0; i < 8; i++) { const a = i * 0.785; x.beginPath(); x.moveTo(64 + Math.cos(a) * 16, 64 + Math.sin(a) * 16); x.lineTo(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40); x.stroke(); }
+    const tex = new THREE.CanvasTexture(c);
+    for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false })); sp.visible = false; scene.add(sp); rings.push({ sp, t: 1, size: 1 }); } }
+  let ringI = 0;
+  // A quick starburst where a blow lands.
+  function impact(x, y, color = 0xffffff, size = 2.2) { const q = rings[ringI = (ringI + 1) % rings.length]; q.t = 0; q.size = size; q.sp.material.color.setHex(color); q.sp.position.set(x, y, 0.6); q.sp.material.rotation = Math.random() * 3; q.sp.visible = true; }
+  const cam = { x: 0, y: 4, z: 22, look: 2, peek: 0, shake: 0, snap: true };
   const heroes = { knight: M.makeKnight(), mage: M.makeMage() };
   for (const k in heroes) { scene.add(heroes[k].root); heroes[k].rotY = 0; heroes[k].fx = 0; heroes[k].fy = 0; }
   let spirit = null;
@@ -273,6 +290,59 @@ export function createView(canvas) {
       gl.scale.set(34 + r() * 22, 46 + r() * 20, 1); gl.position.set(x, floorAt(x) + 17 + r() * 8, -74); world.add(gl);
     }
 
+    // Dress each stretch of the road in its own things.
+    dyn.falls = [];
+    const prop = (geo, material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, shadow = true) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = shadow; m.receiveShadow = true; world.add(m); return m; };
+    const stone = M.material(0x7d8479, { roughness: 1 }), stoneDark = M.material(0x5c6259, { roughness: 1 }), canvas = M.material(0xb9a67c, { roughness: 1 }), red = M.material(0x8a2a22, { side: THREE.DoubleSide }), wood = M.material(0x5a3d26, { roughness: 1 });
+    const autumnA = new Batch(world, M.geo.ico, new THREE.MeshStandardMaterial({ color: 0xb8621c, roughness: 0.9, emissive: 0x3a1804, emissiveIntensity: 0.5 }), 260), autumnB = new Batch(world, M.geo.ico, new THREE.MeshStandardMaterial({ color: 0xd9962a, roughness: 0.9 }), 200);
+    const litter = new Batch(world, M.geo.low, M.material(0xc9742a), 500);
+    for (const reg of L.regions || []) {
+      const spots = (step, fn) => { for (let x = reg.x0 + 1; x < reg.x1 - 1; x += step * (0.7 + r() * 0.6)) { const y = topAt(x); if (y !== null) fn(x, y); } };
+      if (reg.kind === 'grove') {        // giant lantern-capped mushrooms
+        spots(4.2, (x, y) => {
+          const h = 2 + r() * 5, rad = 1 + r() * 1.7, z = -3.2 - r() * 9, hue = r() < 0.6 ? 0x4fe3d0 : 0xa88bff;
+          prop(M.geo.cyl, M.material(0xe6dcc6), x, y + h / 2, z, 0.16 + rad * 0.12, h, 0.16 + rad * 0.12, 0, 0, (r() - 0.5) * 0.12);
+          prop(M.geo.dome, new THREE.MeshStandardMaterial({ color: hue, emissive: hue, emissiveIntensity: 0.55, roughness: 0.6 }), x, y + h, z, rad, rad * 0.55, rad);
+          prop(M.geo.cyl, M.material(0xf4ecd8), x, y + h, z, rad * 0.94, 0.06, rad * 0.94, 0, 0, 0, false);
+          M.halo(world, hue, rad * 4.5, 0.22, [x, y + h, z + 0.5]);
+        });
+      } else if (reg.kind === 'camp') {  // tents, banners, crates and torches of the bandits' camp
+        spots(6.5, (x, y) => {
+          const z = -4.5 - r() * 5, s = 1 + r() * 0.5;
+          prop(M.geo.cone, canvas, x, y + 1.3 * s, z, 1.9 * s, 2.6 * s, 1.9 * s, 0, r() * 3, 0);
+          prop(M.geo.cone, M.material(0x1a130d), x + 0.25, y + 0.9 * s, z + 1.3 * s, 0.6 * s, 1.8 * s, 0.25);
+          prop(M.geo.cyl, wood, x + 2.2, y + 2, z + 1, 0.06, 4, 0.06); prop(M.geo.box, red, x + 2.55, y + 3.3, z + 1, 0.7, 1.2, 0.03, 0, 0, 0.05);
+        });
+        spots(4, (x, y) => { const z = -2.8 - r() * 4, s = 0.5 + r() * 0.4; prop(M.geo.box, wood, x, y + s / 2, z, s, s, s, 0, r(), 0); if (r() < 0.5) prop(M.geo.box, wood, x + 0.1, y + s * 1.4, z, s * 0.8, s * 0.8, s * 0.8, 0, r(), 0); });
+        spots(7, (x, y) => { const z = -2.6 - r() * 2; prop(M.geo.cyl, wood, x, y + 1, z, 0.06, 2, 0.06); prop(M.geo.cone, M.glowing(0xff9a3a, 2.6), x, y + 2.25, z, 0.14, 0.45, 0.14, 0, 0, 0, false); M.halo(world, 0xff9a3a, 3.2, 0.5, [x, y + 2.3, z + 0.3]); });
+      } else if (reg.kind === 'ravine') { // waterfalls dropping into the mist behind the vines
+        if (!dyn.fallTex) {
+          const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x2 = c.getContext('2d');
+          for (let i = 0; i < 260; i++) { x2.fillStyle = `rgba(${200 + r() * 55},${230 + r() * 25},255,${0.15 + r() * 0.5})`; x2.fillRect(r() * 64, r() * 256, 1 + r() * 3, 20 + r() * 70); }
+          dyn.fallTex = new THREE.CanvasTexture(c); dyn.fallTex.wrapS = dyn.fallTex.wrapT = THREE.RepeatWrapping; dyn.fallTex.repeat.set(2, 3);
+        }
+        for (let x = reg.x0 + 9; x < reg.x1 - 4; x += 17 + r() * 6) {
+          const w = 4 + r() * 4, z = -13 - r() * 6, base = reg.kind ? L.zones.main.y0 - 6 : 0;
+          const f = prop(new THREE.PlaneGeometry(w, 70), new THREE.MeshBasicMaterial({ map: dyn.fallTex, color: 0xcfe8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }), x, base + 35, z, 1, 1, 1, 0, 0, 0, false);
+          f.receiveShadow = false; dyn.falls.push(f);
+          prop(M.geo.box, stoneDark, x, base + 36, z - 1.2, w + 5, 72, 2);
+          for (let i = 0; i < 4; i++) M.halo(world, 0xdcefff, 9, 0.2, [x + (r() - 0.5) * w, base + 6 + r() * 3, z + 1.5]);
+        }
+      } else if (reg.kind === 'autumn') { // the canopy turns and sheds
+        for (let x = reg.x0; x < reg.x1; x += 1.6 + r() * 1.6) { const s = 2.6 + r() * 3.4, z = -3 - Math.pow(r(), 1.3) * 30; (r() < 0.6 ? autumnA : autumnB).add(x, roofAt(x) - 1.5 + r() * 6, z, s, s * 0.6, s, r() * 3, r() * 3, 0); }
+        spots(0.45, (x, y) => { const z = r() < 0.3 ? 1.5 + r() * 2.2 : -1.2 - r() * 9; litter.add(x, y + 0.03, z, 0.12 + r() * 0.1, 0.02, 0.09 + r() * 0.08, 0, r() * 3, 0); });
+        spots(3.2, (x, y) => { const s = 0.5 + r() * 0.7, z = -4.5 - r() * 10; autumnB.add(x, y + s * 0.4, z, s * 1.2, s * 0.75, s, r() * 3, r() * 3, 0); });
+      } else if (reg.kind === 'ruins') {  // what stood here before the forest took it back
+        spots(5.5, (x, y) => {
+          const z = -3 - r() * 7, h = 2.5 + r() * 4.5, k = r();
+          if (k < 0.4) { prop(M.geo.cyl, stone, x, y + h / 2, z, 0.5, h, 0.5); prop(M.geo.box, stone, x, y + 0.18, z, 1.4, 0.36, 1.4); prop(M.geo.box, stoneDark, x, y + h + 0.15, z, 1.2, 0.3, 1.2, 0, r(), (r() - 0.5) * 0.3); }
+          else if (k < 0.7) { for (const dx of [-1.4, 1.4]) prop(M.geo.box, stone, x + dx, y + 2, z, 0.8, 4, 0.9); prop(M.geo.box, stoneDark, x, y + 4.3, z, 4, 0.7, 1.1, 0, 0, (r() - 0.5) * 0.08); prop(M.geo.box, mats.moss, x, y + 4.7, z, 4.1, 0.14, 1.2); }
+          else { const sh = 1.6 + r() * 1.6; prop(M.geo.box, stoneDark, x, y + sh / 2, z, 0.9, sh, 0.5, 0, r() * 0.6, (r() - 0.5) * 0.25); prop(M.geo.box, M.glowing(0xb89cff, 1.8), x, y + sh * 0.6, z + 0.27, 0.12, sh * 0.4, 0.02, 0, 0, 0.3, false); M.halo(world, 0xb89cff, 2.6, 0.3, [x, y + sh * 0.6, z + 0.6]); }
+        });
+        spots(2.2, (x, y) => { const s = 0.25 + r() * 0.5, z = -1.6 - r() * 8; prop(M.geo.box, stone, x, y + s * 0.3, z, s * 1.4, s * 0.6, s, r() * 0.4, r() * 3, r() * 0.4); });
+      }
+    }
+
     // The forest itself: three depths of giant trunks under a closed canopy.
     const zones = Object.values(L.zones);
     const tNear = new Batch(world, trunkGeo, mats.bark, 200), tFar = new Batch(world, trunkGeo, mats.barkFar, 300);
@@ -295,8 +365,6 @@ export function createView(canvas) {
     const fLeaf = new Batch(world, M.geo.ico, mats.fore, 160);
     for (const z of zones) for (let x = z.x0 + 26; x < z.x1 + 20; x += 26 + r() * 26) {
       const rad = 0.28 + r() * 0.25, zz = 9 + r() * 2;
-      for (let i = 0; i < 3; i++) fLeaf.add(x + (r() - 0.5) * 7, roofAt(x) - 2.2 + r() * 2, zz + (r() - 0.5) * 2, 1.6 + r() * 1.6, 0.9 + r() * 0.6, 1.6, r(), r(), r());
-      fLeaf.add(x + 4 + r() * 6, floorAt(x) - 3.6, 9.5, 1.6 + r() * 1.4, 1.0, 1.4, r(), r(), r());
     }
 
     // Sky glow behind everything, light shafts, mist in the low places, fireflies.
@@ -353,7 +421,8 @@ export function createView(canvas) {
     L.doors.forEach((d) => { const m = M.makeDoor(d.exit); m.root.position.set(d.x, d.y, 0); world.add(m.root); dyn.doors.push(m); });
     L.checkpoints.forEach((c) => { const m = M.makeLantern(false); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.lanterns.push(m); });
     L.shrines.forEach((c) => { const m = M.makeShrine(); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.shrines.push(m); });
-    dyn.items = (L.items || []).map(() => { const m = M.makeKeg(); world.add(m.root); return m; });
+    dyn.items = (L.items || []).map((k) => { const m = k.type === 'flask' ? M.makeFlask() : M.makeRune(); world.add(m.root); return m; });
+    if (L.boss) { dyn.boss = M.makeBoss(); dyn.boss.rotY = Math.PI; world.add(dyn.boss.root); dyn.gate = M.makeGate(); dyn.gate.root.position.set(L.boss.gate.x0 + 0.3, L.boss.y, 0); world.add(dyn.gate.root); }
     if (L.campfire) { dyn.fire = M.makeCampfire(); dyn.fire.root.position.set(L.campfire.x, L.campfire.y, -1.1); world.add(dyn.fire.root); }
     dyn.goal = M.makeLantern(true); dyn.goal.root.position.set(L.goal.x, L.goal.y, 0); world.add(dyn.goal.root);
     for (let i = 0; i < 14; i++) {
@@ -373,12 +442,22 @@ export function createView(canvas) {
       case 'step': if (e.fast) burst('dust', e.x - s.p.face * 0.3, e.y + 0.08, 2, { up: true, power: 0.6 }); break;
       case 'lift': burst('dust', e.x, e.y + 0.1, 5, { up: true }); break;
       case 'throw': if (!e.soft) burst('dust', e.x, e.y, 3); break;
-      case 'kegLand': burst('dust', e.x, e.y + 0.1, 6, { up: true }); break;
-      case 'kegBreak': burst('bone', e.x, e.y, 18, { color: 0x9a6a3a, power: 1.2 }); burst('dust', e.x, e.y, 8); cam.shake = Math.max(cam.shake, 0.2); break;
+      case 'itemLand': burst('dust', e.x, e.y + 0.1, 6, { up: true }); break;
+      case 'itemBreak':
+        if (e.kind === 'flask') { burst('spark', e.x, e.y, 34, { color: 0xff9a3a, power: 2.2, spread: 1 }); burst('confetti', e.x, e.y, 14, { color: 0xffe08a, power: 0.9 }); burst('dust', e.x, e.y, 12, { power: 2 }); cam.shake = Math.max(cam.shake, 0.4); }
+        else { burst('bone', e.x, e.y, 16, { color: 0x8f9a96, power: 1.2 }); burst('magic', e.x, e.y, 8); cam.shake = Math.max(cam.shake, 0.2); }
+        break;
+      case 'bossStart': cam.shake = 0.45; burst('dust', e.x, e.y + 0.2, 14, { up: true, spread: 2 }); break;
+      case 'bossSlam': cam.shake = 0.5; burst('dust', e.x, e.y + 0.1, 24, { up: true, spread: 1.6, power: 1.6 }); burst('spark', e.x, e.y + 0.2, 14, { color: 0xff9a3a }); break;
+      case 'bossCharge': burst('dust', e.x, e.y + 0.1, 10, { up: true }); break;
+      case 'bossCrash': cam.shake = 0.6; burst('dust', e.x, e.y + 1, 26, { spread: 1.5, power: 1.8 }); burst('bone', e.x, e.y + 1.2, 12, { color: 0x8a5f34 }); break;
+      case 'bossHit': burst('spark', e.x, e.y, 22, { power: 1.6 }); impact(e.x, e.y, 0xffd08a, 4.2); cam.shake = Math.max(cam.shake, 0.35); break;
+      case 'bossDown': cam.shake = 0.5; burst('soul', e.x, e.y + 1, 30, { power: 1.6 }); burst('bone', level.boss.gate.x0 + 0.5, e.y + 2.2, 40, { color: 0x6b4a2b, spread: 4, power: 1.5 }); burst('dust', level.boss.gate.x0 + 0.5, e.y + 1.5, 20, { spread: 3, power: 1.6 }); break;
       case 'bounce': { const i = level.bounces.findIndex((b) => b.x === e.x); if (i >= 0) dyn.bouncers[i].squash = 1; burst('spark', e.x, e.y + 0.8, 8, { up: true, color: 0xffc9a0 }); break; }
       case 'kill': {
         dyn.dying[e.id] = { t: 0, how: e.how, vx: (e.x >= s.p.x ? 1 : -1) * (4 + Math.random() * 3), vy: 9 + Math.random() * 3, spin: (e.x >= s.p.x ? -1 : 1) * (8 + Math.random() * 6) };
-        burst(e.enemy === 'bruiser' ? 'bone' : 'dust', e.x, e.y, 12, { power: 1.6 });
+        burst(e.enemy === 'bruiser' ? 'bone' : 'dust', e.x, e.y, 12, { power: 1.6 }); impact(e.x, e.y, e.how === 'bolt' ? 0x9fefff : e.how === 'flask' ? 0xffb060 : 0xfff3c0, e.how === 'stomp' ? 2.0 : 2.8);
+        if (e.how === 'stomp' || e.how === 'roll') heroes[s.lead].pop = 1;
         burst('spark', e.x, e.y, 5); cam.shake = Math.max(cam.shake, e.how === 'sword' ? 0.22 : 0.12); break;
       }
       case 'pickup':
@@ -390,9 +469,9 @@ export function createView(canvas) {
       case 'shotHit': burst(e.friendly ? 'magic' : 'bone', e.x, e.y, e.friendly ? 8 : 4); break;
       case 'deflect': burst('spark', e.x, e.y, 8); break;
       case 'spit': burst('dust', e.x + (s.p.x < e.x ? -0.8 : 0.8), e.y + 0.8, 3); break;
-      case 'shieldHit': case 'shieldBreak': burst(e.who === 'mage' ? 'magic' : 'shard', e.x, e.y + 0.8, e.type === 'shieldBreak' ? 22 : 10, { power: 1.2 }); cam.shake = 0.28; break;
+      case 'shieldHit': case 'shieldBreak': impact(e.x, e.y + 0.8, 0x9fe8ff, 3); burst(e.who === 'mage' ? 'magic' : 'shard', e.x, e.y + 0.8, e.type === 'shieldBreak' ? 22 : 10, { power: 1.2 }); cam.shake = 0.28; break;
       case 'weaponBreak': burst(e.who === 'mage' ? 'magic' : 'bone', e.x + s.p.face * 0.6, e.y + 1.1, 16, { color: e.who === 'mage' ? undefined : 0xdfe8f2 }); break;
-      case 'heroLost': spirit = { who: e.who, x: e.x, y: e.y, t: 0 }; burst('soul', e.x, e.y + 0.8, 18); cam.shake = 0.4; break;
+      case 'heroLost': impact(e.x, e.y + 0.8, 0xff7a6a, 3.4); spirit = { who: e.who, x: e.x, y: e.y, t: 0 }; burst('soul', e.x, e.y + 0.8, 18); cam.shake = 0.4; break;
       case 'rescue': cam.snap = true; break;
       case 'death': burst('soul', e.x, e.y + 0.8, 24); cam.shake = 0.5; break;
       case 'checkpoint': burst('spark', e.x + 0.6, e.y + 1.9, 24, { color: 0xffc46a }); break;
@@ -402,7 +481,8 @@ export function createView(canvas) {
       case 'swap': burst('magic', e.x, e.y + 0.8, 10, { color: e.who === 'mage' ? 0x9aa0ff : 0xbfe0c0 }); heroes[e.who].pop = 1; break;
       case 'bonusClear': burst('spark', s.p.x, s.p.y + 1, 30, { power: 1.5 }); break;
       case 'enterBonus': case 'exitBonus': case 'respawn': cam.snap = true; spirit = null; dyn.dying = {}; break;
-      case 'complete': burst('spark', level.goal.x, level.goal.y + 3.1, 50, { power: 1.8, color: 0xffc46a }); heroes.knight.danceY = heroes.mage.danceY = undefined; break;
+      case 'complete': burst('spark', level.goal.x, level.goal.y + 3.1, 50, { power: 1.8, color: 0xffc46a }); heroes.knight.danceY = heroes.mage.danceY = undefined; heroes.knight.fx = heroes.mage.fx = undefined; heroes.knight.fy = heroes.mage.fy = undefined; break;
+      case 'partnerFly': burst('magic', e.x, e.y + 0.8, 8, { color: 0xcbb8ff }); break;
     }
   }
 
@@ -410,7 +490,7 @@ export function createView(canvas) {
   const lerp = (a, b, t) => a + (b - a) * t;
   function drawHero(m, x, y, z, face, st, dt, turn = null, extra = 0) {
     const target = turn ?? (face > 0 ? 0 : Math.PI);
-    m.rotY += (target - m.rotY) * Math.min(1, dt * (turn === null ? 16 : 7));
+    m.rotY += (target - m.rotY) * Math.min(1, dt * (turn === null ? 11 : 7));
     m.facing = face >= 0 ? 1 : -1;
     m.root.position.set(x, y, z); m.root.rotation.y = m.rotY + extra;
     M.poseHero(m, st);
@@ -432,27 +512,28 @@ export function createView(canvas) {
     drawHero(lead, px, done ? lead.danceY : py, 0, p.face, {
       anim: done ? 'dance' : s.mode === 'dead' ? 'hurt' : p.anim, phase: p.runPhase, time, dt, vx: done ? 0 : p.vx, vy: done ? 0 : p.vy, run: HEROES[s.lead].run,
       attack: p.attackT > 0 && !done ? 1 - p.attackT / attackLen : 0, theta: p.vine >= 0 ? s.vines[p.vine].theta : 0, omega: p.vine >= 0 ? s.vines[p.vine].omega : 0,
-      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint,
+      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look,
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
     if (done && Math.random() < dt * 14) burst('confetti', px + (Math.random() - 0.5) * 7, L.goal.y + 5.5, 1, { color: [0xffd76a, 0xff8fb0, 0x8fd8ff, 0xb6ff8a][Math.floor(Math.random() * 4)], power: 0.3 });
 
-    // Partner trails a beat behind, or drifts away as a spirit when lost.
+    // The partner has a body of its own in the rules; draw it where it is.
     if (s.partner && s.mode !== 'dead') {
-      const rec = s.trail[Math.max(0, s.trail.length - 17)] || { x: p.x, y: p.y, face: p.face, anim: 'idle', phase: 0, vine: -1 };
-      const resting = done || (p.anim === 'idle' && p.ground);
-      const tx = done ? p.x - 1.5 : resting ? p.x - p.face * 1.05 : rec.x, ty = done ? L.goal.y : resting ? p.y : rec.y;
-      if (cam.snap || Math.abs(tx - follow.fx) > 12) { follow.fx = tx; follow.fy = ty; }
-      const gap = tx - follow.fx, moving = Math.abs(gap) > 0.06;
-      follow.fx += gap * Math.min(1, dt * 14); follow.fy += (ty - follow.fy) * Math.min(1, dt * 18);
-      const ft = done && !moving ? danceTurn(follow, time + 0.3) : [null, 0];
-      drawHero(follow, follow.fx, follow.fy, done ? 0.15 : -0.75, resting ? (moving ? Math.sign(gap) : p.face) : rec.face, {
-        anim: done && !moving ? 'dance' : resting ? (moving ? 'run' : 'idle') : rec.anim === 'attack' ? 'run' : rec.anim, phase: resting ? time * 6 : rec.phase, time: time + 0.4, dt,
-        vx: resting ? (moving ? Math.sign(gap) * 5 : 0) : rec.vx || 0, vy: resting ? 0 : rec.vy || 0, run: HEROES[otherKind].run,
-        attack: 0, theta: rec.vine >= 0 ? s.vines[rec.vine].theta : 0, omega: rec.vine >= 0 ? s.vines[rec.vine].omega : 0, weapon: 0, shield: 0, land: 0,
+      const f = s.f, slot = p.x - 1.5;
+      let fx = lerp(f.px, f.x, alpha), fy = lerp(f.py, f.y, alpha);
+      if (done) {       // walk over beside the leader, then join the dance
+        follow.fx = (follow.fx ?? fx) + Math.sign(slot - (follow.fx ?? fx)) * Math.min(Math.abs(slot - (follow.fx ?? fx)), dt * 5);
+        follow.fy = lerp(follow.fy ?? fy, L.goal.y, Math.min(1, dt * 7)); fx = follow.fx; fy = follow.fy;
+      } else { follow.fx = fx; follow.fy = fy; }
+      const there = done && Math.abs(fx - slot) < 0.05, ft = there ? danceTurn(follow, time + 0.3) : [null, 0];
+      drawHero(follow, fx, fy, done ? 0.15 : -0.75, done ? (there ? 1 : Math.sign(slot - fx) || 1) : f.face, {
+        anim: done ? (there ? 'dance' : 'run') : f.anim, phase: done ? time * 6 : f.phase, time: time + 0.4, dt,
+        vx: done ? (there ? 0 : 5) : f.vx, vy: done ? 0 : f.vy, run: HEROES[otherKind].run, sprint: !done && f.ground && Math.abs(f.vx) > HEROES[otherKind].run + 0.4,
+        attack: 0, theta: f.theta, omega: f.omega, weapon: 0, shield: 0, land: 0,
       }, dt, ft[0], ft[1]);
       follow.root.visible = true; if (!done) follow.root.scale.multiplyScalar(0.94);
+      if (f.mode === 'fly' && Math.random() < dt * 30) burst('magic', fx, fy + 0.8, 1, { color: otherKind === 'mage' ? 0x9aa0ff : 0xffe2a0, power: 0.3 });
     } else if (spirit) {
       spirit.t += dt;
       const m = heroes[spirit.who], f = Math.max(0, 1 - spirit.t / 1.3);
@@ -482,23 +563,41 @@ export function createView(canvas) {
     for (const sh of s.shots) {
       if (sh.life <= 0 || n >= dyn.shots.length) continue;
       const m = dyn.shots[n++], a = m.userData.arrow, x = lerp(sh.px, sh.x, alpha);
-      m.visible = sh.friendly; a.visible = !sh.friendly;
-      if (sh.friendly) {
+      const orb = sh.friendly || sh.wave, c = sh.wave ? 0xff9a3a : 0x7fe9ff;
+      m.visible = orb; a.visible = !orb;
+      if (orb) {
         const k = 1 + Math.sin(time * 30) * 0.15;
-        m.position.set(x, sh.y, 0.1); m.scale.set(0.4, 0.2 * k, 0.2 * k);
-        if (Math.random() < 0.4) burst('magic', x, sh.y, 1, { power: 0.3 });
+        m.material.color.setHex(c); m.material.emissive.setHex(c); m.userData.halo.material.color.setHex(c);
+        m.position.set(x, sh.y, 0.1); m.scale.set(sh.wave ? 0.3 : 0.4, (sh.wave ? 0.34 : 0.2) * k, 0.2 * k);
+        if (sh.wave) { if (dt > 0) burst('dust', x, sh.y - 0.2, 1, { up: true, power: 1.2 }); } else if (Math.random() < 0.4) burst('magic', x, sh.y, 1, { power: 0.3 });
       } else { a.position.set(x, sh.y, 0.1); a.rotation.y = sh.vx < 0 ? Math.PI : 0; a.rotation.x = time * 14; }
     }
     for (; n < dyn.shots.length; n++) { dyn.shots[n].visible = false; dyn.shots[n].userData.arrow.visible = false; }
 
-    // Kegs: upright at rest or overhead, on their side and spinning once thrown.
+    // The mini-boss and the barricade he guards.
+    if (dyn.boss) {
+      const b = s.boss, m = dyn.boss;
+      m.root.visible = !!b && b.alive && !(b.hurtT > 0 && b.state !== 'dying' && Math.floor(time * 24) % 2 === 0);
+      dyn.gate.root.visible = !!b && b.alive;
+      if (b && b.alive) {
+        m.rotY += ((b.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 9);
+        m.root.position.set(lerp(b.px, b.x, alpha), b.y, -0.1); m.root.rotation.y = m.rotY;
+        m.root.scale.setScalar(b.state === 'dying' ? Math.max(0.05, 1 - Math.max(0, b.t - 0.9) * 1.6) : 1);
+        M.poseBoss(m, b, time, dt || 1 / 60);
+        if (b.state === 'dazed' && Math.random() < dt * 12) burst('spark', b.x + (Math.random() - 0.5), b.y + 2.6, 1, { color: 0xfff0a0, power: 0.3 });
+        if (b.state === 'charge' && Math.random() < dt * 40) burst('dust', b.x - b.face * 0.8, b.y + 0.1, 1, { up: true });
+      }
+    }
+
+    // Runestones and flasks: upright at rest or overhead, tumbling once thrown.
     s.items.forEach((it, i) => {
       const m = dyn.items[i];
       m.root.visible = it.state !== 'gone' && s.zone === 'main';
       if (!m.root.visible) return;
       const held = it.state === 'held', fly = it.state === 'thrown';
       m.root.position.set(held ? px : lerp(it.px, it.x, alpha), held ? py + rules.boxH(s) + 0.02 + (lead.j.bob || 0) : lerp(it.py, it.y, alpha), held ? 0 : -0.1);
-      m.lay.rotation.x = fly ? Math.PI / 2 : 0; m.tilt.rotation.z = fly ? it.spin : 0;
+      m.tilt.rotation.z = fly ? it.spin : 0;
+      if (m.hal) m.hal.material.opacity = 0.45 + Math.sin(time * 7 + i) * 0.15;
     });
     if (dyn.fire) {
       dyn.fire.flames.forEach((f, i) => { const k = 1 + Math.sin(time * (11 + i * 3) + i) * 0.18 + Math.sin(time * 23 + i * 2) * 0.08; f.scale.set(f.userData.r * (2 - k), f.userData.h * k, f.userData.r * (2 - k)); f.position.y = 0.2 + f.userData.h * k / 2; });
@@ -568,7 +667,9 @@ export function createView(canvas) {
     else if (done) { tx = px - (s.partner ? 0.75 : 0); ty = L.goal.y + 2.7; }
     else {
       cam.look += (p.face * 2.6 - cam.look) * Math.min(1, dt * 2);
-      tx = px + cam.look; ty = py + 3.0;
+      cam.peek += ((p.look || 0) * 4.4 - cam.peek) * Math.min(1, dt * 3.5);
+      tx = px + cam.look; ty = py + 3.0 + cam.peek;
+      if (s.boss && s.boss.active && s.boss.alive && L.boss) tx = (L.boss.x0 + L.boss.x1) / 2 + 0.4;      // hold the whole clearing in frame
       if (!p.ground && p.vine < 0 && Math.abs(ty - cam.y) < 2.2 && !cam.snap) ty = cam.y;      // ignore ordinary jumps
     }
     tx = Math.max(zone.x0 + halfW - 1, Math.min(zone.x1 - halfW + 1, tx));
@@ -582,7 +683,20 @@ export function createView(canvas) {
     sun.position.set(cam.x - 12, cam.y + 26, 18); sun.target.position.set(cam.x, cam.y, 0);
     heroLight.position.set(px, (done ? L.goal.y : py) + 1.8, 2.8);
     dyn.sky.position.set(cam.x, cam.y + 10, -120);
-    if (dt > 0 && Math.random() < dt * 3) burst('drift', cam.x + (Math.random() - 0.5) * halfW * 2.4, cam.y + halfH * (0.2 + Math.random()), 1, { spread: 1 });
+    if (dt > 0 && Math.random() < dt * 3) burst('drift', cam.x + (Math.random() - 0.5) * halfW * 2.4, cam.y + halfH * (0.2 + Math.random()), 1, { spread: 1, color: mood.drift.getHex() });
+
+    // Light and fog shift as the road passes from one stretch to the next.
+    const regs = L.regions || [], here = s.zone === 'main' ? cam.x : -100;
+    let ia = 0; for (let i = 0; i < regs.length; i++) if (here >= regs[i].x0) ia = i;
+    const ra = regs[ia], rb = regs[ia + 1], A = MOODS[ra ? ra.kind : 'glade'], B = rb ? MOODS[rb.kind] : A;
+    const mix = rb ? Math.max(0, Math.min(1, (here - (ra.x1 - 16)) / 16)) : 0, ease = mix * mix * (3 - 2 * mix), f = Math.min(1, (dt || 0.016) * 2.5);
+    const toward = (c, i) => c.lerp(mood.a.setHex(A[i]).lerp(mood.b.setHex(B[i]), ease), cam.snap ? 1 : f);
+    toward(mood.fog, 0); toward(mood.sky, 1); toward(mood.sun, 2); toward(mood.drift, 4);
+    mood.power += (A[3] + (B[3] - A[3]) * ease - mood.power) * f;
+    scene.fog.color.copy(mood.fog); scene.background.copy(mood.fog); hemi.color.copy(mood.sky); sun.color.copy(mood.sun); sun.intensity = mood.power;
+    dyn.sky.material.color.copy(mood.sky).lerp(mood.a.setHex(0xffffff), 0.45);
+    if (dyn.fallTex) dyn.fallTex.offset.y += dt * 0.55;
+    for (const q of rings) { if (!q.sp.visible) continue; q.t += dt / 0.2; if (q.t >= 1) { q.sp.visible = false; continue; } const e = 1 - (1 - q.t) * (1 - q.t); q.sp.scale.setScalar(q.size * (0.25 + e * 0.75)); q.sp.material.opacity = 1 - q.t * q.t; }
     if (usePost()) post.render(); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
   }
 
@@ -601,5 +715,8 @@ export function createView(canvas) {
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(buf.x, buf.y);
   }
   addEventListener('resize', resize); resize();
-  return { setLevel, draw, onEvent, resize, setOptions, burst, renderer, scene, camera, cam, options };
+  const spot = new THREE.Vector3();
+  // Where a point on the play plane sits on screen, as fractions of width and height.
+  const toScreen = (x, y) => { spot.set(x, y, 0).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2]; };
+  return { setLevel, draw, onEvent, resize, setOptions, burst, toScreen, renderer, scene, camera, cam, options };
 }

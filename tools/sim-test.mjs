@@ -79,7 +79,7 @@ for (const who of ['knight', 'mage']) {
   const fast = Math.abs(s.p.vx);
   run(s, 1, { right: true }); run(s, 150, {});
   const bruiser = s.enemies.find((e) => e.type === 'bruiser' && e.x < 60);
-  check('holding run by a keg lifts it; letting go throws it and fells the bruiser', lifted && s.held < 0 && !bruiser.alive, `lifted=${lifted} carrySpeed=${fast.toFixed(1)} bruiserAlive=${bruiser.alive}`);
+  check('holding run by a runestone lifts it; letting go throws it and fells the bruiser', lifted && s.held < 0 && !bruiser.alive, `lifted=${lifted} carrySpeed=${fast.toFixed(1)} bruiserAlive=${bruiser.alive}`);
 }
 {
   const s = fresh('knight', 4, 0); s.enemies.forEach((e) => (e.alive = false)); s.items.forEach((k) => (k.state = 'gone'));
@@ -87,6 +87,58 @@ for (const who of ['knight', 'mage']) {
   const s2 = fresh('knight', 4, 0); s2.enemies.forEach((e) => (e.alive = false)); s2.items.forEach((k) => { k.state = 'gone'; k.back = 99; });
   run(s2, 90, { right: true, roll: true });
   check('holding run is faster than walking', s2.p.vx > walk + 1.5, `walk=${walk.toFixed(1)} run=${s2.p.vx.toFixed(1)}`);
+}
+
+{
+  const setup = () => { const s = fresh('knight', 166, 8); s.enemies.forEach((e) => { if (e.type !== 'archer') e.alive = false; }); s.items.forEach((k) => (k.state = 'gone')); return s; };
+  const a = setup(); run(a, 420, { down: true });
+  const b = setup(); run(b, 420, {});
+  check('ducking lets a crossbow bolt pass overhead; standing gets hit', a.partner && a.lead === 'knight' && !b.partner, `ducked: partner=${a.partner}  stood: partner=${b.partner}`);
+}
+{
+  const s = fresh('knight', 10, 0); s.enemies.forEach((e) => (e.alive = false));
+  run(s, 60, { up: true }); const up = s.p.look; run(s, 5, { right: true }); const moving = s.p.look;
+  check('holding up while standing still looks up; moving cancels it', up === 1 && moving === 0);
+}
+{
+  // The partner's own body should keep up across the opening, the canopy climb and the far bank.
+  for (const [name, x, y, goalX] of [['opening', 3, 0, 69], ['canopy climb', 109, 4, 150], ['far bank', 241, 6, 296]]) {
+    const s = fresh('knight', x, y, { shield: 2 }), b = bot();
+    Object.assign(s.f, { x: x - 1, y, px: x - 1, py: y });
+    let flies = 0, worst = 0;
+    for (let i = 0; i < 60 * 90 && s.mode === 'play' && s.p.x < goalX; i++) { step(s, b(s)); flies += s.events.filter((e) => e.type === 'partnerFly').length; s.events.length = 0; if (s.partner) worst = Math.max(worst, Math.hypot(s.p.x - s.f.x, s.p.y - s.f.y)); }
+    run(s, 120, {});
+    const gapEnd = Math.hypot(s.p.x - s.f.x, s.p.y - s.f.y);
+    check(`partner keeps up: ${name}`, !s.partner || (gapEnd < 2.5 && Number.isFinite(s.f.x)), `end gap ${gapEnd.toFixed(1)}, worst ${worst.toFixed(1)}, flew back ${flies}x, partner=${s.partner}`);
+  }
+}
+
+{
+  // Fire flask: lob it into the goblins on the second bank and it should take more than one.
+  const s = fresh('knight', 83.6, 1); s.enemies.forEach((e) => { if (e.x > 100 || e.x < 80) e.alive = false; else { e.x = 89 + (e.id % 2); e.x0 = e.x; e.x1 = e.x; } });
+  run(s, 2, { right: true }); run(s, 5, { roll: true }); const lifted = s.held >= 0 && s.items[s.held].type === 'flask';
+  run(s, 1, {}); run(s, 120, {});
+  const dead = s.enemies.filter((e) => e.baseX > 80 && e.baseX < 100 && !e.alive).length;
+  check('a thrown fire flask bursts and takes every bandit close by', lifted && dead >= 2, `lifted=${lifted} felled=${dead}`);
+}
+{
+  // The Toll-Keeper: the barricade holds until he falls; stomps only count while he is stuck or stunned.
+  const s = fresh('knight', 300, 0, { lives: 0 }); s.enemies.forEach((e) => (e.alive = false));
+  const drop = () => { const b = s.boss; Object.assign(s.p, { x: b.x, y: b.y + 3.2, px: b.x, py: b.y + 3.4, vx: 0, vy: -6, ground: false, invuln: 0 }); };
+  run(s, 30, { right: true }); const started = s.boss.active;
+  Object.assign(s.p, { x: 319.5, y: 0, px: 319.5, py: 0, vx: 0 }); run(s, 20, { right: true }); const barred = s.p.x < 320.3 && s.mode === 'play';
+  let stomps = 0, closedStompHurt = false;
+  for (let i = 0; i < 60 * 60 && s.boss.alive && s.mode === 'play'; i++) {
+    const b = s.boss;
+    if (!closedStompHurt && b.state === 'stalk' && b.t > 0.2) { const had = s.partner; drop(); run(s, 12, {}); closedStompHurt = had && !s.partner; s.partner = true; s.p.invuln = 0; continue; }
+    if ((b.state === 'slam' || b.state === 'dazed') && b.hurtT <= 0 && b.t > 0.1) { const hp = b.hp; drop(); run(s, 12, {}); if (s.boss.hp < hp) stomps++; }
+    Object.assign(s.p, { x: 303, y: 6, px: 303, py: 6, vy: 0 }); s.p.invuln = 5;      // hover out of reach between openings
+    step(s, {}); s.events.length = 0;
+  }
+  const fell = !s.boss.alive;
+  Object.assign(s.p, { x: 319, y: 0, px: 319, py: 0, vx: 0, vy: 0, ground: true }); run(s, 80, { right: true });
+  check('the Toll-Keeper wakes, bars the lantern, punishes a stomp on his antlers, falls to four stomps, and the way opens',
+    started && barred && closedStompHurt && fell && stomps === 4 && s.mode === 'complete', `started=${started} barred=${barred} antlers=${closedStompHurt} stomps=${stomps} fell=${fell} mode=${s.mode}`);
 }
 
 // ---- a bot crosses each stretch
@@ -115,7 +167,7 @@ const stretches = [
   ['start to the first step past the vine', 3, 0, 101],
   ['canopy climb to the plateau', 109, 4, 150],
   ['ravine vines to the far bank', 173, 8, 241],
-  ['far bank to the lantern', 241, 6, 323.5],
+  ['far bank to the Toll-Keeper\'s clearing', 241, 6, 299],
 ];
 for (const who of ['knight', 'mage']) {
   for (const [name, x, y, goalX] of stretches) {

@@ -851,6 +851,13 @@ export function createView(canvas) {
     L.shrines.forEach((c) => { const m = M.makeShrine(); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.shrines.push(m); });
     dyn.items = (L.items || []).map((k) => { const m = k.type === 'flask' ? M.makeFlask() : M.makeRune(); world.add(m.root); return m; });
     if (L.boss) { dyn.boss = M.makeBoss(L.boss.look); if (L.boss.tint) { const cm = M.material(L.boss.tint, { side: THREE.DoubleSide }); dyn.boss.cape.forEach((g) => g.traverse((o) => { if (o.isMesh) o.material = cm; })); } dyn.boss.rotY = Math.PI; world.add(dyn.boss.root); dyn.gate = M.makeGate(); dyn.gate.root.position.set(L.boss.gate.x0 + 0.3, L.boss.y, 0); world.add(dyn.gate.root); }
+    // The hexer's witch-lamps and the ward they hold up.
+    dyn.totems = ((L.boss && L.boss.totems) || []).map((t) => { const g = new THREE.Group(); g.position.set(t.x, t.y, 0);
+      const post = new THREE.Mesh(M.geo.cyl, M.material(0x3a3448, { roughness: 0.9 })); post.scale.set(0.09, 1.3, 0.09); post.position.y = 0.65; post.castShadow = true; g.add(post);
+      const bowl = new THREE.Mesh(M.geo.dome, M.material(0x4a4460)); bowl.scale.set(0.34, 0.22, 0.34); bowl.rotation.x = Math.PI; bowl.position.y = 1.42; g.add(bowl);
+      const flame = new THREE.Mesh(M.geo.cone, M.glowing(0xb07aff, 3)); flame.scale.set(0.2, 0.55, 0.2); flame.position.y = 1.7; g.add(flame);
+      const glow = M.halo(g, 0xb07aff, 3.4, 0.6, [0, 1.7, 0.2]); world.add(g); return { g, flame, glow }; });
+    if (dyn.totems.length) { dyn.ward = new THREE.Mesh(M.geo.sphere, new THREE.MeshBasicMaterial({ color: 0xb07aff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); dyn.ward.visible = false; world.add(dyn.ward); } else dyn.ward = null;
     dyn.pots = []; for (let i = 0; i < 6; i++) { const pot = M.makeFirePot(); pot.visible = false; world.add(pot); const mark = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.7, 28), new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mark.rotation.x = -Math.PI / 2; mark.visible = false; world.add(mark); dyn.pots.push({ pot, mark }); }
     if (L.campfire) { dyn.fire = M.makeCampfire(); dyn.fire.root.position.set(L.campfire.x, L.campfire.y, -1.1); world.add(dyn.fire.root); }
     // Butterflies that drift about wherever the camera is.
@@ -963,6 +970,9 @@ export function createView(canvas) {
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
+      case 'totem': burst(e.lit ? 'magic' : 'soul', e.x, e.y + 1.7, 14, { color: 0xb07aff }); if (!e.lit) impact(e.x, e.y + 1.7, 0xd0b0ff, 2.4); break;
+      case 'wardDown': impact(e.x, e.y + 1.5, 0xe0d0ff, 5); burst('magic', e.x, e.y + 1.5, 30, { color: 0xb07aff, power: 1.8, spread: 2 }); cam.shake = Math.max(cam.shake, 0.35); break;
+      case 'bossRage': impact(e.x, e.y + 1.5, 0xff5a3a, 6); burst('spark', e.x, e.y + 1.5, 34, { color: 0xff5a3a, power: 2, spread: 2 }); cam.shake = 0.55; break;
       case 'draught': impact(e.x, e.y + 0.8, 0xffb060, 3.2); burst('spark', e.x, e.y + 0.8, 16, { color: 0xffb060, power: 1.3 }); cam.shake = Math.max(cam.shake, 0.2); break;
       case 'feather': burst('magic', e.x, e.y + 0.8, 22, { color: 0xdff6ff, power: 1.3 }); impact(e.x, e.y + 0.8, 0xdff6ff, 3.4); break;
       case 'whistle': burst('magic', e.x, e.y + 1, 18, { color: 0xffe2a0 }); break;
@@ -1430,6 +1440,8 @@ export function createView(canvas) {
       if (q.rig) { const st = air || loose ? 'hop' : 'idle'; q.rig.play(st, { restart: st === 'hop' && q.last !== 'hop', speed: 1 }); q.last = st; q.rig.update(dt); }
       q.zz.visible = m.state === 'wait'; q.zz.material.opacity = 0.22 + Math.sin(time * 2.2) * 0.1;
     });
+    (s.totems || []).forEach((t, i) => { const q = dyn.totems[i]; if (!q) return; q.flame.visible = t.lit; q.glow.visible = t.lit; q.flame.scale.y = 0.55 + Math.sin(time * 12 + i) * 0.08; });
+    if (dyn.ward) { const b = s.boss, on = !!b && b.alive && b.active && (s.totems || []).some((t) => t.lit); dyn.ward.visible = on; if (on) { dyn.ward.position.set(b.x, b.y + 1.5, 0); dyn.ward.scale.setScalar(2.3 + Math.sin(time * 4) * 0.08); } }
     // Runestones and flasks: upright at rest or overhead, tumbling once thrown.
     s.items.forEach((it, i) => {
       const m = dyn.items[i];

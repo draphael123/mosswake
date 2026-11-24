@@ -68,12 +68,17 @@ function arena(k, X, Y, boss, kind = 'boughs') {
     k.branch(X + 9.5, X + 12.5, Y + 2.4); k.branch(X + 21.5, X + 24.5, Y + 2.4); k.branch(X + 15, X + 19, Y + 4.7);
     k.line(X + 10, X + 12, Y + 3.5, 3); k.line(X + 22, X + 24, Y + 3.5, 3); k.line(X + 16, X + 18, Y + 5.8, 3);
   }
-  k.rune(X + 8, Y); k.flask(X + 26, Y);
-  if (boss.attacks.includes('summon')) for (const dx of [10.5, 23.5]) k.foe(boss.gang || 'footpad', X + dx, Y, X + 7.5, X + 26.3, { reserve: true });
+  k.rune(X + 8, Y); k.flask(kind === 'hoists' ? X + 14.5 : X + 26, Y); if (kind === 'hoists') k.rune(X + 20, Y);
+  if (boss.attacks.includes('summon')) for (const dx of [10.5, kind === 'hoists' ? 20 : 23.5]) k.foe(boss.gang || 'footpad', X + dx, Y, X + 7.5, X + (kind === 'hoists' ? 23.6 : 26.3), { reserve: true });
+  let extra = {};
+  if (kind === 'hoists') { k.ground(X + 24.4, X + 27.3, Y + 2.4, Y); extra = { style: 'perch', perch: { x: X + 25.9, y: Y + 2.4 } }; }      // the stack he will not come down from
+  if (kind === 'ledges') extra = { style: 'hang' };
+  if (kind === 'caps') extra = { style: 'ward', totems: [{ x: X + 11.5, y: Y }, { x: X + 17, y: Y + 5.4 }, { x: X + 22.5, y: Y }] };
+  if (kind === 'roof') extra = { style: 'phases', attacks2: ['quakeUp', 'chargeUp', 'leapUp', 'chargeUp'] };
   L.boss = {
     type: 'tollkeeper', x: X + 18, y: Y, x0: X + 6.5, x1: X + 27.3,
     pads,
-    gate: { x0: X + 27.3, x1: X + 28.5, y0: Y, y1: Y + 9, kind: 'gate' }, ...boss,
+    gate: { x0: X + 27.3, x1: X + 28.5, y0: Y, y1: Y + 9, kind: 'gate' }, ...boss, ...extra,
   };
   L.goal = { x: X + 31.5, y: Y };
   k.ground(X + 42, X + 54, Y + 32);
@@ -127,7 +132,7 @@ export function buildCamp() {
   jet(210, 2, 2.6, 0); jet(215, 2, 2.6, 0.33); jet(220, 2, 2.6, 0.66); line(212.5, 217.5, 3.2, 2);
   foe('rogue', 227, 2, 223, 231);
   ground(236, 294, 2); foe('footpad', 242, 2, 238, 247); arc(232, 236, 3.2, 0.8, 3);
-  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', tag: 'Jump the low cleavers, duck the high one', look: 'skrag', hp: 5, attacks: ['volleyUp', 'lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a }, 'hoists');
+  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', tag: 'He will not come down. Ride a hoist and throw a runestone at him', look: 'skrag', hp: 5, attacks: ['volleyUp', 'lobUp', 'summon'], gang: 'rogue', tint: 0x8a5a2a }, 'hoists');
   return finish(k, {
     id: 'camp', name: 'Bandit Camp', music: 'camp', tag: 'Hoists, cook-fires and catapults',
     regions: [{ x0: -20, x1: 130, kind: 'dusk' }, { x0: 130, x1: 400, kind: 'ember' }],
@@ -164,7 +169,7 @@ export function buildOak() {
   ground(218, 226, 24); foe('footpad', 222, 24, 219, 225);
   crumb(229, 232, 24.5); crumb(235, 238, 25);
   ground(241, 298, 25); arc(226, 241, 26.4, 0.5, 6);
-  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', tag: 'When the pods fall, take to the ledges', look: 'grub', hp: 5, attacks: ['rainUp', 'leapUp', 'windup'], tint: 0x4a6a2a }, 'ledges');
+  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', tag: 'He only comes down to strike. Be on him when he lands', look: 'grub', hp: 5, attacks: ['rainUp', 'leapUp', 'lobUp', 'leapUp'], tint: 0x4a6a2a }, 'ledges');
   return finish(k, {
     id: 'oak', name: 'The Hollow Oak', music: 'oak', fallDepth: 11, tag: 'Up through the heartwood, on bark that will not hold',
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
@@ -203,7 +208,7 @@ export function buildReach() {
   crumb(238, 241, 0.3); crumb(244, 247, 0.3); mote(239.5, 1.6); mote(245.5, 1.6);
   crumb(241.2, 243.8, 3.1); stone(2, 242.5, 6.2);                                 // a pad above the pads
   ground(250, 306, 0); life(253, 1.3);
-  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', tag: 'Read the gap between his lights', look: 'mire', hp: 5, attacks: ['hexUp', 'summon', 'leapUp', 'lobUp'], gang: 'frog', tint: 0x5a4a7a }, 'caps');
+  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', tag: 'Snuff all three witch-lamps and his ward fails', look: 'mire', hp: 5, attacks: ['hexUp', 'summon', 'lobUp'], gang: 'frog', tint: 0x5a4a7a }, 'caps');
   return finish(k, {
     id: 'reach', name: 'Withered Reach', music: 'reach', tag: 'Wind, water, and what sank in it',
     regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
@@ -256,7 +261,7 @@ export function buildKeep() {
   ground(368, 380, 34.6); foe('archer', 377, 34.6); life(372, 38);
   mover(382.4, 37.5, 3.2, 0, 2.9, 5); stone(2, 382.4, 43.6);                           // ride the lift to its top and jump
   ground(384, 442, 40.4);
-  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', tag: 'Two blows, and then his hammer is stuck', look: 'king', hp: 7, attacks: ['quakeUp', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a }, 'roof');
+  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', tag: 'Two blows, then his hammer is stuck. He will not stay calm', look: 'king', hp: 7, attacks: ['quakeUp', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a }, 'roof');
   return finish(k, {
     id: 'keep', name: 'Lantern Keep', music: 'keep', fallDepth: 11, tag: 'Floor by floor to the roof',
     regions: [{ x0: -20, x1: 200, kind: 'tower' }, { x0: 200, x1: 386, kind: 'towerHigh' }, { x0: 386, x1: 520, kind: 'keep' }],

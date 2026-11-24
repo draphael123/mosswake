@@ -83,7 +83,8 @@ function resetActors(s) {
   s.bombs = [];
   s.movers = (L.movers || []).map((d, i) => ({ def: d, mover: i, oneWay: true, x0: d.x - d.w / 2, x1: d.x + d.w / 2, y1: d.y, y0: d.y - 0.4 }));
   s.crumbs = (L.crumbs || []).map((d, i) => ({ crumb: i, oneWay: true, x0: d.x0, x1: d.x1, y1: d.y, y0: d.y - 0.5, state: 'solid', t: 0 }));
-  s.boss = L.boss ? { x: L.boss.x, px: L.boss.x, y: L.boss.y, hp: L.boss.hp ?? BOSS.hp, max: L.boss.hp ?? BOSS.hp, state: 'wait', t: 0, face: -1, alive: true, active: false, hurtT: 0, cycle: 0 } : null;
+  s.totems = ((L.boss && L.boss.totems) || []).map((t) => ({ ...t, lit: true, t: 0 }));
+  s.boss = L.boss ? { x: L.boss.perch ? L.boss.perch.x : L.boss.x, px: L.boss.perch ? L.boss.perch.x : L.boss.x, y: L.boss.perch ? L.boss.perch.y : L.boss.y, hp: L.boss.hp ?? BOSS.hp, max: L.boss.hp ?? BOSS.hp, state: 'wait', t: 0, face: -1, alive: true, active: false, hurtT: 0, cycle: 0 } : null;
   s.items = (L.items || []).map((k, i) => ({ id: i, type: k.type, ox: k.x, oy: k.y, x: k.x, y: k.y, px: k.x, py: k.y, vx: 0, vy: 0, state: 'rest', rolling: false, hits: 0, life: 0, spin: 0, back: 0 }));
   s.vines = L.vines.map((v, i) => ({ ...v, id: i, theta: 0, omega: 0, held: 0, gone: 0 }));
   // Weapons and shields come back after a death; motes and moonstones do not.
@@ -148,6 +149,7 @@ export function step(s, input = NO_INPUT) {
   updateBombs(s);
   touchEnemies(s, input);
   touchBoss(s, input);
+  touchTotems(s);
   touchHazards(s);
   touchThings(s, pressed);
   if (s.mode !== 'play') return;
@@ -829,9 +831,13 @@ function bossHit(s, x0, x1, y0, y1, how) {
   if (!b || !b.alive || !b.active || b.hurtT > 0 || b.state === 'dying' || b.state === 'roar') return false;
   const [bx0, bx1, by0, by1] = bossBox(b);
   if (!overlaps(x0, x1, y0, y1, bx0, bx1, by0, by1)) return false;
+  const L = s.level.boss, turned = (why) => { if (s.time - (b.blockT || -9) > 0.4) { b.blockT = s.time; emit(s, 'block', { x: b.x, y: b.y + 1.6, why }); } return false; };
+  if (L.style === 'perch' && how === 'stomp') return turned('helm');                    // a pot for a helm: nothing lands from above. Throw something
+  if (L.style === 'ward' && s.totems.some((t) => t.lit)) return turned('ward');          // his ward holds while a witch-lamp burns
   b.hp -= how === 'flask' ? 2 : 1; b.hurtT = 1.0; s.hitstop = 6;
+  if (L.style === 'phases' && !b.rage && b.hp <= b.max / 2 && b.hp > 0) { b.rage = true; emit(s, 'bossRage', { x: b.x, y: b.y }); }
   emit(s, 'bossHit', { how, hp: Math.max(0, b.hp), x: b.x, y: b.y + 1.2 });
-  b.y = s.level.boss.y;
+  b.y = L.perch ? L.perch.y : L.y;
   if (b.hp <= 0) { bossSet(b, 'dying'); s.bombs = []; for (const e of s.enemies) if (e.reserve && e.alive) killEnemy(s, e, 'flask'); s.shots = s.shots.filter((sh) => !sh.wave); emit(s, 'bossFall', { x: b.x, y: b.y }); }
   else bossSet(b, 'reel');
   return true;
@@ -843,14 +849,34 @@ function updateBoss(s) {
   const p = s.p, L = s.level.boss;
   b.px = b.x; b.t += DT; b.hurtT = Math.max(0, b.hurtT - DT);
   if (!b.active) { if (p.x > L.x0 + 0.6 && s.mode === 'play') { b.active = true; bossSet(b, 'roar'); emit(s, 'bossStart', { x: b.x, y: b.y }); } return; }
-  const haste = 1 + (b.max - b.hp) * 0.13, lo = L.x0 + 1, hi = L.x1 - 1;
+  const haste = 1 + (b.max - b.hp) * 0.13 + (b.rage ? 0.4 : 0), lo = L.x0 + 1, hi = L.x1 - 1;
+  // Witch-lamps (the hexer's fight): each relights in time; with all three dark his ward fails and he drops, open.
+  if (s.totems.length) {
+    const out = s.totems.every((t) => !t.lit);
+    for (const t of s.totems) if (!t.lit && !out && (t.t += DT) > 10) { t.lit = true; emit(s, 'totem', { x: t.x, y: t.y, lit: true }); }
+    if (out && !b.down && b.state !== 'dying') { b.down = true; bossSet(b, 'dazed'); b.t = -2.2; b.y = L.y; s.shots = s.shots.filter((sh) => !sh.orb); emit(s, 'wardDown', { x: b.x, y: b.y }); }
+    if (b.down && b.state !== 'dazed' && b.state !== 'reel') { b.down = false; for (const t of s.totems) { t.lit = true; t.t = 0; } emit(s, 'wardUp', { x: b.x, y: b.y }); }
+  }
   switch (b.state) {
     case 'roar': b.face = p.x < b.x ? -1 : 1; if (b.t > 1.3) bossSet(b, 'stalk'); break;
-    case 'stalk':
+    case 'stalk': {
+      // Between attacks each chief keeps to his own ground: one walks you down, one never leaves his perch,
+      // one hangs overhead out of reach, one floats behind his ward.
       b.face = p.x < b.x ? -1 : 1;
-      b.x = Math.max(lo, Math.min(hi, b.x + b.face * 2.4 * haste * DT));
-      if (b.t > 1.5 / haste || Math.abs(p.x - b.x) < 2.3) { const list = L.attacks || ['windup', 'lobUp', 'chargeUp']; bossSet(b, list[b.cycle++ % list.length]); }
+      const list = (b.rage && L.attacks2) || L.attacks || ['windup', 'lobUp', 'chargeUp'], next = () => bossSet(b, list[b.cycle++ % list.length]);
+      if (L.style === 'perch') { b.x = L.perch.x; b.y = L.perch.y; b.face = -1; if (b.t > 1.2 / haste) next(); }
+      else if (L.style === 'hang') {
+        b.y = approach(b.y, L.y + 6.6, 9 * DT); b.x = Math.max(lo, Math.min(hi, approach(b.x, p.x, 3.2 * DT)));
+        if (b.t > 1.7 / haste && b.y > L.y + 6.4) next();
+      } else if (L.style === 'ward') {
+        b.y = L.y + 1.3 + Math.sin(s.time * 2) * 0.3; b.x = Math.max(lo, Math.min(hi, b.x + b.face * 1.5 * DT));
+        if (b.t > 1.9 / haste) next();
+      } else {
+        b.x = Math.max(lo, Math.min(hi, b.x + b.face * 2.4 * haste * DT));
+        if (b.t > 1.5 / haste || Math.abs(p.x - b.x) < 2.3) next();
+      }
       break;
+    }
     case 'windup':
       if (b.t > 0.7) {
         bossSet(b, 'slam');
@@ -881,11 +907,11 @@ function updateBoss(s) {
     case 'lob': if (b.t > 1.5) bossSet(b, 'stalk'); break;
     case 'leapUp':                      // crouches, then jumps to where you stand
       b.face = p.x < b.x ? -1 : 1;
-      if (b.t > 0.55) { bossSet(b, 'leap'); b.lx = b.x; b.tx = Math.max(lo, Math.min(hi, p.x)); emit(s, 'bossCharge', { x: b.x, y: b.y }); }
+      if (b.t > 0.55) { bossSet(b, 'leap'); b.lx = b.x; b.ly = b.y - L.y; b.tx = Math.max(lo, Math.min(hi, p.x)); emit(s, 'bossCharge', { x: b.x, y: b.y }); }
       break;
     case 'leap': {
       const k = Math.min(1, b.t / 0.85);
-      b.x = b.lx + (b.tx - b.lx) * k; b.y = L.y + 22 * k * (1 - k);
+      b.x = b.lx + (b.tx - b.lx) * k; b.y = L.y + (b.ly || 0) * (1 - k) + (b.ly > 1 ? 4 : 22) * k * (1 - k);      // from the ground it is a leap; from overhead, a drop
       if (k >= 1) {
         b.y = L.y; bossSet(b, 'slam');
         for (const d of [-1, 1]) s.shots.push({ friendly: false, wave: true, x: b.x + d * 1.2, y: b.y + 0.3, px: b.x, py: b.y + 0.3, vx: d * 9.5, life: 1.5 });
@@ -907,7 +933,7 @@ function updateBoss(s) {
       break;
     case 'volley':
       if (b.n < 3 && b.t > b.n * 0.5) {
-        const y = b.y + (b.n % 2 ? 1.25 : 0.45);
+        const y = (L.style === 'perch' ? L.y : b.y) + (b.n % 2 ? 1.25 : 0.45);      // from his perch they still skim the floor
         s.shots.push({ friendly: false, blade: true, x: b.x + b.face * 1.2, y, px: b.x + b.face * 1.2, py: y, vx: b.face * 8.5, life: 3 });
         b.n++; emit(s, 'bossLob', { x: b.x, y: b.y + 1.4 });
       }
@@ -987,6 +1013,22 @@ function touchHazards(s) {
     const had = p.invuln > 0;
     hurt(s, p.vx >= 0 ? -1 : 1);
     if (!had && h.kind === 'spikes' && s.mode === 'play') p.vy = Math.max(p.vy, 11);
+  }
+}
+
+// A witch-lamp goes out to a stomp, a dash, a blade or being flung through it.
+function touchTotems(s) {
+  if (!s.totems.length || s.mode !== 'play' || !s.boss || !s.boss.active) return;
+  const p = s.p, hw = hero(s).w / 2;
+  for (const t of s.totems) {
+    if (!t.lit) continue;
+    const slash = s.lead === 'knight' && slashActive(s) && (() => { const [x0, x1, y0, y1] = slashBox(s); return overlaps(x0, x1, y0, y1, t.x - 0.5, t.x + 0.5, t.y, t.y + 1.7); })();
+    const body = overlaps(p.x - hw, p.x + hw, p.y, p.y + boxH(s), t.x - 0.5, t.x + 0.5, t.y, t.y + 1.7);
+    const stomp = body && !p.ground && p.vy < 0;
+    if (!(slash || stomp || (body && (p.rolling > 0 || p.shot > 0)))) continue;
+    t.lit = false; t.t = 0;
+    if (stomp) { p.vy = 12; p.noCut = true; }
+    emit(s, 'totem', { x: t.x, y: t.y, lit: false });
   }
 }
 

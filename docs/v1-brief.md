@@ -250,3 +250,17 @@ Daniel asked what the reference series sells and for ours to work more like it, 
 - **Skins** (`SKINS`): three sets of colours each for Corwin and Tansy, 8 or 14 coins, bought once and worn or not. A skin is a cloak colour plus a cast over the rest of the model.
 - **Fixes he reported:** the Camp's hollow could not be entered as Corwin (its scaffold was 3.3 high, above his jump: now 2.4); a fence hung off a ledge (the footprint check now uses each built model's real width); heads spun under water (a bone posed by hand each frame with no clip track accumulated its turn: hand-posing is now undone before each frame's animation, in `rigs.js`); and swimming had no feel (hold up or down to rise or dive on top of the jump stroke, a breaststroke pull, frog kick, and treading water when still).
 - A patch of mine cut the start-up section out of `src/main.js` while replacing the stall code; it was caught before commit by the preview failing to load and restored from the last commit. Block swaps in that file must name an end marker inside the block being replaced.
+
+### Five different fights (2026-11-26; Daniel: "The bosses still are basically the same as each other")
+
+A different arena and one extra attack each had left the fight itself the same: he walks at you, attacks, gets stuck, you stomp him. Each chief now has his own `style` (set by the arena kind in `src/levels.js`, acted on in `updateBoss` and `bossHit`):
+
+| Chief | Style | How he is beaten |
+|---|---|---|
+| The Toll-Keeper | brawler | Stomp him while his hammer is stuck or after his charge. The baseline. |
+| Skrag | `perch` | He never leaves a stack 2.4 high at the far end. Stomps glance off his pot helm. Thrown runestones and flasks hurt him; the hoists give the height to throw from. His cleavers still skim the floor. |
+| Grubnash | `hang` | He hangs 6.6 up, shadowing you, raining pods and fire. He only comes into reach when he drops on you; stomp him before he climbs back. |
+| Mirefang | `ward` | He floats behind a ward. Three witch-lamps (two on the ground, one on the high bough, reached off a red cap) hold it up; snuff all three by stomp, dash or blade and he drops, open, for about four seconds. Lamps relight after ten. |
+| The Bandit King | `phases` | As before until half health, then enraged: faster, and a harder set of attacks (`attacks2`). |
+
+The boss test in `tools/level-test.mjs` beats each one the intended way and checks the wrong blows do nothing. Skrag's stack was first 3.2 high, which the knight could not climb to reach the lantern afterwards: 2.4 now. Not played by hand; Skrag's fight was not seen in the preview.

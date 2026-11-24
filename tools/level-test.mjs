@@ -64,29 +64,37 @@ for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(LEVELS)) {
 console.log(failed ? `\n${failed} failed` : '\nall levels can be crossed');
 
 
-// Every mini-boss: he must wake, bar the lantern, and fall to stomps made only while he is open.
+// Every mini-boss: he must wake, bar the lantern, and fall to the blows that are meant to fell him and to no
+// others. The Toll-Keeper, Grubnash and the King: stomps while open. Skrag: thrown runestones, never stomps.
+// Mirefang: nothing at all until every witch-lamp is out.
 {
   const { buildForest } = await import('../src/level.js');
   for (const [id, build] of Object.entries({ forest: buildForest, ...LEVELS })) {
     const s = createSim(build(), { lives: 0 }), B = s.level.boss, hp0 = s.boss.hp, seen = new Set();
-    const put = (x, y, o = {}) => Object.assign(s.p, { x, y, px: x, py: y, vx: 0, vy: 0, ground: false, invuln: 5, ...o });
+    const put = (x, y, o = {}) => Object.assign(s.p, { x, y, px: x, py: y, vx: 0, vy: 0, ground: false, invuln: 5, rolling: 0, ...o });
+    const stomp = () => { const b = s.boss, hp = b.hp; put(b.x, b.y + 3.2, { vy: -6, invuln: 0, py: b.y + 3.4 }); for (let k = 0; k < 12; k++) step(s, {}); return s.boss.hp < hp; };
+    const lob = () => { const b = s.boss, hp = b.hp, it = s.items.find((q) => q.type === 'rune'); Object.assign(it, { state: 'thrown', x: b.x, y: b.y + 0.6, px: b.x - 0.5, py: b.y + 0.6, vx: 4, vy: 0, life: 2, rolling: false, hits: 0 }); for (let k = 0; k < 6; k++) step(s, {}); return s.boss.hp < hp; };
     put(B.x0 + 1.5, B.y, { ground: true }); for (let i = 0; i < 20; i++) step(s, {});
-    let stomps = 0, ticks = 0, summoned = 0;
-    for (; ticks < 60 * 240 && s.boss.alive && s.mode === 'play'; ticks++) {
+    let blows = 0, ticks = 0, summoned = 0, wrong = 0, tried = false;
+    for (; ticks < 60 * 300 && s.boss.alive && s.mode === 'play'; ticks++) {
       const b = s.boss; seen.add(b.state);
       for (const e of s.enemies) if (e.reserve && e.alive) { summoned++; e.alive = false; }
-      if ((b.state === 'slam' || b.state === 'dazed') && b.hurtT <= 0 && b.t > 0.1) {
-        const hp = b.hp; put(b.x, b.y + 3.2, { vy: -6, invuln: 0, py: b.y + 3.4 });
-        for (let k = 0; k < 12; k++) step(s, {});
-        if (s.boss.hp < hp) stomps++;
-      }
+      const ready = b.hurtT <= 0 && b.state !== 'roar' && b.state !== 'dying' && b.active;
+      if (B.style === 'perch') {
+        if (ready && !tried && b.state === 'dazed') { tried = true; if (stomp()) wrong++; }             // a stomp must do nothing
+        else if (ready && ticks % 90 === 0 && lob()) blows++;
+      } else if (B.style === 'ward') {
+        if (ready && !tried && s.totems.every((t) => t.lit) && b.state === 'stalk') { tried = true; if (lob()) wrong++; }      // nor anything, while warded
+        else if (ready && ticks % 200 === 0) s.totems.forEach((t) => { t.lit = false; });
+        if (b.state === 'dazed' && b.hurtT <= 0 && b.t > -2 && stomp()) blows++;
+      } else if ((b.state === 'slam' || b.state === 'dazed' || b.state === 'quake') && b.hurtT <= 0 && b.t > 0.1 && stomp()) blows++;
       put(B.x0 + 1.5, B.y + 9); s.partner = true;
       step(s, {}); s.events.length = 0;
     }
     const fell = !s.boss.alive;
-    put(B.gate.x0 - 1.5, B.y, { ground: true, invuln: 0 }); for (let i = 0; i < 160 && s.mode === 'play'; i++) step(s, { right: true });
-    const ok = fell && stomps === hp0 && s.mode === 'complete';
+    put(B.gate.x0 - 1.5, B.perch ? B.perch.y : B.y, { ground: true, invuln: 0 }); for (let i = 0; i < 160 && s.mode === 'play'; i++) step(s, { right: true });
+    const ok = fell && blows === hp0 && wrong === 0 && s.mode === 'complete';
     if (!ok) { failed++; process.exitCode = 1; }
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${B.name}: fell=${fell} in ${(ticks / 60).toFixed(0)}s, stomps ${stomps}/${hp0}, summoned ${summoned}, level ${s.mode}; states seen: ${[...seen].join(' ')}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${B.name} (${B.style || 'brawler'}): fell=${fell} in ${(ticks / 60).toFixed(0)}s, blows ${blows}/${hp0}, wrong blows that landed ${wrong}, summoned ${summoned}, level ${s.mode}; states seen: ${[...seen].join(' ')}`);
   }
 }

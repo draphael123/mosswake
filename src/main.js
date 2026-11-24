@@ -12,6 +12,9 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['26 November', [
+    'Five different fights. Skrag will not leave his perch: ride a hoist and throw a runestone. Grubnash hangs overhead and only comes into reach when he drops. Mirefang is warded until all three witch-lamps are out. The Bandit King flies into a rage at half health',
+  ]],
   ['25 November, night', [
     'Swimming: hold up or down to rise or dive, jump for a quick stroke. The heroes now pull a proper stroke, kick, and tread water when still',
     'You walk into the stall now: Old Wick is behind the counter with a word about everything he sells',
@@ -548,6 +551,10 @@ function handle(e) {
     case 'bombBurst': audio.sfx('fire_burst', { alt: 0.8, vol: 0.8 }); rumble(0.5, 120); break;
     case 'bossCrash': audio.sfx('shield_break', { rate: 0.6 }); rumble(1, 300); break;
     case 'bossHit': audio.sfx('boss_hit', { alt: 0.8 }); rumble(0.6, 150); break;
+    case 'totem': audio.sfx(e.lit ? 'staff_cast' : 'bolt_hit', { rate: e.lit ? 0.7 : 1.2 }); break;
+    case 'wardDown': audio.sfx('shield_break'); ui.toast('His ward is down. Strike!', 2.2); rumble(0.8, 220); break;
+    case 'wardUp': audio.sfx('staff_cast', { rate: 0.6 }); break;
+    case 'bossRage': audio.sfx('boss_roar', { alt: 0.6, rate: 1.2 }); ui.toast('The Bandit King is enraged!', 2.4); rumble(1, 400); break;
     case 'bossFall': audio.sfx('hero_lost', { rate: 0.6 }); slowT = 0.9; break;      // let the last blow hang in the air
     case 'bossDown': earn(3); audio.music(levelMusic()); audio.sfx('boss_down'); audio.sfx('stone_break', { alt: 1 }); ui.toast('The way is open'); break;
     case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'goblin_bop', { alt: 1.15, rate: 1 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); if (e.chain >= 2 && e.how !== 'sword' && e.how !== 'bolt') ui.float('×' + e.chain, ...view.toScreen(e.x, e.y + 1), e.chain >= 5); break;
@@ -575,7 +582,7 @@ function handle(e) {
     case 'hop': audio.sfx('bounce', { vol: near(e.x) * 0.5, rate: 0.8, gap: 0.15 }); break;
     case 'lunge': audio.sfx('dash', { vol: near(e.x) }); break;
     case 'summon': audio.sfx('goblin_alert', { alt: 1.4 }); break;
-    case 'block': audio.sfx('shield_hit', { rate: 1.3 }); ui.float('Blocked', ...view.toScreen(e.x, e.y + 0.8)); break;
+    case 'block': audio.sfx('shield_hit', { rate: 1.3 }); ui.float(e.why === 'ward' ? 'Warded' : e.why === 'helm' ? 'His helm holds' : 'Blocked', ...view.toScreen(e.x, e.y + 0.8)); break;
     case 'thud': audio.sfx('land', { rate: 0.6 }); ui.toast('Solid rock. It wants something stronger', 1.8); break;
     case 'gameover': audio.music('gameover', false); resultsT = 1.2; ui.iris(true); break;
     case 'checkpoint': audio.sfx('checkpoint'); ui.toast('Lantern lit'); break;

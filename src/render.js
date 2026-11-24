@@ -12,6 +12,9 @@ const RIG_FOR = {
   bruiser: { rig: 'goblin', height: 1.85, tint: [0.72, 0.95, 0.5], glow: 0x1c3410 },
   gknight: { rig: 'goblin', height: 1.75, tint: [0.72, 0.85, 0.95], glow: 0x14202c },
   archer: { rig: 'goblin', height: 1.3, tint: [0.62, 0.95, 0.6], glow: 0x183414 },
+  glider: { rig: 'goblin', height: 0.64 },
+  spider: { rig: 'spider', height: 0.58 },
+  frog: { rig: 'frog', height: 0.64 },
 };
 
 const FOG = 0x1f463d;
@@ -525,7 +528,7 @@ export function createView(canvas) {
     L.checkpoints.forEach((c) => { const m = M.makeLantern(false); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.lanterns.push(m); });
     L.shrines.forEach((c) => { const m = M.makeShrine(); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.shrines.push(m); });
     dyn.items = (L.items || []).map((k) => { const m = k.type === 'flask' ? M.makeFlask() : M.makeRune(); world.add(m.root); return m; });
-    if (L.boss) { dyn.boss = M.makeBoss(); if (L.boss.tint) { const cm = M.material(L.boss.tint, { side: THREE.DoubleSide }); dyn.boss.cape.forEach((g) => g.traverse((o) => { if (o.isMesh) o.material = cm; })); } dyn.boss.rotY = Math.PI; world.add(dyn.boss.root); dyn.gate = M.makeGate(); dyn.gate.root.position.set(L.boss.gate.x0 + 0.3, L.boss.y, 0); world.add(dyn.gate.root); }
+    if (L.boss) { dyn.boss = M.makeBoss(L.boss.look); if (L.boss.tint) { const cm = M.material(L.boss.tint, { side: THREE.DoubleSide }); dyn.boss.cape.forEach((g) => g.traverse((o) => { if (o.isMesh) o.material = cm; })); } dyn.boss.rotY = Math.PI; world.add(dyn.boss.root); dyn.gate = M.makeGate(); dyn.gate.root.position.set(L.boss.gate.x0 + 0.3, L.boss.y, 0); world.add(dyn.gate.root); }
     dyn.pots = []; for (let i = 0; i < 6; i++) { const pot = M.makeFirePot(); pot.visible = false; world.add(pot); const mark = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.7, 28), new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mark.rotation.x = -Math.PI / 2; mark.visible = false; world.add(mark); dyn.pots.push({ pot, mark }); }
     if (L.campfire) { dyn.fire = M.makeCampfire(); dyn.fire.root.position.set(L.campfire.x, L.campfire.y, -1.1); world.add(dyn.fire.root); }
     // Butterflies that drift about wherever the camera is.
@@ -666,14 +669,17 @@ export function createView(canvas) {
   const bit = (geo, material, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, material); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = true; return m; };
   const RED = M.material(0xb8281e, { roughness: 0.9 }), IRON = M.material(0x8a929c, { metalness: 0.6, roughness: 0.4 }), BONE = M.material(0xe9dfc0, { roughness: 0.6 });
   function dressGoblin(rig, type, built, H) {
+    if (type === 'frog') return;
+    if (type === 'spider') { const th = bit(M.geo.cyl, new THREE.MeshBasicMaterial({ color: 0xe8e8f0, transparent: true, opacity: 0.5 }), 0.012, 13.6, 0.012); th.castShadow = false; th.position.y = 7.2; rig.root.add(th); return; }
     const band = new THREE.Group();
     band.add(bit(M.geo.cyl, RED, 0.2 * H, 0.075 * H, 0.2 * H));
     const knot = bit(M.geo.cone, RED, 0.05 * H, 0.2 * H, 0.03 * H, 0, 0, 1.9); knot.position.set(-0.24 * H, -0.02 * H, 0.04 * H); band.add(knot);
     const knot2 = bit(M.geo.cone, RED, 0.04 * H, 0.16 * H, 0.03 * H, 0, 0, 2.4); knot2.position.set(-0.22 * H, -0.06 * H, -0.03 * H); band.add(knot2);
     for (const z of [0.07, -0.07]) { const eye = bit(M.geo.sphere, M.glowing(0xffe36a, 2.4), 0.03 * H, 0.03 * H, 0.03 * H); eye.position.set(0.19 * H, 0.005 * H, z * H); band.add(eye); }
-    rig.attach('Head', band, [0.01 * H, 0.8 * H, 0]);
+    rig.attach('Head', band, [0.01 * H, 0.77 * H, 0]);
     const hood = (hex) => rig.attach('Head', bit(M.geo.cone, M.material(hex, { roughness: 1 }), 0.19 * H, 0.34 * H, 0.19 * H, 0, 0, 0.35), [-0.05 * H, 1.02 * H, 0]);
-    if (type === 'rogue') { hood(0x3a2a4a); for (const z of [0.3, -0.3]) rig.attach(z > 0 ? 'ArmL' : 'ArmR', bit(M.geo.cone, IRON, 0.03 * H, 0.3 * H, 0.012 * H, 0, 0, -1.4), [0.3 * H, 0.42 * H, z * H]); }
+    if (type === 'glider') { if (built.canopy) { const c = built.canopy.clone(); rig.root.add(c); c.position.set(0, 0.74, 0); } }
+    else if (type === 'rogue') { hood(0x3a2a4a); for (const z of [0.3, -0.3]) rig.attach(z > 0 ? 'ArmL' : 'ArmR', bit(M.geo.cone, IRON, 0.03 * H, 0.3 * H, 0.012 * H, 0, 0, -1.4), [0.3 * H, 0.42 * H, z * H]); }
     else if (type === 'archer') { hood(0x33452a); if (built.bow) { const bow = built.bow.clone(); bow.scale.setScalar(1.05); rig.root.add(bow); bow.position.set(0.34, 0.66, 0.06); } }
     else if (type === 'bruiser' || type === 'gknight') {
       if (type === 'gknight') rig.attach('Head', bit(M.geo.dome, IRON, 0.215 * H, 0.2 * H, 0.215 * H), [0, 0.84 * H, 0]);
@@ -820,8 +826,8 @@ export function createView(canvas) {
       m.rotY += ((e.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 10);
       body.position.set(lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.type === 'glider' ? 0 : -0.05); body.rotation.y = m.rotY;
       if (useRig) {
-        const st = e.type === 'archer' ? (e.cool > 2.2 ? 'attack' : 'idle') : e.type === 'rogue' && e.lt > 0 ? (e.lt < 0.4 || e.lt > 1 ? 'idle' : 'run') : e.alert ? 'run' : 'walk';
-        m.rig.play(st, { speed: st === 'run' ? (e.type === 'rogue' ? 2 : 1.35) : 1, restart: st === 'attack' }); m.rig.update(dt);
+        const st = e.type === 'spider' ? 'walk' : e.type === 'frog' ? (e.hop ? 'hop' : 'idle') : e.type === 'glider' ? 'idle' : e.type === 'archer' ? (e.cool > 2.2 ? 'attack' : 'idle') : e.type === 'rogue' && e.lt > 0 ? (e.lt < 0.4 || e.lt > 1 ? 'idle' : 'run') : e.alert ? 'run' : 'walk';
+        m.rig.play(st, { speed: st === 'run' ? (e.type === 'rogue' ? 2 : 1.35) : 1, restart: st === 'attack' || st === 'hop' }); m.rig.update(dt);
         if (e.type === 'rogue' && e.lt > 0 && e.lt < 0.4) body.scale.set(1.12, 0.72, 1.12);      // coiled to spring
       }
       else M.poseEnemy(m, e, time, Math.max(0, 1 - Math.hypot(e.x - p.x, e.y - p.y) / 6));
@@ -863,7 +869,7 @@ export function createView(canvas) {
       if (b && b.alive) {
         m.rotY += ((b.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 9);
         m.root.position.set(lerp(b.px, b.x, alpha), b.y, -0.1); m.root.rotation.y = m.rotY;
-        m.root.scale.setScalar(b.state === 'dying' ? Math.max(0.05, 1 - Math.max(0, b.t - 0.9) * 1.6) : 1);
+        m.root.scale.setScalar((b.state === 'dying' ? Math.max(0.05, 1 - Math.max(0, b.t - 0.9) * 1.6) : 1) * (m.size || 1));
         M.poseBoss(m, b, time, dt || 1 / 60);
         if (b.state === 'dazed' && Math.random() < dt * 12) burst('spark', b.x + (Math.random() - 0.5), b.y + 2.6, 1, { color: 0xfff0a0, power: 0.3 });
         if (b.state === 'charge' && Math.random() < dt * 40) burst('dust', b.x - b.face * 0.8, b.y + 0.1, 1, { up: true });

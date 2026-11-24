@@ -60,4 +60,31 @@ for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(LEVELS)) {
   }
 }
 console.log(failed ? `\n${failed} failed` : '\nall levels can be crossed');
-process.exit(failed ? 1 : 0);
+
+
+// Every mini-boss: he must wake, bar the lantern, and fall to stomps made only while he is open.
+{
+  const { buildForest } = await import('../src/level.js');
+  for (const [id, build] of Object.entries({ forest: buildForest, ...LEVELS })) {
+    const s = createSim(build(), { lives: 0 }), B = s.level.boss, hp0 = s.boss.hp, seen = new Set();
+    const put = (x, y, o = {}) => Object.assign(s.p, { x, y, px: x, py: y, vx: 0, vy: 0, ground: false, invuln: 5, ...o });
+    put(B.x0 + 1.5, B.y, { ground: true }); for (let i = 0; i < 20; i++) step(s, {});
+    let stomps = 0, ticks = 0, summoned = 0;
+    for (; ticks < 60 * 240 && s.boss.alive && s.mode === 'play'; ticks++) {
+      const b = s.boss; seen.add(b.state);
+      for (const e of s.enemies) if (e.reserve && e.alive) { summoned++; e.alive = false; }
+      if ((b.state === 'slam' || b.state === 'dazed') && b.hurtT <= 0 && b.t > 0.1) {
+        const hp = b.hp; put(b.x, b.y + 3.2, { vy: -6, invuln: 0, py: b.y + 3.4 });
+        for (let k = 0; k < 12; k++) step(s, {});
+        if (s.boss.hp < hp) stomps++;
+      }
+      put(B.x0 + 1.5, B.y + 9); s.partner = true;
+      step(s, {}); s.events.length = 0;
+    }
+    const fell = !s.boss.alive;
+    put(B.gate.x0 - 1.5, B.y, { ground: true, invuln: 0 }); for (let i = 0; i < 160 && s.mode === 'play'; i++) step(s, { right: true });
+    const ok = fell && stomps === hp0 && s.mode === 'complete';
+    if (!ok) { failed++; process.exitCode = 1; }
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${B.name}: fell=${fell} in ${(ticks / 60).toFixed(0)}s, stomps ${stomps}/${hp0}, summoned ${summoned}, level ${s.mode}; states seen: ${[...seen].join(' ')}`);
+  }
+}

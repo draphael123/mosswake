@@ -71,7 +71,7 @@ export function buildCamp() {
   ground(70, 84, 0); flask(72, 0); foe('footpad', 77, 0, 73, 82); foe('rogue', 81, 0, 75, 83);
   ground(84, 100, 2); weapon(86, 2); foe('bruiser', 93, 2, 88, 98);
   mover(102, 4.6, 3.2, 0, 2.9, 5); mote(102, 4.2); mote(102, 6.4); mote(102, 8.6); stone(1, 102, 10.6);     // jump from the top of the hoist
-  ground(104, 130, 7.5); lantern(108, 7.5); line(110, 116, 8.7, 4); foe('rogue', 115, 7.5, 111, 119); foe('archer', 122, 7.5); foe('archer', 128, 7.5);
+  ground(104, 130, 7.5); lantern(108, 7.5); line(110, 116, 8.7, 4); foe('rogue', 115, 7.5, 111, 119); foe('archer', 123, 7.5);
   mover(134.5, 7.5, 3, 2.5, 0, 4.4); mover(144.5, 7.5, 3, 2.5, 0, 4.4, 0.5);
   arc(131, 139, 8.9, 0.4, 4); arc(141, 149, 8.9, 0.4, 4);
   stone(2, 139.5, 10.9);                                                       // high over the gap between the two hoists
@@ -81,7 +81,7 @@ export function buildCamp() {
   jet(210, 2, 2.6, 0); jet(215, 2, 2.6, 0.33); jet(220, 2, 2.6, 0.66); line(212.5, 217.5, 3.2, 2);
   foe('rogue', 227, 2, 223, 231);
   ground(236, 294, 2); foe('footpad', 242, 2, 238, 247); arc(232, 236, 3.2, 0.8, 3);
-  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', hp: 5, attacks: ['lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a });
+  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', look: 'skrag', hp: 5, attacks: ['lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a });
   return finish(k, {
     id: 'camp', name: 'Bandit Camp', music: 'camp',
     regions: [{ x0: -20, x1: 130, kind: 'dusk' }, { x0: 130, x1: 400, kind: 'ember' }],
@@ -115,7 +115,7 @@ export function buildOak() {
   ground(218, 226, 24); foe('footpad', 222, 24, 219, 225);
   crumb(229, 232, 24.5); crumb(235, 238, 25);
   ground(241, 298, 25); arc(226, 241, 26.4, 0.5, 6);
-  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', hp: 5, attacks: ['leapUp', 'windup', 'lobUp'], tint: 0x4a6a2a });
+  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', look: 'grub', hp: 5, attacks: ['leapUp', 'windup', 'lobUp'], tint: 0x4a6a2a });
   return finish(k, {
     id: 'oak', name: 'The Hollow Oak', music: 'oak',
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
@@ -148,7 +148,7 @@ export function buildReach() {
   crumb(238, 241, 0.3); crumb(244, 247, 0.3); mote(239.5, 1.6); mote(245.5, 1.6);
   crumb(241.2, 243.8, 3.1); stone(2, 242.5, 6.2);                                 // a pad above the pads
   ground(250, 306, 0); life(253, 1.3);
-  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', hp: 5, attacks: ['lobUp', 'summon', 'leapUp'], gang: 'frog', tint: 0x5a4a7a });
+  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', look: 'mire', hp: 5, attacks: ['lobUp', 'summon', 'leapUp'], gang: 'frog', tint: 0x5a4a7a });
   return finish(k, {
     id: 'reach', name: 'Withered Reach', music: 'reach',
     regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
@@ -165,7 +165,7 @@ export function buildKeep() {
   const k = kit(), { ground, branch, slope, line, arc, foe, rune, flask, weapon, shield, stone, life, lantern, shrine, mover, crumb, spikes, jet, mote } = k;
   ground(-12, 0, 36);
   ground(0, 24, 0); line(6, 12, 1.2, 4); foe('footpad', 15, 0, 11, 22); weapon(9, 0);
-  ground(24, 36, 2.2); ground(36, 60, 4.4); foe('gknight', 30, 2.2, 26, 35); rune(25, 2.2);
+  ground(24, 36, 2.2); ground(36, 60, 4.4); foe('gknight', 33, 2.2, 29.5, 35); rune(25, 2.2);
   jet(42, 4.4, 2.6, 0); jet(47, 4.4, 2.6, 0.33); jet(52, 4.4, 2.6, 0.66); line(44.5, 49.5, 5.6, 2); foe('archer', 57.5, 4.4);
   ground(64, 80, 4.4); lantern(66.5, 4.4); foe('rogue', 73, 4.4, 68, 78); shield(69, 4.4); arc(60, 64, 5.6, 0.8, 3);
   branch(70, 74, 7.7, false); stone(0, 72, 8.9);                                  // the mage's ledge
@@ -181,7 +181,7 @@ export function buildKeep() {
   ground(210, 226, 4); jet(214.5, 4, 2.2, 0); jet(219.5, 4, 2.2, 0.5); foe('rogue', 223, 4, 221, 225.5);
   mover(228, 6.4, 2.6, 0, 2.2, 3.6); stone(2, 228, 11.6);                          // a small lift over the last gap; the stone is at its top
   ground(230, 288, 4); foe('footpad', 236, 4, 232, 241);
-  const x1 = arena(k, 246, 4, { name: 'The Bandit King', hp: 7, attacks: ['windup', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a });
+  const x1 = arena(k, 246, 4, { name: 'The Bandit King', look: 'king', hp: 7, attacks: ['windup', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a });
   return finish(k, {
     id: 'keep', name: 'Lantern Keep', music: 'keep',
     regions: [{ x0: -20, x1: 130, kind: 'keep' }, { x0: 130, x1: 400, kind: 'keepDeep' }],

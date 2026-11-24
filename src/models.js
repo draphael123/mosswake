@@ -608,7 +608,8 @@ export function makeCampfire() {
 }
 // The Toll-Keeper: a bandit chief twice a goblin's height, antlered helm, fur
 // cloak, and a hammer he can barely stop once it is moving.
-export function makeBoss() {
+export function makeBoss(look = 'toll') {
+  const antlers = [];
   const root = new THREE.Group(), spin = group(root, [0, 0.82, 0]), rig = group(spin, [0, -0.82, 0]);
   const iron = mat(0x5d636d, { metalness: 0.7, roughness: 0.4 }), hide = mat(0x4a3323, { roughness: 1 }), bone = mat(0xe9dfc0, { roughness: 0.6 });
   const legs = [-1, 1].map((sgn) => { const l = limb(rig, [0, 0.82, sgn * 0.26], 0.42, 0.4, hide, iron, 0.17); part(l.b, G.box, mat(0x241812), [0.1, -0.4, 0], [0.48, 0.17, 0.32]); return l; });
@@ -621,9 +622,9 @@ export function makeBoss() {
   const cape = tail(torso, [-0.46, 0.86, 0], 3, 0.42, 0.9, mat(0x6e2a22, { side: THREE.DoubleSide }));
   const head = goblinHead(torso, [0.1, 1.2, 0], 1.75).h;                 // a goblin chief: all jaw and ears
   for (const z of [0.1, -0.1]) part(head, G.cone, bone, [0.2, -0.1, z], [0.03, 0.14, 0.03]);     // tusks
-  part(head, G.cyl, mat(0xd9ae3e, { metalness: 0.7, roughness: 0.35 }), [-0.02, 0.2, 0], [0.24, 0.07, 0.235]);
+  const crown = part(head, G.cyl, mat(0xd9ae3e, { metalness: 0.7, roughness: 0.35 }), [-0.02, 0.2, 0], [0.24, 0.07, 0.235]);
   for (const sgn of [1, -1]) {
-    const a = group(head, [-0.02, 0.2, sgn * 0.2]); a.rotation.x = sgn * 0.75;
+    const a = group(head, [-0.02, 0.2, sgn * 0.2]); a.rotation.x = sgn * 0.75; antlers.push(a);
     part(a, G.cone, bone, [0, 0.26, 0], [0.055, 0.56, 0.055]);
     part(a, G.cone, bone, [0.1, 0.3, 0], [0.04, 0.3, 0.04], [0, 0, -0.9]);
     part(a, G.cone, bone, [-0.09, 0.42, 0], [0.035, 0.26, 0.035], [0, 0, 0.8]);
@@ -634,7 +635,35 @@ export function makeBoss() {
   part(hammer, G.box, iron, [0, 1.5, 0], [0.74, 0.5, 0.5]);
   part(hammer, G.box, glow(0xff8a3a, 2.2), [0, 1.5, 0.26], [0.3, 0.12, 0.02]);
   part(hammer, G.box, glow(0xff8a3a, 2.2), [0, 1.5, -0.26], [0.3, 0.12, 0.02]);
-  return { root, spin, rig, legs, arms, torso, head, cape, hammer, j: {} };
+  // Each chief has his own build, headgear and weapon.
+  const [, hHead, glowA, glowB] = hammer.children, gold = mat(0xe3bb4e, { metalness: 0.8, roughness: 0.3 });
+  const bare = () => { antlers.forEach((a) => (a.visible = false)); crown.visible = false; };
+  const noHammer = () => { hHead.visible = glowA.visible = glowB.visible = false; };
+  let size = 1;
+  if (look === 'skrag') {            // the quartermaster: stout, a cooking pot for a helm, an apron and a cleaver
+    bare(); torso.scale.set(1.22, 1, 1.28); size = 1.04;
+    part(head, G.dome, iron, [0, 0.1, 0], [0.3, 0.27, 0.3]); part(head, G.cyl, iron, [0, 0.1, 0], [0.35, 0.03, 0.35]); part(head, G.cyl, iron, [0, 0.4, 0], [0.035, 0.1, 0.035]);
+    part(torso, G.box, mat(0xd9d0b8, { roughness: 1 }), [0.45, 0.32, 0], [0.04, 0.72, 0.62]);
+    glowA.visible = glowB.visible = false; hHead.scale.set(0.07, 0.95, 0.62); hHead.position.set(0, 1.25, 0.22);
+    part(hammer, G.box, mat(0xd8dde4, { metalness: 0.9, roughness: 0.2 }), [0, 1.25, 0.5], [0.03, 0.9, 0.08]);
+  } else if (look === 'grub') {      // the climber: lean, a leaf hood, a thorned bark club
+    bare(); noHammer(); torso.scale.set(0.84, 1.08, 0.84); size = 1.02;
+    part(head, G.cone, mat(0x3f7a33, { roughness: 1 }), [-0.06, 0.32, 0], [0.31, 0.56, 0.31], [0, 0, 0.4]);
+    for (const z of [0.16, -0.16]) part(head, G.cone, mat(0x5f9a45), [-0.2, 0.3, z], [0.1, 0.36, 0.03], [z * 4, 0, 1.2]);
+    part(hammer, G.ico, mat(0x5a3b22, { roughness: 1, flatShading: true }), [0, 1.45, 0], [0.3, 0.52, 0.3]);
+    for (let i = 0; i < 8; i++) { const a = i * 0.785, d = new THREE.Vector3(Math.cos(a), (i % 3 - 1) * 0.5, Math.sin(a)).normalize(); const s = part(hammer, G.cone, bone, [d.x * 0.3, 1.45 + d.y * 0.4, d.z * 0.3], [0.05, 0.22, 0.05]); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
+  } else if (look === 'mire') {      // the hexer: a tall hood, bone charms, a staff with a witch-light
+    bare(); noHammer(); torso.scale.set(0.9, 1, 0.9);
+    part(head, G.cone, mat(0x4a3a7a, { roughness: 1 }), [-0.07, 0.44, 0], [0.31, 0.86, 0.31], [0, 0, 0.3]);
+    for (let i = 0; i < 5; i++) part(torso, G.sphere, bone, [0.44, 0.84 - Math.abs(i - 2) * 0.05, (i - 2) * 0.16], 0.055);
+    part(hammer, G.sphere, glow(0xb07aff, 3), [0, 1.78, 0], 0.2); halo(hammer, 0xb07aff, 2.6, 0.6, [0, 1.78, 0]);
+    for (let i = 0; i < 3; i++) part(hammer, G.cone, mat(0x5a3b22), [Math.cos(i * 2.1) * 0.16, 1.66, Math.sin(i * 2.1) * 0.16], [0.03, 0.34, 0.03], [Math.sin(i * 2.1) * 0.5, 0, -Math.cos(i * 2.1) * 0.5]);
+  } else if (look === 'king') {      // the bandit king: bigger than the rest, a tall jewelled crown, a gilded hammer
+    size = 1.22; crown.material = gold; crown.scale.set(0.27, 0.13, 0.265); crown.position.y = 0.24;
+    for (let i = 0; i < 6; i++) { const a = i * 1.047; part(head, G.cone, gold, [-0.02 + Math.cos(a) * 0.23, 0.38, Math.sin(a) * 0.225], [0.05, 0.2, 0.05]); part(head, G.sphere, glow(0xff3a3a, 2.4), [-0.02 + Math.cos(a) * 0.26, 0.25, Math.sin(a) * 0.255], 0.03); }
+    hHead.material = gold; part(torso, G.sphere, mat(0xf2ede0, { roughness: 1 }), [-0.04, 0.98, 0], [0.7, 0.22, 0.78]);
+  }
+  return { root, spin, rig, legs, arms, torso, head, cape, hammer, size, j: {} };
 }
 
 export function poseBoss(m, b, time, dt) {

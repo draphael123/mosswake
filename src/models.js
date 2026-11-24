@@ -150,6 +150,7 @@ export function makeMage() {
   part(torso, G.cyl, trim, [0, -0.03, 0], [0.45, 0.07, 0.45]);
   part(torso, G.box, trim, [0.27, 0.37, 0], [0.03, 0.8, 0.07], [0, 0, 0.26]);
   part(torso, G.cyl, mat(0x2aa198), [0, 0.87, 0], [0.24, 0.12, 0.24]);
+  part(torso, G.sphere, robe, [0, 0.8, 0], [0.2, 0.15, 0.3]);          // shoulder yoke under the scarf
   const scarf = tail(torso, [-0.2, 0.88, 0.05], 2, 0.22, 0.14, mat(0x2aa198, { side: THREE.DoubleSide }));
   const head = group(torso, [0, 1.02, 0]);
   part(head, G.sphere, skin, [0, 0, 0], 0.24);
@@ -167,9 +168,11 @@ export function makeMage() {
   part(hatTip, G.sphere, glow(0xffe58a, 2.2), [0, 0.24, 0], 0.055);
 
   const arms = [-1, 1].map((sgn) => {
-    const a = group(torso, [0, 0.78, sgn * 0.3]);
-    part(a, new THREE.CylinderGeometry(0.07, 0.1, 0.22, 10), robe, [0, -0.11, 0]);
+    const a = group(torso, [0, 0.8, sgn * 0.24]);
+    part(a, G.sphere, robe, [0, 0, 0], 0.125);
+    part(a, new THREE.CylinderGeometry(0.085, 0.105, 0.26, 10), robe, [0, -0.11, 0]);
     const b = group(a, [0, -0.22, 0]);
+    part(b, G.sphere, robe, [0, 0, 0], 0.112);
     part(b, new THREE.CylinderGeometry(0.09, 0.15, 0.22, 10), robe, [0, -0.1, 0]);
     part(b, G.sphere, skin, [0, -0.23, 0], 0.08);
     return { a, b };
@@ -220,7 +223,10 @@ export function poseHero(m, st) {
       T.hipA += (0.85 - T.hipA) * apex * 0.7; T.kneeA += (-1.5 - T.kneeA) * apex * 0.7; T.hipB += (0.55 - T.hipB) * apex * 0.7; T.kneeB += (-1.25 - T.kneeB) * apex * 0.7;
       break;
     }
-    case 'roll': roll = -st.phase * 2.4 - t * 6; T.hipA = T.hipB = 2.0; T.kneeA = T.kneeB = -2.3; T.shA = T.shB = 1.3; T.elA = T.elB = 1.7; T.sx = T.sy = 0.88; T.head = -0.5; quick = true; break;
+    case 'roll':   // a shoulder-first dash for the knight, a low glide for the mage
+      if (knight) { T.lean = -0.8; T.hipA = 1.15; T.kneeA = -0.45; T.hipB = -0.95; T.kneeB = -0.7; T.shA = 1.5; T.elA = 1.7; T.shB = -0.9; T.elB = 0.5; T.head = 0.55; T.bob = -0.1; T.sx = 1.1; T.sy = 0.92; T.twist = -0.35; }
+      else { T.lean = -0.62; T.hipA = 0.3; T.hipB = -0.3; T.kneeA = T.kneeB = -0.5; T.shA = T.shB = -1.1; T.elA = T.elB = 0.2; T.spread = 0.35; T.head = 0.5; T.bob = 0.14; T.sx = 1.08; T.sy = 0.94; }
+      quick = true; break;
     case 'vine': {
       const sw = clamp(-(st.omega || 0) * 0.5, -0.9, 0.9);
       T.shA = T.shB = 3.05; T.elA = T.elB = 0.05; T.hipA = sw + 0.3; T.hipB = sw - 0.15; T.kneeA = -0.7; T.kneeB = -0.4; T.head = 0.2; break;
@@ -266,8 +272,8 @@ export function poseHero(m, st) {
   la.a.rotation.z = j.hipA; la.b.rotation.z = j.kneeA; lb.a.rotation.z = j.hipB; lb.b.rotation.z = j.kneeB;
   aa.a.rotation.z = j.shA; aa.b.rotation.z = j.elA; ab.a.rotation.z = j.shB; ab.b.rotation.z = j.elB;
   aa.a.rotation.x = -j.spread; ab.a.rotation.x = j.spread;
-  m.spin.rotation.z = roll + (st.anim === 'roll' ? 0 : j.lean) + (st.anim === 'vine' ? st.theta * 0.8 : 0);
-  m.torso.rotation.y = j.twist; m.torso.rotation.z = st.anim === 'roll' ? 0.5 : 0;
+  m.spin.rotation.z = roll + j.lean + (st.anim === 'vine' ? st.theta * 0.8 : 0);
+  m.torso.rotation.y = j.twist; m.torso.rotation.z = 0;
   m.head.rotation.z = j.head; m.head.rotation.y = j.headY - j.twist * 0.6;
   m.rig.position.y = -m.base + j.bob;
   const land = st.land || 0, pop = st.pop || 0;
@@ -276,7 +282,7 @@ export function poseHero(m, st) {
   // Cloth and hat follow the body late.
   const drag = clamp(-(st.vx || 0) * 0.11 * (m.facing ?? 1) + clamp((st.vy || 0) * 0.05, -0.5, 0.9) - 0.12, -1.5, 1.2);
   if (knight) {
-    trail(m.cape, m, 'cape', st.anim === 'roll' ? -0.2 : drag - j.lean, k * 0.5, t, 0.05 + sp * 0.07);
+    trail(m.cape, m, 'cape', drag - j.lean, k * 0.5, t, 0.05 + sp * 0.07);
     m.plume.rotation.z = 0.75 - drag * 0.35 + Math.sin(t * 9 + st.phase) * 0.1;
     m.sword.visible = st.weapon > 0; m.shield.visible = st.shield > 0;
     const arcOn = st.attack > 0.3 && st.attack < 0.85 && st.weapon > 0;
@@ -340,11 +346,11 @@ export function makeEnemy(type) {
     part(m.torso, G.cap, leather, [0, 0.36, 0], [0.36, 0.26, 0.38]);
     part(m.torso, G.cyl, darkL, [0, 0.04, 0], [0.36, 0.09, 0.38]);
     part(m.torso, G.sphere, mat(0x8f8068, { roughness: 1 }), [0, 0.68, 0], [0.4, 0.16, 0.44]);     // fur collar
-    m.head = humanHead(m.torso, [0.02, 0.88, 0]);
-    part(m.head, G.dome, iron, [0, 0.03, 0], [0.25, 0.26, 0.25]);
+    { const gh = goblinHead(m.torso, [0.05, 0.9, 0], 1.35); m.head = gh.h; m.ears = gh.ears; }
+    part(m.head, G.dome, iron, [-0.01, 0.04, 0], [0.285, 0.27, 0.275]);
     for (const [x, z] of [[0, 0], [0.12, 0.13], [0.12, -0.13], [-0.14, 0]]) part(m.head, G.cone, mat(0xe6d9a8), [x, 0.33, z], [0.055, 0.26, 0.055]);
     for (const z of [0.44, -0.44]) part(m.torso, G.cone, mat(0xe6d9a8), [0, 0.74, z], [0.07, 0.3, 0.07], [z > 0 ? 0.7 : -0.7, 0, 0]);
-    m.arms = [-1, 1].map((sgn) => limb(m.torso, [0, 0.6, sgn * 0.44], 0.3, 0.26, leather, mat(0xd9a77e), 0.1));
+    m.arms = [-1, 1].map((sgn) => limb(m.torso, [0, 0.6, sgn * 0.44], 0.3, 0.26, leather, mat(GOB), 0.1));
     m.shield = group(m.torso, [0.5, 0.3, 0.12]);
     part(m.shield, G.cyl, wood, [0, 0, 0], [0.56, 0.08, 0.56], [0, 0, Math.PI / 2]);
     part(m.shield, G.cyl, iron, [0.01, 0, 0], [0.6, 0.05, 0.6], [0, 0, Math.PI / 2]);
@@ -372,12 +378,12 @@ export function makeEnemy(type) {
     part(m.torso, G.cyl, darkL, [0, -0.02, 0], [0.28, 0.07, 0.29]);
     part(m.torso, G.cyl, wood, [-0.26, 0.3, 0.08], [0.08, 0.5, 0.08], [0, 0, 0.3]);           // quiver
     for (const dx of [-0.03, 0.03]) part(m.torso, G.cone, mat(0xe9e2d0), [-0.33 + dx, 0.6, 0.08], [0.03, 0.14, 0.03], [0, 0, 0.3]);
-    m.head = humanHead(m.torso, [0.03, 0.6, 0], 0x33452a);
+    { const gh = goblinHead(m.torso, [0.04, 0.63, 0], 0.9); m.head = gh.h; m.ears = gh.ears; part(m.head, G.cone, mat(0x33452a), [-0.12, 0.2, 0], [0.25, 0.4, 0.25], [0, 0, 0.55]); }
     m.bow = group(m.torso, [0.3, 0.3, 0]);
     part(m.bow, G.box, wood, [0.18, 0, 0], [0.62, 0.07, 0.08]);
     part(m.bow, G.box, darkL, [0.46, 0.01, 0], [0.06, 0.05, 0.74]);
     m.bolt = part(m.bow, G.cyl, mat(0xe9e2d0), [0.3, 0.05, 0], [0.018, 0.5, 0.018], [0, 0, Math.PI / 2]);
-    m.arms = [-1, 1].map((sgn) => { const l = limb(m.torso, [0.02, 0.36, sgn * 0.3], 0.22, 0.22, mat(0x55613a), mat(0xd9a77e), 0.075); l.a.rotation.z = 1.25; l.b.rotation.z = 0.3; l.a.rotation.x = -sgn * 0.5; return l; });
+    m.arms = [-1, 1].map((sgn) => { const l = limb(m.torso, [0.02, 0.36, sgn * 0.3], 0.22, 0.22, mat(0x55613a), mat(GOB), 0.075); l.a.rotation.z = 1.25; l.b.rotation.z = 0.3; l.a.rotation.x = -sgn * 0.5; return l; });
   }
   return m;
 }
@@ -571,16 +577,16 @@ export function makeBoss() {
   part(torso, G.octa, glow(0xff8a3a, 1.8), [0.46, 0.06, 0], [0.06, 0.1, 0.1]);
   part(torso, G.sphere, mat(0x9a8c74, { roughness: 1 }), [-0.04, 0.95, 0], [0.62, 0.26, 0.7]);
   const cape = tail(torso, [-0.46, 0.86, 0], 3, 0.42, 0.9, mat(0x6e2a22, { side: THREE.DoubleSide }));
-  const head = humanHead(torso, [0.06, 1.24, 0]); head.scale.setScalar(1.3);
-  part(head, G.dome, iron, [0, 0.03, 0], [0.26, 0.28, 0.26]);
-  part(head, G.box, iron, [0.2, 0.02, 0], [0.06, 0.26, 0.08]);
+  const head = goblinHead(torso, [0.1, 1.2, 0], 1.75).h;                 // a goblin chief: all jaw and ears
+  for (const z of [0.1, -0.1]) part(head, G.cone, bone, [0.2, -0.1, z], [0.03, 0.14, 0.03]);     // tusks
+  part(head, G.cyl, mat(0xd9ae3e, { metalness: 0.7, roughness: 0.35 }), [-0.02, 0.2, 0], [0.24, 0.07, 0.235]);
   for (const sgn of [1, -1]) {
     const a = group(head, [-0.02, 0.2, sgn * 0.2]); a.rotation.x = sgn * 0.75;
     part(a, G.cone, bone, [0, 0.26, 0], [0.055, 0.56, 0.055]);
     part(a, G.cone, bone, [0.1, 0.3, 0], [0.04, 0.3, 0.04], [0, 0, -0.9]);
     part(a, G.cone, bone, [-0.09, 0.42, 0], [0.035, 0.26, 0.035], [0, 0, 0.8]);
   }
-  const arms = [-1, 1].map((sgn) => { const l = limb(torso, [0, 0.88, sgn * 0.66], 0.44, 0.4, hide, mat(0xd9a77e), 0.14); part(l.a, G.sphere, iron, [0, 0.04, 0], [0.24, 0.22, 0.24]); part(l.a, G.cone, bone, [0, 0.26, 0], [0.07, 0.3, 0.07]); return l; });
+  const arms = [-1, 1].map((sgn) => { const l = limb(torso, [0, 0.88, sgn * 0.66], 0.44, 0.4, hide, mat(GOB), 0.14); part(l.a, G.sphere, iron, [0, 0.04, 0], [0.24, 0.22, 0.24]); part(l.a, G.cone, bone, [0, 0.26, 0], [0.07, 0.3, 0.07]); return l; });
   const hammer = group(arms[1].b, [0, -0.4, 0.04]);
   part(hammer, G.cyl, mat(0x5a3b22), [0, 0.7, 0], [0.06, 1.7, 0.06]);
   part(hammer, G.box, iron, [0, 1.5, 0], [0.74, 0.5, 0.5]);
@@ -601,6 +607,8 @@ export function poseBoss(m, b, time, dt) {
     case 'slam': T.shB = 1.15; T.elB = 0.1; T.shA = 1.0; T.elA = 0.3; T.ham = -0.55; T.lean = -0.5; T.hipA = 0.7; T.kneeA = -0.7; T.hipB = -0.4; T.head = t > 0.5 ? Math.sin(time * 9) * 0.15 : -0.2; break;   // hammer buried, tugging at it
     case 'chargeUp': T.lean = -0.5; T.hipA = 0.6; T.kneeA = -1.0; T.hipB = -0.7; T.kneeB = -0.3; T.shB = 0.2; T.elB = 2.0; T.ham = -1.3; T.shA = -0.6; T.bob = -0.12 + Math.sin(time * 40) * 0.02; T.head = 0.3; break;
     case 'charge': walk(17, 1.0); T.lean = -0.6; T.shB = 0.2; T.elB = 2.0; T.ham = -1.3; T.head = 0.4; break;
+    case 'lobUp': T.shA = 3.0; T.elA = 0.9; T.shB = 0.5; T.elB = 1.5; T.ham = -1.3; T.lean = 0.3; T.head = 0.4; T.bob = Math.sin(time * 36) * 0.02; break;   // a pot held high
+    case 'lob': T.shA = t < 0.6 ? 1.2 + Math.sin(t * 16) * 1.2 : 0.4; T.elA = 0.3; T.shB = 0.5; T.elB = 1.5; T.ham = -1.3; T.lean = t < 0.6 ? -0.2 : 0.15; T.head = Math.sin(time * 14) * 0.15; break;
     case 'dazed': T.lean = 0.2 + Math.sin(time * 5) * 0.12; T.head = Math.sin(time * 7) * 0.4; T.shA = 0.6; T.shB = 0.3; T.elB = 0.4; T.ham = -1.5; T.hipA = 0.3; T.hipB = -0.3; break;
     case 'reel': T.lean = 0.55; T.shA = 2.2; T.shB = 2.0; T.head = -0.4; T.hipA = 0.5; T.hipB = -0.5; break;
     case 'dying': T.fall = Math.min(1, t / 0.7); T.lean = 0.4; T.shA = 2.6; T.shB = 0.2; T.ham = -1.6; break;
@@ -637,6 +645,15 @@ export function makeLifeCharm() {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.022, 8, 30), glow(0xfff0b4, 2.4)); root.add(ring);
   halo(root, 0xffd27a, 3.2, 0.7);
   return { root, ring };
+}
+export function makeFirePot() {
+  const root = new THREE.Group();
+  part(root, G.sphere, mat(0x4a2c1c, { roughness: 0.9 }), [0, 0, 0], [0.3, 0.27, 0.3]);
+  part(root, G.cyl, mat(0x2a1a12), [0, 0.26, 0], [0.13, 0.08, 0.13]);
+  part(root, G.sphere, glow(0xffb040, 3), [0, 0.38, 0], 0.09);
+  for (let i = 0; i < 3; i++) part(root, G.box, glow(0xff7a2a, 2.2), [Math.cos(i * 2.1) * 0.29, 0, Math.sin(i * 2.1) * 0.29], [0.03, 0.2, 0.06], [0, -i * 2.1, 0]);
+  halo(root, 0xff8a3a, 2.4, 0.6);
+  return root;
 }
 export function makeGate() {
   const root = new THREE.Group();

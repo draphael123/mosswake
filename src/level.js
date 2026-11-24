@@ -19,6 +19,9 @@ export function buildForest() {
   const doors = [];
   const decorTrunks = [];
   const items = [];
+  const slopes = [];
+  const slope = (x0, x1, yA, yB) => slopes.push({ x0, x1, yA, yB, grad: (yB - yA) / (x1 - x0) });
+  const hillWalker = (type, x, x0, x1, dir = -1) => enemies.push({ type, x, y: 0, x0, x1, dir, hill: true });
   const rune = (x, y) => items.push({ type: 'rune', x, y });        // carved stone: thrown, it lands rolling
   const flask = (x, y) => items.push({ type: 'flask', x, y });      // alchemist's fire: bursts where it lands
 
@@ -50,8 +53,18 @@ export function buildForest() {
   ground(239, 262, 6);
   ground(262, 270, 4);
   ground(270, 278, 2);
-  ground(278, 335, 0);
-  ground(335, 347, 30);                     // right wall
+  ground(278, 302, 0);
+  // The hillside: up, over, down into a dip, up again and a long run down to the clearing.
+  slope(302, 318, 0, 6);
+  ground(318, 332, 6);
+  slope(332, 344, 6, 2);
+  ground(344, 350, 2);
+  ground(354.5, 362, 2);
+  slope(362, 372, 2, 5.5);
+  ground(372, 380, 5.5);
+  slope(380, 394, 5.5, 0);
+  ground(394, 436, 0);                      // the Toll-Keeper's clearing and the lantern
+  ground(436, 448, 30);                     // right wall
 
   // A: first steps
   moteLine(6, 12, 1.2, 4);
@@ -141,62 +154,86 @@ export function buildForest() {
   rune(279.5, 0);
   for (let i = 0; i < 5; i++) walker('footpad', 287 + i * 2.4, 0, 283, 300, -1);
   moteLine(286, 298, 1.2, 7);
-  checkpoints.push({ x: 298, y: 0 });
-  pickups.push({ type: 'weapon', x: 300.4, y: 1.4 });
-  branch(305, 308, 2.4);
-  branch(313.5, 316.5, 2.4);
-  rune(302.5, 0);
-  flask(318.6, 0);
-  moteLine(305.5, 307.5, 3.5, 3);
-  moteLine(314, 316, 3.5, 3);
-  const boss = { type: 'tollkeeper', name: 'The Toll-Keeper', x: 312, y: 0, x0: 301.5, x1: 320.3, gate: { x0: 320.3, x1: 321.5, y0: 0, y1: 9, kind: 'gate' } };
-  const goal = { x: 324, y: 0 };
+  // F: the hillside. Downhill you run faster and a thrown runestone keeps rolling.
+  for (let i = 0; i < 6; i++) mote(304 + i * 2.4, 0.75 + i * 0.9 + 1.2);
+  rune(319.5, 6);
+  walker('bruiser', 326, 6, 322, 330.5);
+  moteLine(321, 329, 7.2, 4);
+  hillWalker('footpad', 338, 333, 343.5);
+  for (let i = 0; i < 5; i++) mote(333.5 + i * 2.2, 6 - (i * 2.2 + 1.5) / 3 + 1.2);
+  glider(352.2, 3.3);
+  moteArc(349.5, 355, 4.6, 0.7, 5);
+  flask(356.5, 2);
+  for (let i = 0; i < 3; i++) hillWalker('footpad', 365 + i * 2.5, 362.5, 371.5, -1);
+  enemies.push({ type: 'archer', x: 377.5, y: 5.5 });
+  pickups.push({ type: 'shield', x: 374, y: 6.9 });
+  for (let i = 0; i < 7; i++) mote(381 + i * 2, 5.5 - (i * 2 + 1) * (5.5 / 14) + 1.2);
+
+  // G: the Toll-Keeper's clearing. Low branches clear his shockwaves and his charge;
+  // the high one is reached from a low one; his fire-pots land on all three.
+  checkpoints.push({ x: 396.5, y: 0 });
+  pickups.push({ type: 'weapon', x: 398.6, y: 1.4 });
+  branch(403.5, 406.5, 2.4);
+  branch(415.5, 418.5, 2.4);
+  branch(409, 413, 4.7);
+  rune(402, 0);
+  flask(420, 0);
+  moteLine(404, 406, 3.5, 3);
+  moteLine(416, 418, 3.5, 3);
+  moteLine(410, 412, 5.8, 3);
+  const boss = {
+    type: 'tollkeeper', name: 'The Toll-Keeper', x: 412, y: 0, x0: 400.5, x1: 421.3,
+    pads: [{ x: 405, y: 2.4 }, { x: 417, y: 2.4 }, { x: 411, y: 4.7 }],
+    gate: { x0: 421.3, x1: 422.5, y0: 0, y1: 9, kind: 'gate' },
+  };
+  const goal = { x: 425.5, y: 0 };
 
   // ------------------------------------------------------------ bonus room 1
-  // A timed mote sweep across stepped branches.
-  ground(388, 400, 130, 96);
-  ground(400, 440, 100, 96);
-  ground(440, 452, 130, 96);
-  branch(406, 411, 102.4);
-  branch(414, 419, 104.6);
-  branch(423, 428, 102.4);
-  branch(431, 436, 104.6);
-  moteLine(403, 437, 101.2, 10, 'b1');
-  moteLine(407, 410, 103.5, 3, 'b1');
-  moteLine(415, 418, 105.7, 3, 'b1');
-  moteLine(424, 427, 103.5, 3, 'b1');
-  moteLine(432, 435, 105.7, 3, 'b1');
-  doors.push({ id: 'b1x', x: 438, y: 100, exit: true, zone: 'b1' });
-  pickups.push({ type: 'moonstone', id: 1, x: 420.5, y: 101.4, zone: 'b1', hidden: true });
+  // A timed mote sweep across stepped branches. (Bonus rooms sit far off to the side of the road.)
+  ground(788, 800, 130, 96);
+  ground(800, 840, 100, 96);
+  ground(840, 852, 130, 96);
+  branch(806, 811, 102.4);
+  branch(814, 819, 104.6);
+  branch(823, 828, 102.4);
+  branch(831, 836, 104.6);
+  moteLine(803, 837, 101.2, 10, 'b1');
+  moteLine(807, 810, 103.5, 3, 'b1');
+  moteLine(815, 818, 105.7, 3, 'b1');
+  moteLine(824, 827, 103.5, 3, 'b1');
+  moteLine(832, 835, 105.7, 3, 'b1');
+  doors.push({ id: 'b1x', x: 838, y: 100, exit: true, zone: 'b1' });
+  pickups.push({ type: 'moonstone', id: 1, x: 820.5, y: 101.4, zone: 'b1', hidden: true });
 
   // ------------------------------------------------------------ bonus room 2
   // A timed vine run; falling just ends the room.
-  ground(488, 500, 130, 90);
-  ground(500, 508, 100, 90);
-  ground(537, 545, 100, 90);
-  ground(545, 557, 130, 90);
-  vine(512.2, 110.5, 7.5);
-  vine(521.5, 110.5, 7.5);
-  vine(530.5, 110.5, 7.5);
-  moteArc(509, 517, 103.5, -0.8, 6, 'b2');
-  moteArc(518.5, 526, 103.5, -0.8, 6, 'b2');
-  moteArc(527.5, 535.5, 103.5, -0.8, 6, 'b2');
-  doors.push({ id: 'b2x', x: 543, y: 100, exit: true, zone: 'b2' });
-  pickups.push({ type: 'moonstone', id: 2, x: 540, y: 101.4, zone: 'b2', hidden: true });
+  ground(888, 900, 130, 90);
+  ground(900, 908, 100, 90);
+  ground(937, 945, 100, 90);
+  ground(945, 957, 130, 90);
+  vine(912.2, 110.5, 7.5);
+  vine(921.5, 110.5, 7.5);
+  vine(930.5, 110.5, 7.5);
+  moteArc(909, 917, 103.5, -0.8, 6, 'b2');
+  moteArc(918.5, 926, 103.5, -0.8, 6, 'b2');
+  moteArc(927.5, 935.5, 103.5, -0.8, 6, 'b2');
+  doors.push({ id: 'b2x', x: 943, y: 100, exit: true, zone: 'b2' });
+  pickups.push({ type: 'moonstone', id: 2, x: 940, y: 101.4, zone: 'b2', hidden: true });
 
   const zones = {
-    main: { id: 'main', x0: 0, x1: 335, y0: -8, y1: 44 },
-    b1: { id: 'b1', x0: 400, x1: 440, y0: 97, y1: 116, bonus: true, timer: 26, entry: { x: 402, y: 100 } },
-    b2: { id: 'b2', x0: 500, x1: 545, y0: 93, y1: 116, bonus: true, timer: 30, entry: { x: 502.5, y: 100 } },
+    main: { id: 'main', x0: 0, x1: 436, y0: -8, y1: 44 },
+    b1: { id: 'b1', x0: 800, x1: 840, y0: 97, y1: 116, bonus: true, timer: 26, entry: { x: 802, y: 100 } },
+    b2: { id: 'b2', x0: 900, x1: 945, y0: 93, y1: 116, bonus: true, timer: 30, entry: { x: 902.5, y: 100 } },
   };
 
   return {
-    name: 'The Mosswake', spawn: { x: 5, y: 0 }, zones, solids, pickups, enemies, vines, bounces,
-    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, id: 'forest',
+    name: 'The Mosswake', id: 'forest', spawn: { x: 5, y: 0 }, zones, solids, slopes, pickups, enemies, vines, bounces,
+    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, campfire: { x: 8.4, y: 0 },
     // Stretches of the road with their own look. The renderer dresses and lights each one differently.
     regions: [
       { x0: -20, x1: 70, kind: 'glade' }, { x0: 70, x1: 148, kind: 'grove' }, { x0: 148, x1: 178, kind: 'camp' },
-      { x0: 178, x1: 236, kind: 'ravine' }, { x0: 236, x1: 282, kind: 'autumn' }, { x0: 282, x1: 360, kind: 'ruins' },
-    ], campfire: { x: 8.4, y: 0 },
+      { x0: 178, x1: 236, kind: 'ravine' }, { x0: 236, x1: 284, kind: 'autumn' }, { x0: 284, x1: 392, kind: 'hills' },
+      { x0: 392, x1: 470, kind: 'ruins' },
+    ],
   };
 }

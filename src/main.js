@@ -232,21 +232,22 @@ function recordStones() {
 const kbd = (a) => `<kbd>${input.name(a)}</kbd>`;
 const HINTS = [
   [0, 11, () => `Move ${kbd('left')}${kbd('right')} &nbsp; Jump ${kbd('jump')} &nbsp; Hold ${kbd('roll')} to run`],
-  [12.5, 23, () => `Jump on a goblin, or tap ${kbd('roll')} on the move to roll through it`],
+  [12.5, 23, () => `Jump on a goblin, or tap ${kbd('roll')} on the move to dash through it`],
   [25, 30, () => `Hold ${kbd('roll')} beside a runestone or flask to lift it. Let go to throw; ${kbd('up')} lobs it, ${kbd('down')} sets it down`],
   [30.5, 37, () => `A sword lasts two blows. Swing with ${kbd('attack')}`],
-  [39.5, 48, () => 'A bruiser\'s spikes shrug off stomps and rolls. Use a blade or a runestone, or jump clear'],
+  [39.5, 48, () => 'A goblin brute\'s spikes shrug off stomps and dashes. Use a blade or a runestone, or jump clear'],
   [55, 64, () => `Swap heroes with ${kbd('swap')}. Tansy jumps higher and floats`],
   [65.5, 72, () => `Leap to the vine. ${kbd('left')}${kbd('right')} swing, ${kbd('jump')} lets go`],
   [82.5, 88, () => 'A fire flask bursts where it lands and catches everything close by'],
   [90.5, 96.5, () => 'Red caps throw you high'],
-  [296, 303, () => 'The Toll-Keeper bars the lantern. Jump his shockwaves, then stomp him while his hammer is stuck'],
+  [300.5, 308, () => 'Downhill you run faster, and a runestone thrown downhill keeps rolling'],
+  [394, 401, () => 'The Toll-Keeper bars the lantern. Branches clear his shockwaves; leave them when he lobs fire. Stomp him while his hammer is stuck'],
   [117, 122, () => 'Some walls only fire will open', 2],
-  [134, 143.4, () => `Brambles give way to a roll or a thrown runestone`, 3],
+  [134, 143.4, () => `Brambles give way to a dash or a thrown runestone`, 3],
   [149.5, 155, () => 'A lit lantern is where you return to'],
   [172, 175.5, () => `Stand still and hold ${kbd('down')} or ${kbd('up')} to look that way`],
   [155.5, 160, () => 'A shield soaks two hits, then breaks'],
-  [161, 168, () => `Crossbowmen shoot on sight. Duck under the bolt with ${kbd('down')}, or stomp them`],
+  [161, 168, () => `Goblin crossbows shoot on sight. Duck under the bolt with ${kbd('down')}, or stomp them`],
   [203.5, 212, () => 'A shrine calls back a lost companion'],
   [221, 224, () => 'Withered vines will not hold for long'],
   [279, 284, () => 'A runestone thrown along the ground bowls through a whole gang'],
@@ -280,6 +281,8 @@ function handle(e) {
     case 'bossStart': audio.sfx('death', { rate: 0.6 }); ui.toast(level.boss.name + '!'); rumble(0.8, 400); break;
     case 'bossSlam': audio.sfx('bramble_break', { rate: 0.55 }); audio.sfx('land', { rate: 0.5 }); rumble(0.9, 250); break;
     case 'bossCharge': audio.sfx('roll', { rate: 0.6 }); break;
+    case 'bossLob': audio.sfx('sword_swing', { rate: 0.5 }); break;
+    case 'bombBurst': audio.sfx('shield_break', { rate: 0.8, vol: 0.8 }); rumble(0.5, 120); break;
     case 'bossCrash': audio.sfx('shield_break', { rate: 0.6 }); rumble(1, 300); break;
     case 'bossHit': audio.sfx('sword_hit', { rate: 0.8 }); audio.sfx('hurt', { rate: 0.7 }); rumble(0.6, 150); break;
     case 'bossFall': audio.sfx('hero_lost', { rate: 0.6 }); slowT = 0.9; break;      // let the last blow hang in the air

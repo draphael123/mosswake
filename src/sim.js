@@ -12,7 +12,7 @@ export const HEROES = {
 };
 
 // The mini-boss that bars the way to a level's lantern.
-export const BOSS = { w: 1.6, h: 2.0, hp: 4 };
+export const BOSS = { w: 1.6, h: 2.0, hp: 5 };
 
 export const ENEMIES = {
   footpad: { w: 1.0, h: 0.9, speed: 1.7 },
@@ -67,6 +67,7 @@ function resetActors(s) {
   });
   s.shots = [];
   s.held = -1;
+  s.bombs = [];
   s.boss = L.boss ? { x: L.boss.x, px: L.boss.x, y: L.boss.y, hp: BOSS.hp, state: 'wait', t: 0, face: -1, alive: true, active: false, hurtT: 0, cycle: 0 } : null;
   s.items = (L.items || []).map((k, i) => ({ id: i, type: k.type, ox: k.x, oy: k.y, x: k.x, y: k.y, px: k.x, py: k.y, vx: 0, vy: 0, state: 'rest', rolling: false, hits: 0, life: 0, spin: 0, back: 0 }));
   s.vines = L.vines.map((v, i) => ({ ...v, id: i, theta: 0, omega: 0, held: 0, gone: 0 }));
@@ -80,6 +81,19 @@ const boxH = (s) => (s.p.rolling > 0 ? ROLL_H : s.p.duck ? DUCK_H : hero(s).h);
 const other = (who) => (who === 'knight' ? 'mage' : 'knight');
 const emit = (s, type, data) => s.events.push({ type, ...data });
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+// Slopes are ramps of ground: a height at each end, walked like floor.
+const surf = (sl, x) => sl.yA + (sl.yB - sl.yA) * ((x - sl.x0) / (sl.x1 - sl.x0));
+function slopeAt(s, x) { for (const sl of s.level.slopes || []) if (x >= sl.x0 && x <= sl.x1) return sl; return null; }
+// Rest a falling body on a slope. `stick` keeps one that was already grounded glued on the way down.
+function onSlope(s, b, stick) {
+  const sl = slopeAt(s, b.x);
+  if (!sl || b.vy > 0) return null;
+  const sy = surf(sl, b.x);
+  if (b.y > sy + (stick ? 0.5 : 0.02) || b.y < sy - 1.2) return null;
+  b.y = sy; b.vy = 0;
+  return sl;
+}
 
 function overlaps(ax0, ax1, ay0, ay1, bx0, bx1, by0, by1) {
   return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
@@ -107,6 +121,7 @@ export function step(s, input = NO_INPUT) {
   updateShots(s);
   updateItems(s);
   updateBoss(s);
+  updateBombs(s);
   touchEnemies(s, input);
   touchBoss(s, input);
   touchThings(s, pressed);
@@ -215,7 +230,8 @@ function updatePlayer(s, input, pressed) {
   // hold it beside a keg to lift the keg, and let go to throw.
   if (s.held >= 0) { if (!input.roll) throwItem(s, input); }
   else if (pressed.roll && p.ground && p.rolling <= 0) tryLift(s);
-  const top = s.held >= 0 ? H.run * 0.85 : input.roll ? H.sprint : H.run;
+  let top = s.held >= 0 ? H.run * 0.85 : input.roll ? H.sprint : H.run;
+  if (p.grad && dir) top *= 1 - Math.max(-0.5, Math.min(0.5, p.grad * dir)) * 0.5;      // quicker downhill, slower up
   p.duck = p.ground && !!input.down && p.rolling <= 0 && s.held < 0 && !pressed.roll;
 
   // Roll: a committed burst along the ground that can be jumped out of, even
@@ -315,6 +331,7 @@ function breakBramble(s, i, how) {
 function moveHero(s) {
   const p = s.p, H = hero(s), hw = H.w / 2;
   let h = boxH(s);
+  const was = p.ground;
   p.px = p.x; p.py = p.y;
 
   p.x += p.vx * DT;
@@ -322,6 +339,7 @@ function moveHero(s) {
     if (r.oneWay) continue;
     if (!overlaps(p.x - hw, p.x + hw, p.y + 0.02, p.y + h, r.x0, r.x1, r.y0, r.y1)) continue;
     if (r.bramble !== undefined && p.rolling > 0 && breakBramble(s, r.bramble)) continue;
+    if (was && r.bramble === undefined && r.y1 > p.y && r.y1 - p.y <= 0.5) { p.y = r.y1; continue; }     // a lip no higher than a stair: step up
     if (p.vx > 0) p.x = r.x0 - hw; else if (p.vx < 0) p.x = r.x1 + hw;
     else p.x = p.x < (r.x0 + r.x1) / 2 ? r.x0 - hw : r.x1 + hw;
     p.vx = 0;
@@ -342,6 +360,8 @@ function moveHero(s) {
       p.y = r.y1; p.vy = 0; p.ground = true; p.groundOneWay = false; setSafe(p, r);
     } else if (p.vy > 0) { p.y = r.y0 - h; p.vy = 0; }
   }
+  p.grad = 0;
+  if (!p.ground) { const sl = onSlope(s, p, was); if (sl) { p.ground = true; p.groundOneWay = false; p.grad = sl.grad; p.safeX = p.x; p.safeY = p.y; } }
 }
 
 function setSafe(p, r) {
@@ -396,10 +416,12 @@ function slashBox(s) {
 function moveBody(s, b, w, h, drop) {
   const hw = w / 2;
   let wall = false;
+  const was = b.ground;
   b.px = b.x; b.py = b.y;
   b.x += b.vx * DT;
   for (const r of solidsNear(s, b.x)) {
     if (r.oneWay || !overlaps(b.x - hw, b.x + hw, b.y + 0.02, b.y + h, r.x0, r.x1, r.y0, r.y1)) continue;
+    if (was && r.bramble === undefined && r.y1 > b.y && r.y1 - b.y <= 0.5) { b.y = r.y1; continue; }
     b.x = b.vx > 0 ? r.x0 - hw : b.vx < 0 ? r.x1 + hw : b.x < (r.x0 + r.x1) / 2 ? r.x0 - hw : r.x1 + hw; b.vx = 0; wall = true;
   }
   const wasY = b.y;
@@ -410,6 +432,7 @@ function moveBody(s, b, w, h, drop) {
     else if (b.vy <= 0 && wasY >= r.y1 - 0.6) { b.y = r.y1; b.vy = 0; b.ground = true; }
     else if (b.vy > 0) { b.y = r.y0 - h; b.vy = 0; }
   }
+  if (!b.ground && onSlope(s, b, was)) b.ground = true;
   return wall;
 }
 
@@ -448,7 +471,7 @@ function updateFollower(s) {
   let drop = false;
   if (f.ground) {
     const ahead = f.x + dir * 0.75;
-    const floor = s.level.solids.some((r) => ahead > r.x0 && ahead < r.x1 && r.y1 <= f.y + 0.1 && r.y1 >= f.y - 2.2);
+    const floor = !!slopeAt(s, ahead) || s.level.solids.some((r) => ahead > r.x0 && ahead < r.x1 && r.y1 <= f.y + 0.1 && r.y1 >= f.y - 2.2);
     const wall = s.level.solids.some((r) => !r.oneWay && ahead > r.x0 && ahead < r.x1 && f.y + 0.4 > r.y0 && f.y + 0.4 < r.y1);
     const above = ty > f.y + 0.8 && Math.abs(gap) < 3.5;
     if (above) f.tries++; else if (Math.abs(ty - f.y) < 0.8) f.tries = 0;
@@ -523,13 +546,15 @@ function updateItems(s) {
       if (!overlaps(it.x - 0.4, it.x + 0.4, it.y, it.y + 0.8, r.x0, r.x1, r.y0, r.y1)) continue;
       if (it.vy <= 0 && wasY >= r.y1 - 0.5 && (!r.oneWay || wasY >= r.y1 - 0.02)) { it.y = r.y1; landed = true; }
     }
+    { const sl = onSlope(s, it, it.rolling); if (sl) { landed = true; if (it.rolling) it.vx -= 18 * sl.grad * DT; } }
     if (landed) {
       const hard = it.vy < -8 || Math.abs(it.vx) >= 3;
       if (it.vy < -8 && !it.rolling) emit(s, 'itemLand', { x: it.x, y: it.y });
       it.vy = 0;
       if (it.type === 'flask' && hard) { breakItem(s, it); continue; }
       if (Math.abs(it.vx) < 3) { it.state = 'rest'; it.vx = 0; it.rolling = false; continue; }   // set down gently: it stays put
-      it.rolling = true; it.vx = Math.sign(it.vx) * Math.max(9, Math.abs(it.vx) * 0.85);
+      if (!it.rolling) it.vx = Math.sign(it.vx) * Math.max(9, Math.abs(it.vx) * 0.85);
+      it.rolling = true; it.vx = Math.sign(it.vx) * Math.max(7, Math.min(17, Math.abs(it.vx)));
     }
     it.spin -= it.vx * DT * 2.4;
     for (const e of s.enemies) {
@@ -559,6 +584,7 @@ function updateEnemies(s) {
       e.x += e.dir * ENEMIES[e.type].speed * (seen ? 1.35 : 1) * DT;
       if (e.x < e.x0) { e.x = e.x0; e.dir = 1; } else if (e.x > e.x1) { e.x = e.x1; e.dir = -1; }
       e.face = e.dir;
+      if (e.hill) { const sl = slopeAt(s, e.x); if (sl) e.y = surf(sl, e.x); }
     } else if (e.type === 'glider') {
       e.y = e.baseY + 0.35 * Math.sin(e.t * 2.1);
       e.x = e.baseX + (e.ax || 0) * Math.sin(e.t * 0.9);
@@ -585,6 +611,7 @@ function updateShots(s) {
     if (sh.life <= 0) continue;
     sh.px = sh.x; sh.py = sh.y;
     sh.x += sh.vx * DT; sh.life -= DT;
+    { const sl = slopeAt(s, sh.x); if (sl && sh.y < surf(sl, sh.x) + 0.1) { sh.life = 0; emit(s, 'shotHit', { x: sh.x, y: sh.y, friendly: sh.friendly }); continue; } }
     for (const r of solidsNear(s, sh.x)) {
       if (r.oneWay || !overlaps(sh.x - 0.2, sh.x + 0.2, sh.y - 0.2, sh.y + 0.2, r.x0, r.x1, r.y0, r.y1)) continue;
       if (r.bramble !== undefined && sh.friendly) breakBramble(s, r.bramble);
@@ -651,7 +678,7 @@ function bossHit(s, x0, x1, y0, y1, how) {
   if (!overlaps(x0, x1, y0, y1, bx0, bx1, by0, by1)) return false;
   b.hp -= how === 'flask' ? 2 : 1; b.hurtT = 1.0; s.hitstop = 6;
   emit(s, 'bossHit', { how, hp: Math.max(0, b.hp), x: b.x, y: b.y + 1.2 });
-  if (b.hp <= 0) { bossSet(b, 'dying'); s.shots = s.shots.filter((sh) => !sh.wave); emit(s, 'bossFall', { x: b.x, y: b.y }); }
+  if (b.hp <= 0) { bossSet(b, 'dying'); s.bombs = []; s.shots = s.shots.filter((sh) => !sh.wave); emit(s, 'bossFall', { x: b.x, y: b.y }); }
   else bossSet(b, 'reel');
   return true;
 }
@@ -668,7 +695,7 @@ function updateBoss(s) {
     case 'stalk':
       b.face = p.x < b.x ? -1 : 1;
       b.x = Math.max(lo, Math.min(hi, b.x + b.face * 2.4 * haste * DT));
-      if (b.t > 1.5 / haste || Math.abs(p.x - b.x) < 2.3) bossSet(b, b.cycle++ % 3 === 2 ? 'chargeUp' : 'windup');
+      if (b.t > 1.5 / haste || Math.abs(p.x - b.x) < 2.3) bossSet(b, ['windup', 'lobUp', 'chargeUp'][b.cycle++ % 3]);
       break;
     case 'windup':
       if (b.t > 0.7) {
@@ -685,9 +712,38 @@ function updateBoss(s) {
       if (b.x <= lo || b.x >= hi) { b.x = Math.max(lo, Math.min(hi, b.x)); bossSet(b, 'dazed'); emit(s, 'bossCrash', { x: b.x + b.face * 0.9, y: b.y }); }
       break;
     case 'dazed': if (b.t > 1.7) bossSet(b, 'stalk'); break;
+    case 'lobUp':                       // holds a fire-pot high, then lobs one at every branch and one at you
+      b.face = p.x < b.x ? -1 : 1;
+      if (b.t > 0.8) {
+        bossSet(b, 'lob');
+        const spots = [...(L.pads || []), { x: Math.max(lo, Math.min(hi, p.x)), y: p.ground ? p.y : p.safeY }];
+        spots.forEach((q, i) => {
+          const T = 1.25 + i * 0.22, x0 = b.x + b.face * 0.6, y0 = b.y + 2.6;
+          s.bombs.push({ x0, y0, x: x0, y: y0, tx: q.x, ty: q.y, vx: (q.x - x0) / T, vy: (q.y - y0) / T + 13 * T, t: -i * 0.16, T });
+        });
+        emit(s, 'bossLob', { x: b.x, y: b.y + 2.4 });
+      }
+      break;
+    case 'lob': if (b.t > 1.5) bossSet(b, 'stalk'); break;
     case 'reel': b.x = Math.max(lo, Math.min(hi, b.x - b.face * 2.5 * DT * Math.max(0, 1 - b.t * 2))); if (b.t > 0.75) bossSet(b, 'stalk'); break;
     case 'dying': if (b.t > 1.5) { b.alive = false; emit(s, 'bossDown', { x: b.x, y: b.y }); } break;
   }
+}
+
+// Fire-pots fly a fixed arc to where they were aimed and burst there.
+function updateBombs(s) {
+  if (!s.bombs.length) return;
+  const p = s.p;
+  for (const q of s.bombs) {
+    q.t += DT;
+    if (q.t < 0) continue;
+    q.x = q.x0 + q.vx * q.t; q.y = q.y0 + q.vy * q.t - 13 * q.t * q.t;
+    if (q.t < q.T) continue;
+    q.done = true;
+    emit(s, 'bombBurst', { x: q.tx, y: q.ty + 0.3 });
+    if (s.mode === 'play' && Math.hypot(p.x - q.tx, p.y + 0.7 - (q.ty + 0.5)) < 1.75) hurt(s, p.x < q.tx ? -1 : 1);
+  }
+  s.bombs = s.bombs.filter((q) => !q.done);
 }
 
 function touchBoss(s, input) {
@@ -700,7 +756,7 @@ function touchBoss(s, input) {
     p.vy = input.jump ? 17 : 13; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, by1 - 0.2);
     if (bossOpen(b)) bossHit(s, bx0, bx1, by0, by1, 'stomp');
     else if (b.state !== 'reel') hurt(s, p.x < b.x ? -1 : 1);      // antlers up: no landing there
-  } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp') hurt(s, p.x < b.x ? -1 : 1);
+  } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp' || b.state === 'lobUp') hurt(s, p.x < b.x ? -1 : 1);
 }
 
 // ---------------------------------------------------- damage, loss, death

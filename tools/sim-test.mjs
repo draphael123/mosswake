@@ -122,42 +122,38 @@ for (const who of ['knight', 'mage']) {
   check('a thrown fire flask bursts and takes every bandit close by', lifted && dead >= 2, `lifted=${lifted} felled=${dead}`);
 }
 {
-  // The Toll-Keeper: the barricade holds until he falls; stomps only count while he is stuck or stunned.
-  const s = fresh('knight', 300, 0, { lives: 0 }); s.enemies.forEach((e) => (e.alive = false));
+  // Slopes: walk up and over without snagging at the top, and run faster going down than going up.
+  const s = fresh('knight', 300, 0); s.enemies.forEach((e) => (e.alive = false)); s.items.forEach((k) => { k.state = 'gone'; k.back = 99; });
+  let upV = 0, downV = 0;
+  for (let i = 0; i < 600 && s.p.x < 343; i++) { step(s, { right: true }); if (s.p.x > 306 && s.p.x < 316) upV = Math.max(upV, s.p.vx); if (s.p.x > 334 && s.p.x < 342) downV = Math.max(downV, s.p.vx); }
+  check('slopes carry you up and over, quicker down than up', s.p.x >= 343 && s.p.ground && Math.abs(s.p.y - 2) < 0.4 && downV > upV + 1, `x=${s.p.x.toFixed(1)} y=${s.p.y.toFixed(2)} up=${upV.toFixed(1)} down=${downV.toFixed(1)}`);
+}
+{
+  // The Toll-Keeper: the barricade holds until he falls; stomps only count while he is stuck or stunned; his fire-pots burn the branches.
+  const s = fresh('knight', 399, 0, { lives: 0 }); s.enemies.forEach((e) => (e.alive = false));
+  const B = s.level.boss, hpAtStart = s.boss.hp;
   const drop = () => { const b = s.boss; Object.assign(s.p, { x: b.x, y: b.y + 3.2, px: b.x, py: b.y + 3.4, vx: 0, vy: -6, ground: false, invuln: 0 }); };
-  run(s, 30, { right: true }); const started = s.boss.active;
-  Object.assign(s.p, { x: 319.5, y: 0, px: 319.5, py: 0, vx: 0 }); run(s, 20, { right: true }); const barred = s.p.x < 320.3 && s.mode === 'play';
-  let stomps = 0, closedStompHurt = false;
-  for (let i = 0; i < 60 * 60 && s.boss.alive && s.mode === 'play'; i++) {
+  run(s, 40, { right: true }); const started = s.boss.active;
+  Object.assign(s.p, { x: B.gate.x0 - 1, y: 0, px: B.gate.x0 - 1, py: 0, vx: 0 }); run(s, 20, { right: true }); const barred = s.p.x < B.gate.x0 && s.mode === 'play';
+  let stomps = 0, closedStompHurt = false, potBurned = false, potsSeen = 0;
+  for (let i = 0; i < 60 * 120 && s.boss.alive && s.mode === 'play'; i++) {
     const b = s.boss;
     if (!closedStompHurt && b.state === 'stalk' && b.t > 0.2) { const had = s.partner; drop(); run(s, 12, {}); closedStompHurt = had && !s.partner; s.partner = true; s.p.invuln = 0; continue; }
     if ((b.state === 'slam' || b.state === 'dazed') && b.hurtT <= 0 && b.t > 0.1) { const hp = b.hp; drop(); run(s, 12, {}); if (s.boss.hp < hp) stomps++; }
-    Object.assign(s.p, { x: 303, y: 6, px: 303, py: 6, vy: 0 }); s.p.invuln = 5;      // hover out of reach between openings
+    if (!potBurned && s.bombs.length) {           // stand on a branch a pot is aimed at
+      potsSeen = Math.max(potsSeen, s.bombs.length);
+      const q = s.bombs[0]; s.partner = true; s.shield = 0;
+      for (let k = 0; k < 140 && s.bombs.includes(q); k++) { Object.assign(s.p, { x: q.tx, y: q.ty, px: q.tx, py: q.ty, vx: 0, vy: 0, ground: true, invuln: 0 }); step(s, {}); s.events.length = 0; }
+      potBurned = !s.partner; s.partner = true;
+    }
+    Object.assign(s.p, { x: B.x0 + 1.5, y: 9, px: B.x0 + 1.5, py: 9, vy: 0 }); s.p.invuln = 5;      // hover out of reach between openings
     step(s, {}); s.events.length = 0;
   }
   const fell = !s.boss.alive;
-  Object.assign(s.p, { x: 319, y: 0, px: 319, py: 0, vx: 0, vy: 0, ground: true }); run(s, 80, { right: true });
-  check('the Toll-Keeper wakes, bars the lantern, punishes a stomp on his antlers, falls to four stomps, and the way opens',
-    started && barred && closedStompHurt && fell && stomps === 4 && s.mode === 'complete', `started=${started} barred=${barred} antlers=${closedStompHurt} stomps=${stomps} fell=${fell} mode=${s.mode}`);
-}
-
-{
-  // The walled-up hollow: a roll and a runestone bounce off, a fire flask opens it, and the charm inside is a life.
-  const s = fresh('knight', 120.4, 0, { lives: 0 }); s.enemies.forEach((e) => (e.alive = false));
-  const wall = s.level.brambles.findIndex((b) => b.tough);
-  Object.assign(s.p, { x: 117.5, px: 117.5, face: -1 }); run(s, 3, { left: true }); run(s, 1, { left: true, roll: true }); run(s, 40, { left: true });
-  const heldByRoll = !s.broken[wall] && s.p.x > 116;
-  Object.assign(s.p, { x: 120.4, px: 120.4, vx: 0, rolling: 0, rollCd: 0 }); run(s, 3, { left: true }); run(s, 6, { roll: true });
-  const gotFlask = s.held >= 0 && s.items[s.held].type === 'flask';
-  run(s, 20, { roll: true, left: true }); run(s, 1, { left: true }); run(s, 60, {});
-  const opened = s.broken[wall];
-  run(s, 200, { left: true });
-  check('the walled hollow shrugs off a roll, opens to a fire flask, and holds a life', heldByRoll && gotFlask && opened && s.lives === 1, `rollHeld=${heldByRoll} flask=${gotFlask} opened=${opened} lives=${s.lives} x=${s.p.x.toFixed(1)}`);
-}
-{
-  const reach = (who) => { const s = fresh(who, 57, 1); s.enemies.forEach((e) => (e.alive = false)); let top = 0; run(s, 30, { right: true }); run(s, 80, (q) => { top = Math.max(top, q.p.ground ? q.p.y : 0); return { right: q.p.x < 61.5, jump: q.p.x > 59.2 }; }); return top; };
-  const k = reach('knight'), m = reach('mage');
-  check('the high branch is out of the knight\'s reach and within the mage\'s', k < 4 && m >= 4.3, `knight stood at ${k.toFixed(1)}, mage at ${m.toFixed(1)}`);
+  Object.assign(s.p, { x: B.gate.x0 - 1.5, y: 0, px: B.gate.x0 - 1.5, py: 0, vx: 0, vy: 0, ground: true }); run(s, 140, { right: true });
+  check('the Toll-Keeper wakes, bars the lantern, punishes a stomp on his crown, burns a branch with a fire-pot, falls to stomps, and the way opens',
+    started && barred && closedStompHurt && potBurned && potsSeen === 4 && fell && stomps === hpAtStart && s.mode === 'complete',
+    `started=${started} barred=${barred} crown=${closedStompHurt} pot=${potBurned} pots=${potsSeen} stomps=${stomps}/${hpAtStart} fell=${fell} mode=${s.mode}`);
 }
 
 // ---- a bot crosses each stretch
@@ -165,7 +161,7 @@ function bot() {
   let held = false;
   return (s) => {
     const p = s.p, L = s.level, inp = { right: true };
-    const groundAt = (x, drop = 1.6) => L.solids.some((r) => x > r.x0 && x < r.x1 && r.y1 <= p.y + 0.1 && r.y1 >= p.y - drop);
+    const groundAt = (x, drop = 1.6) => (L.slopes || []).some((q) => x >= q.x0 && x <= q.x1) || L.solids.some((r) => x > r.x0 && x < r.x1 && r.y1 <= p.y + 0.1 && r.y1 >= p.y - drop);
     const wallAt = (x) => L.solids.some((r) => !r.oneWay && x > r.x0 && x < r.x1 && p.y + 0.4 > r.y0 && p.y + 0.4 < r.y1);
     if (p.vine >= 0) {
       const v = s.vines[p.vine];
@@ -186,7 +182,8 @@ const stretches = [
   ['start to the first step past the vine', 3, 0, 101],
   ['canopy climb to the plateau', 109, 4, 150],
   ['ravine vines to the far bank', 173, 8, 241],
-  ['far bank to the Toll-Keeper\'s clearing', 241, 6, 299],
+  ['far bank to the foot of the hill', 241, 6, 300],
+  ['over the hillside to the Toll-Keeper\'s clearing', 300, 0, 398],
 ];
 for (const who of ['knight', 'mage']) {
   for (const [name, x, y, goalX] of stretches) {

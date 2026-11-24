@@ -13,6 +13,7 @@ const MOODS = {
   ravine: [0x1b3552, 0xa8cdf5, 0xd6e6ff, 2.4, 0xcfe4ff],
   autumn: [0x46331c, 0xf2c68a, 0xffac5a, 3.3, 0xff9a3a],
   ruins: [0x282646, 0xc3b8f5, 0xd9d0ff, 2.6, 0xc9b8ff],
+  hills: [0x4a5d34, 0xfff2c2, 0xffe0a0, 4.1, 0xfff0a0],
 };
 const FOV = 30, ZOOMS = { close: 18.5, normal: 22, far: 26 };
 
@@ -206,10 +207,19 @@ export function createView(canvas) {
     const topAt = (x) => {
       let best = null;
       for (const g of grounds) if (!g.wall && x >= g.x0 && x <= g.x1 && (best === null || g.y1 > best)) best = g.y1;
+      for (const q of L.slopes || []) if (x >= q.x0 && x <= q.x1) { const y = q.yA + (q.yB - q.yA) * ((x - q.x0) / (q.x1 - q.x0)); if (best === null || y > best) best = y; }
       return best;
     };
     const floorAt = (x) => topAt(x) ?? zoneOf(x).y0 - 8;
     const roofAt = (x) => { let m = -1e9; for (let d = -12; d <= 12; d += 4) { const t = topAt(x + d); if (t !== null) m = Math.max(m, t); } return (m < -1e8 ? zoneOf(x).y0 + 6 : m) + 13.5; };
+
+    // Slopes: the same earth and moss, with the top edge sheared to the ramp.
+    for (const q of L.slopes || []) {
+      const w = q.x1 - q.x0, base = Math.min(q.yA, q.yB) - 14;
+      const shear = (geo, lift, thick) => { const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) { const k = (pos.getX(i) + w / 2) / w, top = q.yA + (q.yB - q.yA) * k + lift; pos.setY(i, pos.getY(i) > 0 ? top : thick ? top - thick : base); } pos.needsUpdate = true; geo.computeVertexNormals(); return geo; };
+      const body = new THREE.Mesh(shear(tiledBox(w, 2, 74, 5), -0.3, 0), mats.earth); body.position.set(q.x0 + w / 2, 0, -33); body.receiveShadow = true; world.add(body);
+      const cap = new THREE.Mesh(shear(tiledBox(w, 2, 74.4, 4), 0.02, 0.55), mats.moss); cap.position.set(q.x0 + w / 2, 0, -33); cap.receiveShadow = true; world.add(cap);
+    }
 
     // Ground: earth blocks running far back into the forest, capped with moss.
     for (const g of grounds) {
@@ -283,6 +293,10 @@ export function createView(canvas) {
         else { const z = r() < 0.25 ? 1.6 + r() * 2 : -1.3 - r() * 7, h = 0.16 + r() * 0.2, b = petal[Math.floor(r() * 4)]; grass.add(x, g.y1 + h / 2, z, 0.02, h, 0.02); b.add(x, g.y1 + h, z, 0.075, 0.05, 0.075, 0, r() * 3, 0); }
       }
     }
+    for (const q of L.slopes || []) for (let x = q.x0 + 0.2; x < q.x1; x += 0.16 + r() * 0.2) {
+      const y = topAt(x), front = r() < 0.2, z = front ? 1.5 + r() * 2.2 : -1.3 - Math.pow(r(), 1.6) * 20, h = 0.25 + r() * 0.45;
+      if (r() < 0.8) grass.add(x, y + h / 2, z, 0.05, h, 0.05, (r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5); else petal[Math.floor(r() * 4)].add(x, y + 0.2, z, 0.08, 0.06, 0.08, 0, r() * 3, 0);
+    }
     for (const b of L.solids.filter((q) => q.kind === 'branch')) for (let x = b.x0 + 0.2; x < b.x1; x += 0.45 + r() * 0.5) { const h = 0.3 + r() * 1.0; hang.add(x, b.y1 - 0.6 - h / 2, (r() - 0.5) * 1.2 - 0.1, 0.05, h, 0.03, Math.PI, 0, (r() - 0.5) * 0.2); }
     for (const v of L.vines) for (let i = 0; i < 9; i++) { const h = 0.5 + r() * 1.6; hang.add(v.x - 2 + r() * 5, v.y + 0.3 - h / 2, -0.6 - r() * 1.4, 0.05, h, 0.03, Math.PI, 0, (r() - 0.5) * 0.2); }
     for (const z of Object.values(L.zones)) for (let x = z.x0 - 20; x < z.x1 + 30; x += 15 + r() * 14) {
@@ -332,6 +346,10 @@ export function createView(canvas) {
         for (let x = reg.x0; x < reg.x1; x += 1.6 + r() * 1.6) { const s = 2.6 + r() * 3.4, z = -3 - Math.pow(r(), 1.3) * 30; (r() < 0.6 ? autumnA : autumnB).add(x, roofAt(x) - 1.5 + r() * 6, z, s, s * 0.6, s, r() * 3, r() * 3, 0); }
         spots(0.45, (x, y) => { const z = r() < 0.3 ? 1.5 + r() * 2.2 : -1.2 - r() * 9; litter.add(x, y + 0.03, z, 0.12 + r() * 0.1, 0.02, 0.09 + r() * 0.08, 0, r() * 3, 0); });
         spots(3.2, (x, y) => { const s = 0.5 + r() * 0.7, z = -4.5 - r() * 10; autumnB.add(x, y + s * 0.4, z, s * 1.2, s * 0.75, s, r() * 3, r() * 3, 0); });
+      } else if (reg.kind === 'hills') {  // open, sunlit hillside: boulders, wildflowers, a few way-stones
+        spots(3.4, (x, y) => { const s = 0.5 + r() * 1.3, z = -2.8 - r() * 12; prop(M.geo.ico, r() < 0.5 ? stone : stoneDark, x, y + s * 0.3, z, s * 1.2, s * 0.8, s, r() * 3, r() * 3, 0); });
+        spots(0.5, (x, y) => { const z = r() < 0.25 ? 1.5 + r() * 2.2 : -1.2 - r() * 10, h = 0.2 + r() * 0.25; petal[Math.floor(r() * 4)].add(x, y + h, z, 0.09, 0.06, 0.09, 0, r() * 3, 0); grass.add(x, y + h / 2, z, 0.02, h, 0.02); });
+        spots(11, (x, y) => { const z = -3 - r() * 3, h = 1.4 + r(); prop(M.geo.box, stone, x, y + h / 2, z, 0.5, h, 0.4, 0, r() * 0.5, (r() - 0.5) * 0.2); prop(M.geo.box, M.glowing(0xffd27a, 1.6), x, y + h * 0.65, z + 0.22, 0.1, h * 0.3, 0.02, 0, 0, 0, false); });
       } else if (reg.kind === 'ruins') {  // what stood here before the forest took it back
         spots(5.5, (x, y) => {
           const z = -3 - r() * 7, h = 2.5 + r() * 4.5, k = r();
@@ -423,6 +441,7 @@ export function createView(canvas) {
     L.shrines.forEach((c) => { const m = M.makeShrine(); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.shrines.push(m); });
     dyn.items = (L.items || []).map((k) => { const m = k.type === 'flask' ? M.makeFlask() : M.makeRune(); world.add(m.root); return m; });
     if (L.boss) { dyn.boss = M.makeBoss(); dyn.boss.rotY = Math.PI; world.add(dyn.boss.root); dyn.gate = M.makeGate(); dyn.gate.root.position.set(L.boss.gate.x0 + 0.3, L.boss.y, 0); world.add(dyn.gate.root); }
+    dyn.pots = []; for (let i = 0; i < 6; i++) { const pot = M.makeFirePot(); pot.visible = false; world.add(pot); const mark = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.7, 28), new THREE.MeshBasicMaterial({ color: 0xff7a3a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); mark.rotation.x = -Math.PI / 2; mark.visible = false; world.add(mark); dyn.pots.push({ pot, mark }); }
     if (L.campfire) { dyn.fire = M.makeCampfire(); dyn.fire.root.position.set(L.campfire.x, L.campfire.y, -1.1); world.add(dyn.fire.root); }
     dyn.goal = M.makeLantern(true); dyn.goal.root.position.set(L.goal.x, L.goal.y, 0); world.add(dyn.goal.root);
     for (let i = 0; i < 14; i++) {
@@ -450,6 +469,8 @@ export function createView(canvas) {
       case 'bossStart': cam.shake = 0.45; burst('dust', e.x, e.y + 0.2, 14, { up: true, spread: 2 }); break;
       case 'bossSlam': cam.shake = 0.5; burst('dust', e.x, e.y + 0.1, 24, { up: true, spread: 1.6, power: 1.6 }); burst('spark', e.x, e.y + 0.2, 14, { color: 0xff9a3a }); break;
       case 'bossCharge': burst('dust', e.x, e.y + 0.1, 10, { up: true }); break;
+      case 'bossLob': burst('spark', e.x, e.y, 10, { color: 0xff9a3a }); break;
+      case 'bombBurst': burst('spark', e.x, e.y, 26, { color: 0xff9a3a, power: 1.9, spread: 0.8 }); burst('dust', e.x, e.y, 10, { power: 1.8 }); impact(e.x, e.y + 0.2, 0xffb060, 3.6); cam.shake = Math.max(cam.shake, 0.3); break;
       case 'bossCrash': cam.shake = 0.6; burst('dust', e.x, e.y + 1, 26, { spread: 1.5, power: 1.8 }); burst('bone', e.x, e.y + 1.2, 12, { color: 0x8a5f34 }); break;
       case 'bossHit': burst('spark', e.x, e.y, 22, { power: 1.6 }); impact(e.x, e.y, 0xffd08a, 4.2); cam.shake = Math.max(cam.shake, 0.35); break;
       case 'bossDown': cam.shake = 0.5; burst('soul', e.x, e.y + 1, 30, { power: 1.6 }); burst('bone', level.boss.gate.x0 + 0.5, e.y + 2.2, 40, { color: 0x6b4a2b, spread: 4, power: 1.5 }); burst('dust', level.boss.gate.x0 + 0.5, e.y + 1.5, 20, { spread: 3, power: 1.6 }); break;
@@ -528,6 +549,7 @@ export function createView(canvas) {
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
+    if (p.rolling > 0 && s.mode === 'play' && dt > 0) { burst('dust', px - p.face * 0.5, py + 0.15, 1, { up: true }); burst(s.lead === 'mage' ? 'magic' : 'spark', px - p.face * (0.4 + Math.random()), py + 0.4 + Math.random() * 0.9, 1, { power: 0.2, vx: -p.face * 5, color: s.lead === 'mage' ? 0x9aa0ff : 0xe8eef8 }); }
     if (done && Math.random() < dt * 14) burst('confetti', px + (Math.random() - 0.5) * 7, L.goal.y + 5.5, 1, { color: [0xffd76a, 0xff8fb0, 0x8fd8ff, 0xb6ff8a][Math.floor(Math.random() * 4)], power: 0.3 });
 
     // The partner has a body of its own in the rules; draw it where it is.
@@ -590,6 +612,15 @@ export function createView(canvas) {
       } else { a.position.set(x, sh.y, 0.1); a.rotation.y = sh.vx < 0 ? Math.PI : 0; a.rotation.x = time * 14; }
     }
     for (; n < dyn.shots.length; n++) { dyn.shots[n].visible = false; dyn.shots[n].userData.arrow.visible = false; }
+
+    // Fire-pots in the air, each with a ring on the spot it will land.
+    dyn.pots.forEach((q, i) => {
+      const b = (s.bombs || [])[i], on = !!b && b.t >= 0;
+      q.pot.visible = on; q.mark.visible = !!b;
+      if (!b) return;
+      q.mark.position.set(b.tx, b.ty + 0.06, 0.2); q.mark.material.opacity = 0.35 + Math.sin(time * 22) * 0.25; q.mark.scale.setScalar(1 - Math.max(0, b.t) / b.T * 0.45);
+      if (on) { q.pot.position.set(b.x, b.y, 0.1); q.pot.rotation.z = time * 9; if (Math.random() < dt * 40) burst('spark', b.x, b.y, 1, { color: 0xff9a3a, power: 0.3 }); }
+    });
 
     // The mini-boss and the barricade he guards.
     if (dyn.boss) {
@@ -677,7 +708,8 @@ export function createView(canvas) {
     updateParticles(dt);
 
     // Camera: lead the hero a little, stay inside the zone, never jerk. Push in for the dance.
-    cam.z += ((done ? 13.5 : opts.title ? 12 : ZOOMS[options.zoom] || 22) - cam.z) * Math.min(1, dt * 1.5);
+    const fight = s.boss && s.boss.active && s.boss.alive;
+    cam.z += ((done ? 13.5 : opts.title ? 12 : (ZOOMS[options.zoom] || 22) + (fight ? 2.5 : 0)) - cam.z) * Math.min(1, dt * 1.5);
     const zone = L.zones[s.zone], halfH = Math.tan((FOV * Math.PI) / 360) * cam.z, halfW = halfH * camera.aspect;
     let tx, ty;
     if (opts.title) { tx = 8.3 + Math.sin(time * 0.11) * 0.5; ty = 1.9 + Math.sin(time * 0.17) * 0.1; }

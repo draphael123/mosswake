@@ -1,7 +1,7 @@
 // Keyboard and gamepad, both remappable. The game asks for actions, never keys.
 
 export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'roll', 'attack', 'swap', 'pause'];
-export const ACTION_LABELS = { left: 'Move left', right: 'Move right', up: 'Up / enter door', down: 'Down / drop', jump: 'Jump', roll: 'Run / roll / lift', attack: 'Attack', swap: 'Swap hero', pause: 'Pause' };
+export const ACTION_LABELS = { left: 'Move left', right: 'Move right', up: 'Up / enter door', down: 'Down / drop', jump: 'Jump', roll: 'Run / dash / lift', attack: 'Attack', swap: 'Swap hero', pause: 'Pause' };
 export const DEFAULT_KEYS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
   jump: ['Space', 'KeyZ'], roll: ['ShiftLeft', 'KeyX'], attack: ['KeyC', 'KeyJ'], swap: ['KeyV', 'KeyK'], pause: ['Escape', 'KeyP'],

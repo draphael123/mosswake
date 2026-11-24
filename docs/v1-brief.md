@@ -33,7 +33,6 @@ Two heroes travel together and can both finish all the same content.
 One complete, polished level plus everything around it:
 
 - **Level:** enchanted forest. Giant trees, canopy platforms, vines to swing on, light shafts and fog. One central idea introduced, escalated and twisted; at least two hidden bonus rooms. *Bonus room count assumed.*
-- **Intro:** a short opening that sets up the knight, the mage and the forest.
 - **Main menu:** start, settings, quit to title.
 - **Settings:** music and effects volume, keyboard and gamepad remapping, fullscreen.
 - **Pause menu.** *Assumed.*
@@ -78,3 +77,8 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 
 - `node tools/sim-test.mjs` checks jump metrics, pickup and tag-team rules, and has a bot cross each stretch of the level as each hero.
 - In the page: `mosswake.debug.freeze = true`, then `mosswake.warp(x, y)`, `mosswake.step(n, input)` and `mosswake.draw()` stage any moment without the real-time loop.
+
+## After Daniel's first playthrough (2026-11-24)
+
+- **Story intro removed** at his request ("not really relevant"): Begin goes straight into the level.
+- Fixed limbs that were drawn far too short, which left heroes' and bandits' arms and legs looking detached, most visibly in the dance.

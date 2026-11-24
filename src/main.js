@@ -37,8 +37,8 @@ applyDisplay();
 const newSim = () => createSim(level, { lives: settings.lives || Infinity });
 
 let sim = newSim();
-let state = 'title';            // title | intro | play | paused | results
-let time = 0, acc = 0, introT = 0, introI = 0, resultsT = -1, moteStreak = 0, moteAt = 0;
+let state = 'title';            // title | starting | play | paused | results
+let time = 0, acc = 0, resultsT = -1, moteStreak = 0, moteAt = 0;
 const blocked = new Set();
 const debug = { freeze: false };
 
@@ -50,7 +50,7 @@ function titleMenu() {
   state = 'title'; ui.showHud(false); ui.hint(''); ui.card(''); ui.skip('');
   audio.music('title');
   ui.menu({ big: true, clear: true, title: 'Mosswake', sub: 'A tale of two lantern-lighters', foot: footNav(), items: [
-    { label: 'Begin', act: startIntro },
+    { label: 'Begin', act: () => { ui.closeMenu(); ui.fade(true); state = 'starting'; setTimeout(() => { begin(); ui.fade(false); }, 450); } },
     { label: 'Settings', act: () => settingsMenu(titleMenu) },
   ] });
 }
@@ -134,23 +134,6 @@ function resultsMenu() {
     foot: footNav(),
     items: [{ label: won ? 'Play again' : 'Try again', act: () => begin() }, { label: 'Title', act: () => { sim = newSim(); view.cam.snap = true; titleMenu(); } }],
   });
-}
-
-// ------------------------------------------------------------------ intro
-const CARDS = [
-  'Beyond the last farm lies the Mosswake, a forest older than any map of the kingdom.',
-  'Each autumn its lanterns go dark, one by one, and the roads beneath the trees are lost.',
-  'Sir Corwin set out with nothing but his fists. Tansy the mage brought her wits and a very large hat.',
-  'What the forest lends, it soon takes back. Together they go in, to light the lanterns again.',
-];
-function startIntro() { ui.closeMenu(); state = 'intro'; introT = 0; introI = 0; input.settle(); ui.skip(`${input.name('jump')} next · ${input.name('pause')} skip`); }
-function updateIntro(dt, p) {
-  introT += dt;
-  if (p.confirm) introT = Math.max(introT, 4.6);
-  if (p.pause || p.back) introI = CARDS.length;
-  if (introT > 5.4) { introI++; introT = 0; }
-  if (introI >= CARDS.length) { ui.card(''); ui.skip(''); ui.fade(true); state = 'starting'; setTimeout(() => { begin(); ui.fade(false); }, 550); return; }
-  ui.card(introT > 0.35 && introT < 4.6 ? CARDS[introI] : '');
 }
 
 function begin() {
@@ -253,7 +236,6 @@ function frame(now) {
   if (input.takeAnyPress()) audio.unlock();
 
   if (ui.menuOpen) ui.nav(p);
-  else if (state === 'intro') updateIntro(dt, p);
   else if (state === 'play') {
     if (p.pause && sim.mode === 'play') pauseMenu();
     else if (!debug.freeze) {
@@ -274,7 +256,7 @@ function frame(now) {
   updateHint();
   ui.showHud(state === 'play' || state === 'paused' || state === 'results');
   ui.hud(sim, settings); ui.update(dt); audio.update(dt);
-  view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'intro' || state === 'starting' });
+  view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' });
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && sim.mode === 'play') pauseMenu(); last = performance.now(); });
@@ -291,5 +273,5 @@ window.mosswake = {
   begin, titleMenu, resultsMenu,
   warp(x, y) { Object.assign(sim.p, { x, y, px: x, py: y, vx: 0, vy: 0, safeX: x, safeY: y, vine: -1 }); view.cam.snap = true; },
   step(n = 1, inp = {}) { for (let i = 0; i < n; i++) { step(sim, inp); for (const e of sim.events) handle(e); sim.events.length = 0; } },
-  draw(dt = 1 / 60) { time += dt; ui.hud(sim, settings); updateHint(); view.draw(sim, 1, dt, time, { title: state === 'title' || state === 'intro' }); },
+  draw(dt = 1 / 60) { time += dt; ui.hud(sim, settings); updateHint(); view.draw(sim, 1, dt, time, { title: state === 'title' }); },
 };

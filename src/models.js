@@ -76,9 +76,10 @@ function makeRoundShield() {
 // and capes, scarves and hat tips trail a little behind the body.
 function limb(parent, pos, upper, lower, upperMat, lowerMat, r) {
   const a = group(parent, pos);
-  part(a, G.cap, upperMat, [0, -upper / 2, 0], [r, Math.max(0.02, upper - r * 2), r]);
+  part(a, G.cap, upperMat, [0, -upper / 2, 0], [r, (upper + r * 0.9) / 3, r]);
   const b = group(a, [0, -upper, 0]);
-  part(b, G.cap, lowerMat, [0, -lower / 2, 0], [r * 0.9, Math.max(0.02, lower - r * 1.8), r * 0.9]);
+  part(b, G.cap, lowerMat, [0, -lower / 2, 0], [r * 0.9, (lower + r * 0.8) / 3, r * 0.9]);
+  part(a, G.sphere, upperMat, [0, 0, 0], r * 1.02); part(b, G.sphere, lowerMat, [0, 0, 0], r * 0.95);                 // joint ball so a bent limb never shows a gap
   return { a, b };
 }
 function tail(parent, pos, n, len, width, material) {
@@ -228,7 +229,8 @@ export function poseHero(m, st) {
     case 'dance': {
       const b = t * 7.2 + (knight ? 0 : 1.2), s = Math.sin(b), half = Math.sin(b * 0.5);
       T.bob = Math.abs(s) * (knight ? 0.24 : 0.2);
-      T.hipA = Math.max(0, s) * 1.1; T.kneeA = -Math.max(0, s) * 1.5 - 0.1; T.hipB = Math.max(0, -s) * 1.1; T.kneeB = -Math.max(0, -s) * 1.5 - 0.1;
+      const step = knight ? 1.1 : 0.45;
+      T.hipA = Math.max(0, s) * step; T.kneeA = -Math.max(0, s) * step * 1.4 - 0.1; T.hipB = Math.max(0, -s) * step; T.kneeB = -Math.max(0, -s) * step * 1.4 - 0.1;
       if (knight) { T.shA = half > 0 ? 2.9 : 0.5; T.shB = half > 0 ? 0.5 : 2.9; T.elA = T.elB = 0.5 + Math.abs(s) * 0.7; T.twist = half * 0.55; T.lean = half * 0.14; }
       else { T.shA = 2.7 + s * 0.45; T.shB = 2.7 - s * 0.45; T.spread = 0.35 + Math.abs(half) * 0.4; T.elA = T.elB = 0.2; T.lean = half * 0.2; T.twist = half * 0.3; }
       T.headY = half * 0.5; T.head = 0.15; T.sy = 1 + Math.abs(s) * 0.05; quick = true; break;

@@ -1,7 +1,10 @@
 {
   "music": {
-    "title": "music/exploration_theme.ogg",
-    "forest": "music/forest_whisper.ogg",
+    "title": "music/town_theme.mp3",
+    "title_alt": "music/once_upon_a_time.ogg",
+    "forest": "music/mossy_grotto.mp3",
+    "forest_alt": "music/forest_whisper.ogg",
+    "boss": "music/determined_pursuit.ogg",
     "bonus": "music/childrens_march.ogg",
     "complete": "music/cozy_puzzle_clear.mp3",
     "gameover": "music/no_hope.mp3"
@@ -40,6 +43,21 @@
     "menu_move": ["sfx/menu_move1.ogg", "sfx/menu_move2.ogg"],
     "menu_select": ["sfx/menu_select.ogg"],
     "menu_back": ["sfx/menu_back1.ogg", "sfx/menu_back2.ogg"],
-    "pause": ["sfx/pause.ogg"]
+    "pause": ["sfx/pause.ogg"],
+    "goblin_bop": ["sfx/goblin_bop1.ogg", "sfx/goblin_bop2.ogg"],
+    "goblin_alert": ["sfx/goblin_alert1.ogg", "sfx/goblin_alert2.ogg", "sfx/goblin_alert3.ogg"],
+    "crossbow": ["sfx/crossbow.ogg"],
+    "footstep": ["sfx/footstep1.ogg", "sfx/footstep2.ogg", "sfx/footstep3.ogg"],
+    "dash": ["sfx/dash1.ogg", "sfx/dash2.ogg"],
+    "lift": ["sfx/lift1.ogg", "sfx/lift2.ogg"],
+    "throw": ["sfx/throw1.ogg", "sfx/throw2.ogg"],
+    "fire_burst": ["sfx/fire_burst1.ogg", "sfx/fire_burst2.ogg"],
+    "stone_break": ["sfx/stone_break1.ogg", "sfx/stone_break2.ogg", "sfx/stone_break3.ogg"],
+    "boss_roar": ["sfx/boss_roar1.ogg", "sfx/boss_roar2.ogg"],
+    "boss_slam": ["sfx/boss_slam1.ogg", "sfx/boss_slam2.ogg"],
+    "boss_hit": ["sfx/boss_hit1.ogg", "sfx/boss_hit2.ogg"],
+    "boss_down": ["sfx/boss_down1.ogg", "sfx/boss_down2.ogg"],
+    "wipe": ["sfx/wipe1.ogg", "sfx/wipe2.ogg"],
+    "map_move": ["sfx/map_move1.ogg", "sfx/map_move2.ogg"]
   }
 }

@@ -616,6 +616,28 @@ export function poseBoss(m, b, time, dt) {
   m.cape.forEach((g, i) => { g.rotation.z = -0.15 - (b.state === 'charge' ? 0.7 : 0.1) * (i + 1) * 0.5 + Math.sin(time * 6 - i) * 0.06; });
 }
 
+export function makeRockWall(w, h) {
+  const root = new THREE.Group();
+  const rock = mat(0x6f766c, { roughness: 1, flatShading: true }), dark = mat(0x555b53, { roughness: 1, flatShading: true });
+  let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let i = 0; i < 16; i++) {
+    const y = (i / 16) * h + 0.2, z = (rnd() - 0.5) * 5, s = 0.55 + rnd() * 0.45;
+    part(root, i % 3 ? G.ico : G.low, i % 2 ? rock : dark, [(rnd() - 0.5) * w * 0.5, y, z], [s * 0.9, s * 0.75, s], [rnd() * 3, rnd() * 3, 0]);
+  }
+  for (let i = 0; i < 5; i++) part(root, G.box, glow(0xff8a3a, 2.2), [w * 0.5 + 0.12, 0.4 + i * (h - 0.7) / 4, (i % 2 ? 0.5 : -0.4) + (rnd() - 0.5) * 0.8], [0.03, 0.5 + rnd() * 0.3, 0.05], [0.4 + rnd(), 0, 0]).castShadow = false;
+  halo(root, 0xff8a3a, 3, 0.25, [w * 0.5 + 0.4, h * 0.5, 0.2]);
+  return { root };
+}
+export function makeLifeCharm() {
+  const root = new THREE.Group();
+  const iron = mat(0x2a2d33, { metalness: 0.6, roughness: 0.5 });
+  part(root, G.sphere, glow(0xffd76a, 2.6), [0, 0, 0], 0.2);
+  part(root, G.cyl, iron, [0, 0.26, 0], [0.2, 0.04, 0.2]); part(root, G.cyl, iron, [0, -0.26, 0], [0.2, 0.04, 0.2]);
+  part(root, G.cone, iron, [0, 0.38, 0], [0.16, 0.2, 0.16]);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.022, 8, 30), glow(0xfff0b4, 2.4)); root.add(ring);
+  halo(root, 0xffd27a, 3.2, 0.7);
+  return { root, ring };
+}
 export function makeGate() {
   const root = new THREE.Group();
   const log = mat(0x5a3d26, { roughness: 1 }), iron = mat(0x3d4148, { metalness: 0.6, roughness: 0.5 });

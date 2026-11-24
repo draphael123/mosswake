@@ -302,11 +302,14 @@ function* solidsNear(s, x) {
   if (s.boss && s.boss.alive) { const g = s.level.boss.gate; if (g.x1 > x - 3 && g.x0 < x + 3) yield g; }
 }
 
-function breakBramble(s, i) {
-  if (s.broken[i]) return;
-  s.broken[i] = true;
+// Brambles give to anything; a walled-up hollow (tough) only to a fire flask.
+function breakBramble(s, i, how) {
   const b = s.level.brambles[i];
-  emit(s, 'brambleBreak', { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
+  if (s.broken[i]) return true;
+  if (b.tough && how !== 'flask') { if (s.time - (b.thud || -9) > 0.5) { b.thud = s.time; emit(s, 'thud', { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }); } return false; }
+  s.broken[i] = true;
+  emit(s, 'brambleBreak', { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, tough: !!b.tough });
+  return true;
 }
 
 function moveHero(s) {
@@ -318,7 +321,7 @@ function moveHero(s) {
   for (const r of solidsNear(s, p.x)) {
     if (r.oneWay) continue;
     if (!overlaps(p.x - hw, p.x + hw, p.y + 0.02, p.y + h, r.x0, r.x1, r.y0, r.y1)) continue;
-    if (r.bramble !== undefined && p.rolling > 0) { breakBramble(s, r.bramble); continue; }
+    if (r.bramble !== undefined && p.rolling > 0 && breakBramble(s, r.bramble)) continue;
     if (p.vx > 0) p.x = r.x0 - hw; else if (p.vx < 0) p.x = r.x1 + hw;
     else p.x = p.x < (r.x0 + r.x1) / 2 ? r.x0 - hw : r.x1 + hw;
     p.vx = 0;
@@ -492,7 +495,7 @@ function breakItem(s, it) {
   // A fire flask bursts: everything close by is caught in it.
   const R = 2.4, cx = it.x, cy = it.y + 0.4;
   for (const e of s.enemies) if (e.alive && Math.hypot(e.x - cx, e.y + e.h / 2 - cy) < R + e.w / 2) { chainUp(s); killEnemy(s, e, 'flask'); }
-  for (let i = 0; i < s.level.brambles.length; i++) { const b = s.level.brambles[i]; if (!s.broken[i] && cx > b.x0 - R && cx < b.x1 + R && cy > b.y0 - R && cy < b.y1 + R) breakBramble(s, i); }
+  for (let i = 0; i < s.level.brambles.length; i++) { const b = s.level.brambles[i]; if (!s.broken[i] && cx > b.x0 - R && cx < b.x1 + R && cy > b.y0 - R && cy < b.y1 + R) breakBramble(s, i, 'flask'); }
   bossHit(s, cx - R, cx + R, cy - R, cy + R, 'flask');
   for (const sh of s.shots) if (!sh.friendly && sh.life > 0 && Math.hypot(sh.x - cx, sh.y - cy) < R) sh.life = 0;
 }
@@ -548,7 +551,12 @@ function updateEnemies(s) {
     if (!e.alive) continue;
     e.px = e.x; e.py = e.y; e.t += DT;
     if (e.type === 'footpad' || e.type === 'bruiser') {
-      e.x += e.dir * ENEMIES[e.type].speed * DT;
+      // On their own stretch of ground they notice you, turn, and come on faster.
+      const seen = s.mode === 'play' && Math.abs(p.x - e.x) < 5.5 && Math.abs(p.y - e.y) < 1.6 && p.x > e.x0 - 1.5 && p.x < e.x1 + 1.5;
+      if (seen && !e.alert) emit(s, 'alert', { id: e.id, x: e.x, y: e.y + e.h });
+      e.alert = seen;
+      if (seen && Math.abs(p.x - e.x) > 0.3) e.dir = p.x < e.x ? -1 : 1;
+      e.x += e.dir * ENEMIES[e.type].speed * (seen ? 1.35 : 1) * DT;
       if (e.x < e.x0) { e.x = e.x0; e.dir = 1; } else if (e.x > e.x1) { e.x = e.x1; e.dir = -1; }
       e.face = e.dir;
     } else if (e.type === 'glider') {
@@ -558,7 +566,12 @@ function updateEnemies(s) {
       e.face = p.x < e.x ? -1 : 1;
       e.cool -= DT;
       const dx = Math.abs(p.x - e.x);
-      if (e.cool <= 0 && dx < 17 && dx > 1.5 && Math.abs(p.y - e.y) < 5 && s.mode === 'play') {
+      // Only shoots at what is on screen with him, and never the instant you arrive.
+      const inRange = dx < 11.5 && dx > 1.5 && Math.abs(p.y - e.y) < 5 && s.mode === 'play';
+      if (!inRange) e.cool = Math.max(e.cool, 0.9);
+      else if (!e.alert) emit(s, 'alert', { id: e.id, x: e.x, y: e.y + e.h });
+      e.alert = inRange;
+      if (e.cool <= 0 && inRange) {
         e.cool = 2.5;
         s.shots.push({ friendly: false, x: e.x + e.face * 0.6, y: e.y + 0.85, px: e.x, py: e.y + 0.85, vx: e.face * 6.5, life: 3.2 });
         emit(s, 'spit', { x: e.x, y: e.y, id: e.id });
@@ -750,6 +763,7 @@ function touchThings(s, pressed) {
     else if (k.type === 'mote') {
       if (s.bonus) s.bonus.got++; else if (++s.motes % 100 === 0) { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     } else if (k.type === 'moonstone') s.stones[k.id] = true;
+    else if (k.type === 'life') { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     s.taken[i] = true;
     emit(s, 'pickup', { kind: k.type, x: k.x, y: k.y, who: s.lead, index: i });
   }

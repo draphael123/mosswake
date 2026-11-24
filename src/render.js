@@ -408,7 +408,7 @@ export function createView(canvas) {
     const moteList = [];
     L.pickups.forEach((k, i) => {
       if (k.type === 'mote') { moteList.push(i); return; }
-      const m = k.type === 'weapon' ? M.makeWeaponPickup() : k.type === 'shield' ? M.makeShieldPickup() : M.makeMoonstone();
+      const m = k.type === 'weapon' ? M.makeWeaponPickup() : k.type === 'shield' ? M.makeShieldPickup() : k.type === 'life' ? M.makeLifeCharm() : M.makeMoonstone();
       m.root.position.set(k.x, k.y, 0); world.add(m.root); dyn.pickups.push({ i, k, m });
     });
     dyn.moteList = moteList;
@@ -417,7 +417,7 @@ export function createView(canvas) {
     dyn.moteGlow.frustumCulled = false; world.add(dyn.moteGlow);
     L.enemies.forEach((e) => { const m = M.makeEnemy(e.type); world.add(m.root); dyn.enemies.push(m); m.rotY = Math.PI; });
     L.bounces.forEach((b) => { const m = M.makeBouncer(); m.root.position.set(b.x, b.y, 0); m.squash = 0; world.add(m.root); dyn.bouncers.push(m); });
-    L.brambles.forEach((b) => { const m = M.makeBramble(b.x1 - b.x0, b.y1 - b.y0); m.root.position.set((b.x0 + b.x1) / 2, b.y0, 0); world.add(m.root); dyn.brambles.push(m); });
+    L.brambles.forEach((b) => { const m = b.tough ? M.makeRockWall(b.x1 - b.x0, b.y1 - b.y0) : M.makeBramble(b.x1 - b.x0, b.y1 - b.y0); m.root.position.set((b.x0 + b.x1) / 2, b.y0, 0); world.add(m.root); dyn.brambles.push(m); });
     L.doors.forEach((d) => { const m = M.makeDoor(d.exit); m.root.position.set(d.x, d.y, 0); world.add(m.root); dyn.doors.push(m); });
     L.checkpoints.forEach((c) => { const m = M.makeLantern(false); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.lanterns.push(m); });
     L.shrines.forEach((c) => { const m = M.makeShrine(); m.root.position.set(c.x, c.y, 0); world.add(m.root); dyn.shrines.push(m); });
@@ -464,7 +464,10 @@ export function createView(canvas) {
         if (e.kind === 'mote') burst('spark', e.x, e.y, 3, { color: 0xe6ff7a, power: 0.6 });
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
-      case 'brambleBreak': burst('bone', e.x, e.y, 22, { spread: 2, color: 0x7a3a48 }); burst('leaf', e.x, e.y, 10, { spread: 2 }); cam.shake = 0.2; break;
+      case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
+      case 'alert': if (dyn.enemies[e.id]) dyn.enemies[e.id].hop = 1; break;
+      case 'brambleBreak': if (e.tough) { burst('bone', e.x, e.y, 30, { spread: 2.4, color: 0x7d8479, power: 1.6 }); burst('dust', e.x, e.y, 16, { spread: 2, power: 1.8 }); cam.shake = 0.4; break; }
+        burst('bone', e.x, e.y, 22, { spread: 2, color: 0x7a3a48 }); burst('leaf', e.x, e.y, 10, { spread: 2 }); cam.shake = 0.2; break;
       case 'cast': burst('magic', e.x + s.p.face * 0.8, e.y + 1, 6, { vx: s.p.face * 4 }); break;
       case 'shotHit': burst(e.friendly ? 'magic' : 'bone', e.x, e.y, e.friendly ? 8 : 4); break;
       case 'deflect': burst('spark', e.x, e.y, 8); break;
@@ -488,6 +491,15 @@ export function createView(canvas) {
 
   // ----------------------------------------------------------------- draw
   const lerp = (a, b, t) => a + (b - a) * t;
+  function whiten(m, on) {
+    if (!!m.white === on) return;
+    m.white = on;
+    m.root.traverse((o) => {
+      const mt = o.material; if (!mt || !mt.emissive) return;
+      if (on) { if (!mt.userData.keep) mt.userData.keep = [mt.emissive.getHex(), mt.emissiveIntensity]; mt.emissive.setHex(0xffffff); mt.emissiveIntensity = 1.6; }
+      else if (mt.userData.keep) { mt.emissive.setHex(mt.userData.keep[0]); mt.emissiveIntensity = mt.userData.keep[1]; }
+    });
+  }
   function drawHero(m, x, y, z, face, st, dt, turn = null, extra = 0) {
     const target = turn ?? (face > 0 ? 0 : Math.PI);
     m.rotY += (target - m.rotY) * Math.min(1, dt * (turn === null ? 11 : 7));
@@ -548,14 +560,19 @@ export function createView(canvas) {
       if (!e.alive) {
         if (!d || d.t > 0.8) { m.root.visible = false; return; }
         d.t += dt;
+        whiten(m, d.t < 0.09);
+        if (d.t < 0.09) { m.root.scale.setScalar(1.18); return; }
         if (d.how === 'stomp') { const f = Math.min(1, d.t / 0.14); m.root.scale.set(1 + f * 0.7, 1 - f * 0.85, 1 + f * 0.7); m.root.visible = d.t < 0.45; }
         else { d.vy -= 28 * dt; m.root.position.x += d.vx * dt; m.root.position.y += d.vy * dt; m.root.rotation.z += d.spin * dt; m.root.scale.setScalar(Math.max(0.05, 1 - d.t * 0.7)); }
         return;
       }
-      m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.z = 0;
+      m.root.visible = true; m.root.scale.setScalar(1); m.root.rotation.z = 0; whiten(m, false);
+      m.hop = Math.max(0, (m.hop || 0) - dt * 3.2);
       m.rotY += ((e.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 10);
       m.root.position.set(lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.type === 'glider' ? 0 : -0.05); m.root.rotation.y = m.rotY;
       M.poseEnemy(m, e, time, Math.max(0, 1 - Math.hypot(e.x - p.x, e.y - p.y) / 6));
+      if (m.hop > 0) m.root.position.y += Math.sin(m.hop * Math.PI) * 0.45;      // a start of surprise
+      if (e.type === 'archer' && e.alert && e.cool < 0.55 && Math.random() < dt * 30) burst('spark', e.x + e.face * 0.95, e.y + 0.82, 1, { color: 0xff6a4a, power: 0.25 });
     });
 
     // Shots: the mage's bolts glow, the crossbowmen's bolts are plain wood and iron.

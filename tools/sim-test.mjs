@@ -141,6 +141,25 @@ for (const who of ['knight', 'mage']) {
     started && barred && closedStompHurt && fell && stomps === 4 && s.mode === 'complete', `started=${started} barred=${barred} antlers=${closedStompHurt} stomps=${stomps} fell=${fell} mode=${s.mode}`);
 }
 
+{
+  // The walled-up hollow: a roll and a runestone bounce off, a fire flask opens it, and the charm inside is a life.
+  const s = fresh('knight', 120.4, 0, { lives: 0 }); s.enemies.forEach((e) => (e.alive = false));
+  const wall = s.level.brambles.findIndex((b) => b.tough);
+  Object.assign(s.p, { x: 117.5, px: 117.5, face: -1 }); run(s, 3, { left: true }); run(s, 1, { left: true, roll: true }); run(s, 40, { left: true });
+  const heldByRoll = !s.broken[wall] && s.p.x > 116;
+  Object.assign(s.p, { x: 120.4, px: 120.4, vx: 0, rolling: 0, rollCd: 0 }); run(s, 3, { left: true }); run(s, 6, { roll: true });
+  const gotFlask = s.held >= 0 && s.items[s.held].type === 'flask';
+  run(s, 20, { roll: true, left: true }); run(s, 1, { left: true }); run(s, 60, {});
+  const opened = s.broken[wall];
+  run(s, 200, { left: true });
+  check('the walled hollow shrugs off a roll, opens to a fire flask, and holds a life', heldByRoll && gotFlask && opened && s.lives === 1, `rollHeld=${heldByRoll} flask=${gotFlask} opened=${opened} lives=${s.lives} x=${s.p.x.toFixed(1)}`);
+}
+{
+  const reach = (who) => { const s = fresh(who, 57, 1); s.enemies.forEach((e) => (e.alive = false)); let top = 0; run(s, 30, { right: true }); run(s, 80, (q) => { top = Math.max(top, q.p.ground ? q.p.y : 0); return { right: q.p.x < 61.5, jump: q.p.x > 59.2 }; }); return top; };
+  const k = reach('knight'), m = reach('mage');
+  check('the high branch is out of the knight\'s reach and within the mage\'s', k < 4 && m >= 4.3, `knight stood at ${k.toFixed(1)}, mage at ${m.toFixed(1)}`);
+}
+
 // ---- a bot crosses each stretch
 function bot() {
   let held = false;

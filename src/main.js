@@ -197,8 +197,8 @@ function enterStop() {
   if (s === 'locked') { audio.sfx('menu_back'); ui.toast('The road there is still dark', 1.8); return; }
   if (!st.build) { audio.sfx('menu_back'); ui.toast('That stretch of the road is not built yet', 2.2); return; }
   audio.sfx('menu_select'); stop = st;
-  ui.fade(true); state = 'starting';
-  setTimeout(() => { ui.map(null); begin(); ui.fade(false); }, 450);
+  ui.iris(false, st.x / 1600, st.y / 900); state = 'starting';
+  setTimeout(() => { ui.map(null); begin(); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 80); }, 520);
 }
 function updateMap(p) {
   if (p.right || p.up) { if (mapAt < STOPS.length - 1) { mapAt++; audio.sfx('menu_move'); drawMapScreen(); } }
@@ -212,6 +212,7 @@ function begin() {
   ui.closeMenu(); ui.map(null); ui.showHud(true);
   state = 'play'; acc = 0; resultsT = -1; view.cam.snap = true; swallow();
   audio.duck(1); audio.music('forest');
+  ui.toast(stop.name, 3.2);
 }
 
 function recordWin() {
@@ -240,6 +241,7 @@ const HINTS = [
   [82.5, 88, () => 'A fire flask bursts where it lands and catches everything close by'],
   [90.5, 96.5, () => 'Red caps throw you high'],
   [296, 303, () => 'The Toll-Keeper bars the lantern. Jump his shockwaves, then stomp him while his hammer is stuck'],
+  [117, 122, () => 'Some walls only fire will open', 2],
   [134, 143.4, () => `Brambles give way to a roll or a thrown runestone`, 3],
   [149.5, 155, () => 'A lit lantern is where you return to'],
   [172, 175.5, () => `Stand still and hold ${kbd('down')} or ${kbd('up')} to look that way`],
@@ -289,14 +291,17 @@ function handle(e) {
     case 'pickup':
       if (e.kind === 'mote') { moteStreak = time - moteAt < 0.7 ? Math.min(12, moteStreak + 1) : 0; moteAt = time; audio.sfx('mote', { rate: 2 ** (moteStreak / 12), vol: 0.55, gap: 0.03, vary: 0 }); }
       else if (e.kind === 'moonstone') { audio.sfx('moonstone'); ui.toast('A moonstone!'); recordStones(); }
-      else audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
+      else if (e.kind !== 'life') audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
     case 'life': audio.sfx('extra_life'); ui.toast(e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
     case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); ui.hurtFlash(); break;
     case 'shieldBreak': ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
     case 'heroLost': ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;
-    case 'death': audio.sfx('death'); rumble(1, 400); ui.hurtFlash(); break;
-    case 'gameover': audio.music('gameover', false); resultsT = 1.2; break;
+    case 'death': audio.sfx('death'); rumble(1, 400); ui.hurtFlash(); { const at = view.toScreen(e.x, e.y + 1); setTimeout(() => { if (sim.mode === 'dead') ui.iris(false, at[0], at[1]); }, 750); } break;
+    case 'respawn': setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 100); break;
+    case 'alert': ui.float('!', ...view.toScreen(e.x, e.y + 0.6)); audio.sfx('menu_move', { rate: 1.7, vol: 0.5, gap: 0.2 }); break;
+    case 'thud': audio.sfx('land', { rate: 0.6 }); ui.toast('Solid rock. It wants something stronger', 1.8); break;
+    case 'gameover': audio.music('gameover', false); resultsT = 1.2; ui.iris(true); break;
     case 'checkpoint': audio.sfx('checkpoint'); ui.toast('Lantern lit'); break;
     case 'freed': audio.sfx('hero_freed'); ui.toast(`${NAMES[e.who]} returns`); break;
     case 'vineGrab': audio.sfx('vine_grab'); break;

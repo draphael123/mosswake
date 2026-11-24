@@ -43,8 +43,8 @@ export function buildForest() {
   ground(53.5, 70, 1);
   ground(82, 100, 1);
   ground(100, 108, 2.5);
-  ground(108, 116, 4);
-  ground(116, 148, 0);                      // low road under the canopy climb
+  ground(108, 116, 4, 2.6);                // an overhang: a walled-up hollow lies under it
+  ground(108, 148, 0);                      // low road under the canopy climb, running back under the overhang
   ground(148, 175, 8);                      // lantern plateau
   ground(203.5, 212, 8);                      // shrine island in the ravine
   ground(239, 262, 6);
@@ -63,6 +63,9 @@ export function buildForest() {
   walker('bruiser', 44, 1.5, 42, 46);
   moteArc(49.5, 54, 2.6, 1.4, 5);
   moteLine(58, 66, 2.2, 5);
+  branch(59.5, 63.5, 4.3);                 // only Tansy's jump reaches this one
+  moteLine(60.3, 62.7, 5.4, 4);
+  mote(61.5, 6.3);
   walker('footpad', 63, 1, 57, 68);
 
   // B: the first vine
@@ -90,10 +93,14 @@ export function buildForest() {
   branch(138.5, 146.5, 6);
   walker('bruiser', 128, 0, 120, 136);
   moteLine(118, 126, 1.2, 5);
-  rune(118.5, 0);
+  flask(119.5, 0);
   bounces.push({ x: 140.8, y: 0 });
   brambles.push({ x0: 143.6, x1: 145.4, y0: 0, y1: 3.6 });
   doors.push({ id: 'b1', x: 146.7, y: 0, zone: 'b1' });
+  // Secret: only a fire flask opens the wall under the overhang.
+  brambles.push({ x0: 115.1, x1: 116, y0: 0, y1: 2.6, tough: true });
+  pickups.push({ type: 'life', x: 110, y: 1.3 });
+  moteLine(111.2, 114.2, 1.2, 4);
 
   // plateau: lantern, shield, first spitter
   const checkpoints = [{ x: 152, y: 8 }];

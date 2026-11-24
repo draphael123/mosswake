@@ -24,10 +24,12 @@ export function createUI(root, onSound) {
     <div id="menu" class="hidden"></div>
     <div id="floats"></div>
     <div id="flash"></div>
+    <div id="iris"></div>
     <div id="fade"></div>`;
   const $ = (id) => root.querySelector('#' + id), k = (name) => root.querySelector(`[data-k="${name}"]`);
   const el = { hud: $('hud'), bonus: $('bonus'), boss: $('boss'), toast: $('toast'), hint: $('hint'), shade: $('shade'), map: $('map'), menu: $('menu'), fade: $('fade') };
-  let menuDef = null, sel = 0, toastT = 0, lastHud = '';
+  let menuDef = null, sel = 0, toastT = 0, lastHud = '', irisR = 1, irisTo = 1, irisAt = [50, 50];
+  const bump = (node, text) => { if (node.textContent === String(text)) return; node.textContent = text; node.classList.remove('bump'); void node.offsetWidth; node.classList.add('bump'); };
   const show = (node, on) => node.classList.toggle('hidden', !on);
   const pips = (n, max) => `<span class="pips">${'▮'.repeat(n)}<span class="off">${'▮'.repeat(max - n)}</span></span>`;
   const clock = (secs) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')}`;
@@ -43,7 +45,7 @@ export function createUI(root, onSound) {
     k('weapon').innerHTML = s.weapon ? `${s.lead === 'knight' ? 'Sword' : 'Staff'} ${pips(s.weapon, 2)}` : '';
     k('shield').innerHTML = s.shield ? `${s.lead === 'knight' ? 'Shield' : 'Ward'} ${pips(s.shield, 2)}` : '';
     k('stones').innerHTML = s.stones.map((on) => `<span class="${on ? 'on' : ''}">☾</span>`).join('');
-    k('motes').textContent = s.motes; k('lives').textContent = Number.isFinite(s.lives) ? s.lives : '∞';
+    bump(k('motes'), s.motes); bump(k('lives'), Number.isFinite(s.lives) ? s.lives : '∞');
     k('time').textContent = secs < 0 ? '' : clock(secs);
     const fight = s.boss && s.boss.active && s.boss.alive;
     show(el.boss, !!fight);
@@ -144,6 +146,17 @@ export function createUI(root, onSound) {
     // A number that pops at a spot on screen and drifts up.
     float(text, fx, fy, big) { const d = document.createElement('div'); d.className = 'float' + (big ? ' big' : ''); d.textContent = text; d.style.left = (fx * 100).toFixed(1) + '%'; d.style.top = (fy * 100).toFixed(1) + '%'; $('floats').appendChild(d); setTimeout(() => d.remove(), 900); },
     hurtFlash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
-    update(dt) { if (toastT > 0 && (toastT -= dt) <= 0) el.toast.classList.remove('on'); },
+    // A circle that closes on a spot and opens again, for going in and out of a level.
+    iris(open, fx = 0.5, fy = 0.5) { irisTo = open ? 1 : 0; irisAt = [fx * 100, fy * 100]; },
+    get irisShut() { return irisR <= 0; },
+    update(dt) {
+      if (toastT > 0 && (toastT -= dt) <= 0) el.toast.classList.remove('on');
+      if (irisR !== irisTo) {
+        irisR += Math.sign(irisTo - irisR) * Math.min(Math.abs(irisTo - irisR), dt * 2.3);
+        const node = $('iris'), rad = Math.pow(irisR, 1.7) * 125;
+        node.style.display = irisR >= 1 ? 'none' : 'block';
+        node.style.background = `radial-gradient(circle at ${irisAt[0].toFixed(1)}% ${irisAt[1].toFixed(1)}%, rgba(5,9,8,0) ${rad.toFixed(2)}cqw, #050908 ${(rad + 0.35).toFixed(2)}cqw)`;
+      }
+    },
   };
 }

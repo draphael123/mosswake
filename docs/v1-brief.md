@@ -96,3 +96,10 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 - **Animation** joints are sprung rather than eased, so stances flow and settle.
 - **Hit feedback:** starburst where a blow lands, hero pop on a stomp or roll kill, red edge flash when hurt, chain counter popups (eight kills without landing earns a life), slow motion on the boss's last blow.
 - Removed the goblin drifter that sat in the swing line between two ravine vines (reported as hard to avoid).
+
+## Level 1 polish pass (2026-11-24)
+
+- Walking bandits notice you on their own stretch of ground, turn and come on about a third faster, with a start of surprise.
+- Crossbowmen only shoot at what is on screen with them (range 11.5, was 17), never the instant you arrive, and the bolt tip sparks before each shot.
+- Two new secrets: a walled-up hollow under the overhang before the low road that only a fire flask opens (a life charm inside), and a high branch only the mage's jump reaches.
+- Struck bandits flash white for an instant before they fall; an iris closes and opens on entering a level and on death; the level's name shows on arrival; mote and life counters bump when they change.

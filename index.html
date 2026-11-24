@@ -46,6 +46,9 @@
   #flash { inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255, 60, 40, 0) 45%, rgba(255, 60, 40, 0.55) 100%); }
   #flash.on { animation: hurt 0.45s ease-out; }
   @keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
+  #iris { inset: 0; pointer-events: none; display: none; }
+  .bump { display: inline-block; animation: bump 0.28s ease-out; }
+  @keyframes bump { 0% { transform: scale(1.7); color: #fff; } 100% { transform: scale(1); } }
   #fade { inset: 0; background: #050908; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
   #fade.on { opacity: 1; }
   #menu { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3em; }

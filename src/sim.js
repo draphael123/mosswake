@@ -30,6 +30,7 @@ export const ENEMIES = {
 const ROLL_H = 0.9;
 const DUCK_H = 0.55;        // low enough for a crossbow bolt to pass overhead
 const VINE_G = 32;
+const SHOT_G = 30;
 const BOUNCE_HEIGHT = 7.6;
 const WEAPON_USES = 2;
 const SHIELD_HITS = 2;
@@ -40,7 +41,7 @@ export function createSim(level, opts = {}) {
   const s = {
     level, tick: 0, time: 0, mode: 'play', deadT: 0,
     lead: 'knight', partner: true, weapon: 0, shield: 0,
-    lives: opts.lives ?? 3, motes: 0, stones: [false, false, false], deaths: 0,
+    lives: opts.lives ?? 3, motes: 0, stones: [false, false, false], letters: [false, false, false, false], deaths: 0,
     checkpoint: { ...level.spawn }, zone: 'main', bonus: null, bonusDone: {},
     taken: level.pickups.map(() => false),
     broken: level.brambles.map(() => false),
@@ -61,7 +62,7 @@ function placeHero(s, x, y) {
   s.p = {
     x, y, px: x, py: y, vx: 0, vy: 0, ground: true, face: 1, rolling: 0, rollCd: 0, attackT: 0, slashHit: false,
     invuln: 0, vine: -1, vineR: 0, lastVine: -1, vineCd: 0, coyote: 0, jumpBuf: 0, swapCd: 0, dropT: 0,
-    noCut: false, anim: 'idle', safeX: x, safeY: y, runPhase: 0, landT: 0, stride: 0, sprint: false, duck: false, look: 0, lookT: 0, plat: -1, wind: 0,
+    cannon: -1, cannonT: 0, cannonCd: 0, lastCannon: -1, shot: 0, noCut: false, anim: 'idle', safeX: x, safeY: y, runPhase: 0, landT: 0, stride: 0, sprint: false, duck: false, look: 0, lookT: 0, plat: -1, wind: 0,
   };
   s.trail.length = 0;
   s.f = { x: x - 1.1, y, px: x - 1.1, py: y, vx: 0, vy: 0, ground: true, oneWay: false, face: 1, anim: 'idle', phase: 0, mode: 'follow', stuck: 0, tries: 0, dropT: 0, theta: 0, omega: 0, plat: -1 };
@@ -229,6 +230,7 @@ function updatePlayer(s, input, pressed) {
   p.dropT = Math.max(0, p.dropT - DT);
   p.landT = Math.max(0, p.landT - DT);
   p.jumpBuf = pressed.jump ? 0.12 : Math.max(0, p.jumpBuf - DT);
+  p.cannonCd = Math.max(0, p.cannonCd - DT);
   // A dash is a dodge: for as long as it lasts, and a breath after, bodies and bolts pass through.
   p.ghost = p.rolling > 0 ? 0.14 : Math.max(0, (p.ghost || 0) - DT);
 
@@ -238,12 +240,22 @@ function updatePlayer(s, input, pressed) {
     return updatePlayer(s, input, {});   // carry on this tick as the new hero, with no fresh presses
   }
 
+  if (p.cannon >= 0) return inCatapult(s, pressed);
   updateAttack(s, pressed);
   if (p.vine >= 0) return updateOnVine(s, input, pressed);
 
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const wasGround = p.ground;
   { const pool = poolAt(s, p.x); if (pool && p.y + H.h * 0.55 < pool.y) return swim(s, input, pressed, dir, pool); }
+  // Step or fall into a catapult's cup and it has you.
+  for (let i = 0; i < (s.level.cannons || []).length; i++) {
+    const c = s.level.cannons[i];
+    if ((i === p.lastCannon && p.cannonCd > 0) || Math.abs(p.x - c.x) > 0.95 || p.y > c.y + 1.3 || p.y + H.h < c.y - 0.2) continue;
+    if (s.held >= 0) breakItem(s, s.items[s.held]);
+    Object.assign(p, { cannon: i, cannonT: 0, rolling: 0, attackT: 0, shot: 0, sliding: false, duck: false }); s.chain = 0;
+    emit(s, 'cannonIn', { x: c.x, y: c.y, id: i });
+    return inCatapult(s, {});
+  }
   p.swim = false;
 
   // One button runs, rolls and lifts: hold it to run, tap it on the move to roll,
@@ -262,7 +274,9 @@ function updatePlayer(s, input, pressed) {
     emit(s, 'roll', { x: p.x, y: p.y });
   }
   const wasSliding = p.sliding; p.sliding = false;
-  if (p.rolling > 0) {
+  if (p.shot > 0 && !p.ground) {
+    p.shot -= DT;      // flung: the arc is the catapult's, not yours, until you land or catch something
+  } else if (p.rolling > 0) {
     p.rolling -= DT;
     p.vx = p.face * H.rollSpeed;
     if (p.rolling <= 0) { p.rolling = 0; if (!canStand(s)) p.rolling = DT; }
@@ -305,12 +319,14 @@ function updatePlayer(s, input, pressed) {
   const nearTop = Math.abs(p.vy) < H.hangV && !p.noCut && (p.hung || (input.jump && p.vy > 0));
   if (p.ground) p.hung = false; else if (nearTop) p.hung = true;
   const pull = nearTop ? H.hang : p.vy < 0 ? H.fall : 1;
-  p.vy = Math.max(-H.maxFall, p.vy - H.gravity * pull * DT);
+  if (p.shot > 0) p.vy = Math.max(-22, p.vy - SHOT_G * DT);      // one arc for both heroes, so a chain of catapults can be built to it
+  else p.vy = Math.max(-H.maxFall, p.vy - H.gravity * pull * DT);
   p.coyote = Math.max(0, p.coyote - DT);
 
   moveHero(s);
 
   if (wasGround && !p.ground && p.vy <= 0) p.coyote = 0.1;
+  if (p.ground) p.shot = 0;
   if (!wasGround && p.ground) { s.chain = 0; if (p.landV < -9) { p.landT = 0.14; emit(s, 'land', { x: p.x, y: p.y, hard: p.landV < -17 }); } }
   if (!p.ground && p.vy < 6 && s.held < 0 && tryGrabVine(s)) return;
 
@@ -359,6 +375,18 @@ function swim(s, input, pressed, dir, pool) {
   if (p.y < bed) { p.y = bed; p.vy = Math.max(0, p.vy); }
   p.runPhase += (Math.abs(p.vx) + 1.5) * DT;
   p.anim = 'swim';
+}
+
+// Goblin catapults: the set piece. Each flings whoever is in its cup along one fixed arc, usually into the
+// next. `auto` ones fire by themselves; the rest wait for jump, and fire anyway if you dither.
+function inCatapult(s, pressed) {
+  const p = s.p, c = s.level.cannons[p.cannon];
+  p.px = p.x; p.py = p.y; p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.ground = false; p.anim = 'cannon'; p.invuln = Math.max(p.invuln, 0.15);
+  p.cannonT += DT;
+  if (c.auto ? p.cannonT < 0.5 : !(pressed.jump && p.cannonT > 0.12) && p.cannonT < 3.5) return;
+  const a = (c.ang * Math.PI) / 180;
+  Object.assign(p, { vx: Math.cos(a) * c.power, vy: Math.sin(a) * c.power, shot: 4, noCut: true, lastCannon: p.cannon, cannonCd: 0.5, cannon: -1, face: Math.cos(a) >= 0 ? 1 : -1, anim: 'jump' });
+  emit(s, 'cannonFire', { x: c.x, y: c.y, id: p.lastCannon, ang: a });
 }
 
 function canStand(s) {
@@ -758,7 +786,7 @@ function touchEnemies(s, input) {
       chainUp(s);
       killEnemy(s, e, 'stomp');
       p.vy = input.jump ? 17 : 12; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, e.y + e.h * 0.5); s.hitstop = s.lead === 'knight' ? 4 : 3;      // the heavier hero lands the heavier blow
-    } else if ((p.rolling > 0 || (p.sliding && Math.abs(p.vx) > 4)) && !spiked && !blocked(s, e, p.px)) {
+    } else if ((p.rolling > 0 || p.shot > 0 || (p.sliding && Math.abs(p.vx) > 4)) && !spiked && !blocked(s, e, p.px)) {
       chainUp(s);
       killEnemy(s, e, 'roll');
       if (p.rolling > 0) { p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); } s.hitstop = s.lead === 'knight' ? 3 : 2;   // a kill keeps the roll going
@@ -1021,6 +1049,7 @@ function touchThings(s, pressed) {
     else if (k.type === 'mote') {
       if (s.bonus) s.bonus.got++; else if (++s.motes % 100 === 0) { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     } else if (k.type === 'moonstone') s.stones[k.id] = true;
+    else if (k.type === 'letter') { s.letters[k.id] = true; if (s.letters.every(Boolean)) { s.lives++; emit(s, 'life', { x: k.x, y: k.y, letters: true }); } }
     else if (k.type === 'life') { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     s.taken[i] = true;
     emit(s, 'pickup', { kind: k.type, x: k.x, y: k.y, who: s.lead, index: i });

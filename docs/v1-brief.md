@@ -211,3 +211,10 @@ Judged in the forest, verified by stepping the rules (numbers below) and by both
 - **Bandit Camp** lost its giant trunks (`giants: false`) so it has an open dusk sky: it no longer shares the forest's backdrop.
 - **Readability.** Every live enemy has a soft warm glow behind it, and every bed of spikes a red one. Display > Enemy glow turns the enemy glow off. Judged from screenshots in four levels; subtle by design.
 - **Particles.** Each kind has its own shape (`SHAPES`): leaves, four-pointed stars for sparks and magic, chips for bone and shards, slips for confetti, droplets, bubble rings; the edged ones tumble. Ambient by level (`look.ambient`): falling leaves in the forest (they turn in the autumn stretch), embers rising in the camp and keep, warm motes in the oak, mist wisps over the marsh. All go through `burst`, so the Particles setting scales them.
+
+### Closing the gap to the reference game, batch 1 (2026-11-25; Daniel: "Can we do all of these please")
+
+He asked what was still missing against Donkey Kong Country in look and play, then asked for all of it. Two things cannot be met literally and I said so: about forty levels, and art and animation authored by one hand. The rest is being done in batches, gameplay first.
+
+- **Goblin catapults** (the set piece; our own take on a launch-barrel chain). `cannons` in a level: a slung tub with a cup a jump above the path, so the low road is still there. Step or fall in and it flings you along one fixed arc (`SHOT_G`, the same for both heroes, no steering until you land), sometimes into the next tub. `auto` ones fire themselves; others wait for jump. Being flung bowls over what a dash would. `node tools/catapult-test.mjs` drops both heroes into every cup and checks where the chain sets them down. Forest: two on the hillside. Camp: a chain of two over the bruiser. Oak, Reach: one each. Keep: two.
+- **M-O-S-S letters**: four tokens in every level, all four in one run earns a life and marks the level on the map. One early and easy, the rest on catapult arcs, over a red cap, or (in the Reach) under water.

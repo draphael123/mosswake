@@ -12,6 +12,10 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['25 November, later', [
+    'Goblin catapults: jump into a slung tub and it flings you along its arc, sometimes into the next one. Each level has at least one',
+    'The letters M, O, S, S are hidden in every level. Find all four for a life. Two in the marsh are under water',
+  ]],
   ['25 November', [
     'Distance: far skylines behind the open-air levels and dark growth along the near edge of the road',
     'Enemies and spikes carry a warm glow so they stand out from the scenery. New setting: Enemy glow',
@@ -247,7 +251,7 @@ function stopInfo(i) {
   if (!st.build) return state === 'locked' ? 'The road ahead is dark. Light the lantern before it first.' : 'This stretch of the road has not been built yet.';
   if (!rec) return 'Not yet travelled.';
   const stones = (rec.stones || []).filter(Boolean).length;
-  return `${rec.done ? `Best time <b>${ui.clock(rec.best)}</b> &nbsp;·&nbsp; ` : ''}Most motes <b>${rec.motes || 0}</b> &nbsp;·&nbsp; Moonstones <b>${'☾'.repeat(stones)}${'·'.repeat(3 - stones)}</b>`;
+  return `${rec.moss ? '<b>M·O·S·S</b> &nbsp;·&nbsp; ' : ''}${rec.done ? `Best time <b>${ui.clock(rec.best)}</b> &nbsp;·&nbsp; ` : ''}Most motes <b>${rec.motes || 0}</b> &nbsp;·&nbsp; Moonstones <b>${'☾'.repeat(stones)}${'·'.repeat(3 - stones)}</b>`;
 }
 function percent() {
   const built = STOPS.filter((s) => s.build);
@@ -321,6 +325,7 @@ function recordWin() {
   r.best = r.best === undefined ? sim.time : Math.min(r.best, sim.time);
   r.motes = Math.max(r.motes || 0, sim.motes);
   progress.purse = purse() + sim.motes;      // what you carried to the lantern goes in the purse
+  if (sim.letters.every(Boolean)) r.moss = true;
   saveProgress();
 }
 function recordStones() {
@@ -444,9 +449,12 @@ function handle(e) {
     case 'pickup':
       if (e.kind === 'mote') { moteStreak = time - moteAt < 0.7 ? Math.min(12, moteStreak + 1) : 0; moteAt = time; audio.sfx('mote', { rate: 2 ** (moteStreak / 12), vol: 0.55, gap: 0.03, vary: 0 }); }
       else if (e.kind === 'moonstone') { audio.sfx('moonstone'); ui.toast('A moonstone!'); recordStones(); }
+      else if (e.kind === 'letter') audio.sfx('moonstone', { rate: 1.3, vol: 0.8 });
       else if (e.kind !== 'life') audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
-    case 'life': audio.sfx('extra_life'); ui.toast(e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
+    case 'life': audio.sfx('extra_life'); ui.toast(e.letters ? 'M-O-S-S! One more life' : e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
+    case 'cannonIn': audio.sfx('land', { rate: 0.7, vol: 0.8 }); break;
+    case 'cannonFire': audio.sfx('throw', { rate: 0.6 }); audio.sfx('boss_slam', { vol: 0.45, rate: 1.4 }); rumble(0.7, 160); break;
     case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); if (settings.flashes) ui.hurtFlash(); break;
     case 'shieldBreak': if (settings.flashes) ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
     case 'heroLost': if (settings.flashes) ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;

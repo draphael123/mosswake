@@ -16,6 +16,7 @@ function bot() {
     const groundAt = (x, drop = 1.6) => onSlope(x) || tops.some((r) => x > r.x0 && x < r.x1 && r.y1 <= p.y + 0.1 && r.y1 >= p.y - drop);
     const wallH = (x) => { let h = 0; for (const r of L.solids) if (!r.oneWay && x > r.x0 && x < r.x1 && p.y + 0.4 > r.y0 && p.y + 0.4 < r.y1) h = Math.max(h, r.y1 - p.y); return h; };
     let jump = false;
+    if (p.cannon >= 0 || p.shot > 0) { inp.jump = p.cannon >= 0 && s.tick % 6 < 3; held = inp.jump; return inp; }      // in a catapult or flung from one: nothing to steer
     if (p.swim) { inp.jump = s.tick % 10 < 5; held = inp.jump; return inp; }      // in the water: stroke up and keep heading right
     if (p.vine >= 0) { const v = s.vines[p.vine]; inp.down = true; jump = v.theta > 0.5 && v.omega > 0.4; }
     else if (p.ground) {

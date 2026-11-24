@@ -808,11 +808,23 @@ export function createView(canvas) {
     dyn.flies = new THREE.Points(flyG, new THREE.PointsMaterial({ map: M.haloTexture(), color: 0xe9ff9a, size: 0.34, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     dyn.flies.frustumCulled = false; world.add(dyn.flies);
 
+    // A letter of the level's name-word: a gold token with the letter cut into it.
+    const makeLetter = (id) => {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+      const g = x.createRadialGradient(54, 50, 6, 64, 64, 60); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.6, '#ffc94a'); g.addColorStop(1, '#b8741a');
+      x.fillStyle = g; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.lineWidth = 7; x.strokeStyle = '#6a3d0c'; x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(64, 64, 47, 0, 7); x.stroke();
+      x.fillStyle = '#5a2c08'; x.font = 'bold 84px Georgia, "Palatino Linotype", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MOSS'[id], 64, 70);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const root = new THREE.Group(), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.setScalar(1.05); root.add(sp);
+      M.halo(root, 0xffd76a, 2.6, 0.45, [0, 0, -0.2]);
+      const ring = new THREE.Object3D(); root.add(ring);
+      return { root, ring };
+    };
     // Things the rules know about.
     const moteList = [];
     L.pickups.forEach((k, i) => {
       if (k.type === 'mote') { moteList.push(i); return; }
-      const m = k.type === 'weapon' ? M.makeWeaponPickup() : k.type === 'shield' ? M.makeShieldPickup() : k.type === 'life' ? M.makeLifeCharm() : M.makeMoonstone();
+      const m = k.type === 'weapon' ? M.makeWeaponPickup() : k.type === 'shield' ? M.makeShieldPickup() : k.type === 'life' ? M.makeLifeCharm() : k.type === 'letter' ? makeLetter(k.id) : M.makeMoonstone();
       m.root.position.set(k.x, k.y, 0); world.add(m.root); dyn.pickups.push({ i, k, m });
     });
     dyn.moteList = moteList;
@@ -854,6 +866,17 @@ export function createView(canvas) {
       if (lily) { const fl = new THREE.Mesh(M.geo.dome, M.glowing(0xff9ad0, 0.8)); fl.scale.set(0.22, 0.2, 0.22); fl.position.set(w * 0.25, 0.02, 0.4); g.add(fl); }
       else { const top = new THREE.Mesh(M.geo.box, mats.moss); top.scale.set(w * 0.96, 0.1, 1.9); top.position.set(0, 0.02, -0.1); g.add(top); for (let i = 0; i < 3; i++) { const cr = new THREE.Mesh(M.geo.box, M.material(0x1a120c)); cr.scale.set(0.04, 0.3, 0.02); cr.position.set(-w / 3 + i * w / 3, -0.25, 0.91); cr.rotation.z = 0.4 - i * 0.4; g.add(cr); } }
       g.userData.x = (d.x0 + d.x1) / 2; g.position.set(g.userData.x, d.y, 0); world.add(g); return g;
+    });
+    // Catapults: a banded tub slung on ropes, tipped the way it throws, with three lit chevrons showing the line.
+    dyn.cannons = (L.cannons || []).map((c) => {
+      const g = new THREE.Group(), tilt = new THREE.Group(), tub = M.material(0x7a5a36, { roughness: 1 }), iron = M.material(0x3a3a42, { metalness: 0.5, roughness: 0.5 });
+      const add = (parent, geo, material, x, y, z, sx, sy, sz, rz = 0) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.z = rz; m.castShadow = true; parent.add(m); return m; };
+      g.position.set(c.x, c.y + 0.55, 0); g.add(tilt); tilt.rotation.z = ((c.ang - 90) * Math.PI) / 180;
+      add(tilt, M.geo.cyl, tub, 0, 0, 0, 0.92, 1.25, 0.92); add(tilt, M.geo.cyl, iron, 0, 0.42, 0, 0.97, 0.1, 0.97); add(tilt, M.geo.cyl, iron, 0, -0.38, 0, 0.97, 0.1, 0.97);
+      add(tilt, M.geo.cyl, M.material(0x16100c), 0, 0.63, 0, 0.8, 0.02, 0.8); add(tilt, M.geo.cyl, RED, 0, 0.6, 0, 0.99, 0.07, 0.99);
+      const arrows = [1.35, 1.95, 2.55].map((y) => { const a = add(tilt, M.geo.cone, M.glowing(0xffc46a, 1.6), 0, y, 0, 0.2, 0.34, 0.08); a.castShadow = false; return a; });
+      for (const sx of [-0.75, 0.75]) add(g, M.geo.cyl, M.material(0xb8a070), sx, 20, -0.5, 0.035, 40, 0.035);
+      world.add(g); return { g, tilt, arrows, kick: 0 };
     });
     dyn.jets = [];
     const spike = new Batch(world, M.geo.cone, M.material(0xe6d9a8, { roughness: 0.5 }), 600, true);
@@ -916,6 +939,9 @@ export function createView(canvas) {
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
+      case 'cannonIn': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = -0.5; burst('dust', e.x, e.y + 0.9, 5, { up: true }); cam.ky = -0.1; break;
+      case 'cannonFire': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 1; burst('spark', e.x + Math.cos(e.ang) * 1.2, e.y + 0.6 + Math.sin(e.ang) * 1.2, 16, { color: 0xffc46a, power: 1.5 }); burst('dust', e.x, e.y + 0.6, 10, { power: 1.6 });
+        cam.kx = Math.cos(e.ang) * 0.4; cam.ky = Math.sin(e.ang) * 0.3; cam.shake = Math.max(cam.shake, 0.22); break;
       case 'splash': if (e.out) { burst('drop', e.x, e.y + 0.1, 14, { up: true, spread: 0.8 }); impact(e.x, e.y + 0.1, 0xbfe8e0, 2.2); } break;
       case 'stroke': burst('bubble', e.x, e.y, 6, { up: true, spread: 0.7 }); break;
       case 'crumbStart': burst('dust', e.x, e.y, 4, { spread: 1.5 }); break;
@@ -1184,6 +1210,15 @@ export function createView(canvas) {
       weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, threw: lead.threw || 0, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
+    if (p.cannon >= 0 && s.mode === 'play') lead.root.visible = false;      // down in the cup
+    if (p.shot > 0 && !p.ground && s.mode === 'play') {      // flung: tucked and tumbling, trailing sparks
+      const body = lead.authored && options.rigs ? lead.authored.root : lead.spin; body.rotation.z = -p.face * time * 13; body.position.y = 0.75;
+      if (dt > 0) burst('spark', px, py + 0.8, 1, { color: 0xffd98a, power: 0.3 });
+    }
+    for (const q of dyn.cannons || []) {
+      q.kick += (0 - q.kick) * Math.min(1, dt * 9); q.tilt.scale.set(1 - q.kick * 0.12, 1 + q.kick * 0.3, 1 - q.kick * 0.12);
+      q.arrows.forEach((a, i) => { a.material.emissiveIntensity = 0.5 + Math.max(0, Math.sin(time * 6 - i * 1.1)) * 2.2; });
+    }
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
     if (p.rolling > 0 && s.mode === 'play' && dt > 0) { burst('dust', px - p.face * 0.5, py + 0.15, 1, { up: true }); burst(s.lead === 'mage' ? 'magic' : 'spark', px - p.face * (0.4 + Math.random()), py + 0.4 + Math.random() * 0.9, 1, { power: 0.2, vx: -p.face * 5, color: s.lead === 'mage' ? 0x9aa0ff : 0xe8eef8 }); }
     if (p.anim === 'skid' && s.mode === 'play' && dt > 0 && Math.random() < dt * 30) burst('dust', px + p.face * 0.4, py + 0.1, 1, { up: true, vx: -p.face * 2 });

@@ -169,6 +169,12 @@ export function buildForest() {
   pickups.push({ type: 'shield', x: 374, y: 6.9 });
   for (let i = 0; i < 7; i++) mote(381 + i * 2, 5.5 - (i * 2 + 1) * (5.5 / 14) + 1.2);
 
+  // The letters M, O, S, S: one early and easy, one over the red cap, and two that only the catapults reach.
+  const letter = (id, x, y) => pickups.push({ type: 'letter', id, x, y });
+  letter(0, 36, 4.7); letter(1, 93.5, 9.3); letter(2, 329, 13.9); letter(3, 351.8, 9.2);
+  // Catapults on the hillside: cups a jump above the path, so the low road is still there for anyone who walks under.
+  const cannons = [{ x: 320, y: 8.4, ang: 50, power: 24, auto: true }, { x: 346, y: 4.4, ang: 60, power: 20, auto: true }];
+
   // G: the Toll-Keeper's clearing. Low branches clear his shockwaves and his charge;
   // the high one is reached from a low one; his fire-pots land on all three.
   checkpoints.push({ x: 396.5, y: 0 });
@@ -229,7 +235,7 @@ export function buildForest() {
   return {
     name: 'The Mosswake', id: 'forest', spawn: { x: 5, y: 0 }, zones, solids, slopes, pickups, enemies, vines, bounces,
     brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, campfire: { x: 8.4, y: 0 }, startLantern: { x: 6.5, y: 0 },
-    look: { far: ['hills', 'trees'] },
+    look: { far: ['hills', 'trees'] }, cannons,
     // Stretches of the road with their own look. The renderer dresses and lights each one differently.
     regions: [
       { x0: -20, x1: 70, kind: 'glade' }, { x0: 70, x1: 148, kind: 'grove' }, { x0: 148, x1: 178, kind: 'camp' },

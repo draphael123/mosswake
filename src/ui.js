@@ -11,6 +11,7 @@ export function createUI(root, onSound) {
       <div class="stat" data-k="shield"></div>
       <div class="spacer"></div>
       <div class="stat" data-k="time"></div>
+      <div class="stat letters" data-k="letters"></div>
       <div class="stat stones" data-k="stones"></div>
       <div class="stat"><i class="ic mote"></i><b data-k="motes">0</b></div>
       <div class="stat"><i class="ic heart"></i><b data-k="lives">3</b></div>
@@ -37,7 +38,7 @@ export function createUI(root, onSound) {
 
   function hud(s, o = {}) {
     const secs = o.timer ? Math.floor(s.time) : -1;
-    const key = [secs, s.lead, s.partner, s.weapon, s.shield, s.motes, s.lives, s.stones.join(), s.held, s.boss ? s.boss.active + ':' + s.boss.hp + s.boss.alive : '', s.bonus ? Math.ceil(s.bonus.timer) + ':' + s.bonus.got + s.bonus.clear : ''].join('|');
+    const key = [secs, s.lead, s.partner, s.weapon, s.shield, s.motes, s.lives, s.stones.join(), (s.letters || []).join(), s.held, s.boss ? s.boss.active + ':' + s.boss.hp + s.boss.alive : '', s.bonus ? Math.ceil(s.bonus.timer) + ':' + s.bonus.got + s.bonus.clear : ''].join('|');
     if (key === lastHud) return;
     lastHud = key;
     for (const who of ['knight', 'mage']) {
@@ -45,6 +46,7 @@ export function createUI(root, onSound) {
     }
     k('weapon').innerHTML = s.weapon ? `${s.lead === 'knight' ? 'Sword' : 'Staff'} ${pips(s.weapon, s.uses || 2)}` : '';
     k('shield').innerHTML = s.shield ? `${s.lead === 'knight' ? 'Shield' : 'Ward'} ${pips(s.shield, s.soak || 2)}` : '';
+    k('letters').innerHTML = (s.letters || []).map((on, i) => `<span style="opacity:${on ? 1 : 0.28};color:${on ? '#ffd76a' : 'inherit'};font-weight:bold;letter-spacing:.08em">${'MOSS'[i]}</span>`).join('');
     k('stones').innerHTML = s.stones.map((on) => `<span class="${on ? 'on' : ''}">☾</span>`).join('');
     bump(k('motes'), s.motes); bump(k('lives'), Number.isFinite(s.lives) ? s.lives : '∞');
     k('time').textContent = secs < 0 ? '' : clock(secs);

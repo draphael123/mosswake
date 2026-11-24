@@ -188,7 +188,7 @@ export function buildForest() {
   moteLine(416, 418, 3.5, 3);
   moteLine(410, 412, 5.8, 3);
   const boss = {
-    type: 'tollkeeper', name: 'The Toll-Keeper', x: 412, y: 0, x0: 400.5, x1: 421.3,
+    type: 'tollkeeper', name: 'The Toll-Keeper', tag: 'Stomp him while his hammer is stuck', x: 412, y: 0, x0: 400.5, x1: 421.3,
     pads: [{ x: 405, y: 2.4 }, { x: 417, y: 2.4 }, { x: 411, y: 4.7 }],
     gate: { x0: 421.3, x1: 422.5, y0: 0, y1: 9, kind: 'gate' },
   };
@@ -233,7 +233,7 @@ export function buildForest() {
   };
 
   return {
-    name: 'The Mosswake', id: 'forest', spawn: { x: 5, y: 0 }, zones, solids, slopes, pickups, enemies, vines, bounces,
+    name: 'The Mosswake', id: 'forest', tag: 'Relight the lantern at the end of the road', spawn: { x: 5, y: 0 }, zones, solids, slopes, pickups, enemies, vines, bounces,
     brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, campfire: { x: 8.4, y: 0 }, startLantern: { x: 6.5, y: 0 },
     look: { far: ['hills', 'trees'] }, cannons,
     // Stretches of the road with their own look. The renderer dresses and lights each one differently.

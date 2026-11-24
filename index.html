@@ -124,6 +124,14 @@
   .mapinfo { position: absolute; left: 50%; bottom: 4cqh; transform: translateX(-50%); text-align: center; padding: 0.8em 2.2em; background: var(--panel); border: 0.08em solid var(--line); border-radius: 0.6em; min-width: 30em; }
   .mapinfo h3 { margin: 0 0 0.25em; font-weight: normal; font-size: 1.7em; letter-spacing: 0.08em; color: var(--gold); }
   .mapinfo p { margin: 0.15em 0; } .mapinfo b { color: var(--gold); font-weight: normal; } .mapinfo .keys { opacity: 0.6; font-size: 0.85em; letter-spacing: 0.08em; margin-top: 0.5em; }
+
+  #tcard { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 0.35em; white-space: nowrap; }
+  #tcard b { font-weight: normal; font-variant: small-caps; font-size: 4.2em; letter-spacing: 0.12em; color: #ffe6a8; text-shadow: 0 0.06em 0 #3a1c08, 0 0 0.6em rgba(0, 0, 0, 0.85), 0 0 1.4em rgba(255, 180, 80, 0.35); }
+  #tcard span { font-style: italic; font-size: 1.35em; letter-spacing: 0.06em; color: #f1e4bf; text-shadow: 0 0 0.5em #000, 0 0 0.2em #000; }
+  #tcard i { display: block; width: 22em; height: 0.12em; background: linear-gradient(90deg, transparent, #e3bb4e 30%, #e3bb4e 70%, transparent); }
+  #tcard.foe b { color: #ff9a7a; text-shadow: 0 0.06em 0 #3a0808, 0 0 0.6em rgba(0, 0, 0, 0.9), 0 0 1.4em rgba(255, 60, 40, 0.45); }
+  #tcard.foe i { background: linear-gradient(90deg, transparent, #c8452f 30%, #c8452f 70%, transparent); }
+  @keyframes tcard { 0% { opacity: 0; } 14% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
 </style>
 </head>
 <body>

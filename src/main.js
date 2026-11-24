@@ -13,6 +13,9 @@ const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
   ['25 November, later', [
+    'Lantern Keep has a flagstone floor and coursed stone under it; the Hollow Oak is bark all the way down',
+    'Rain and far-off lightning over Withered Reach',
+    'A title card as you enter each level, and one for each chief with a word on how to beat him',
     'Goblin catapults: jump into a slung tub and it flings you along its arc, sometimes into the next one. Each level has at least one',
     'The letters M, O, S, S are hidden in every level. Find all four for a life. Two in the marsh are under water',
   ]],
@@ -316,7 +319,7 @@ function begin() {
   ui.closeMenu(); ui.map(null); ui.showHud(true);
   state = 'play'; acc = 0; resultsT = -1; view.cam.snap = true; swallow();
   audio.duck(1); audio.music(levelMusic());
-  ui.toast(stop.name, 3.2);
+  ui.card(stop.name, level.tag || '', 3.6);
 }
 
 function recordWin() {
@@ -433,7 +436,7 @@ function handle(e) {
     case 'throw': audio.sfx('throw', { alt: 0.7, vol: e.soft ? 0.4 : 1 }); break;
     case 'itemLand': audio.sfx('land', { rate: 0.7 }); break;
     case 'itemBreak': if (e.kind === 'flask') { audio.sfx('fire_burst', { alt: 0.7, vol: near(e.x) }); rumble(0.7, 200); } else audio.sfx('stone_break', { vol: near(e.x), alt: 0.8 }); break;
-    case 'bossStart': audio.music('boss'); audio.sfx('boss_roar', { alt: 0.6 }); ui.toast(level.boss.name + '!'); rumble(0.8, 400); break;
+    case 'bossStart': audio.music('boss'); audio.sfx('boss_roar', { alt: 0.6 }); ui.card(level.boss.name, level.boss.tag || '', 3, true); rumble(0.8, 400); break;
     case 'bossSlam': audio.sfx('boss_slam', { alt: 0.55 }); rumble(0.9, 250); break;
     case 'bossCharge': audio.sfx('roll', { rate: 0.6 }); break;
     case 'bossLob': audio.sfx('sword_swing', { rate: 0.5 }); break;

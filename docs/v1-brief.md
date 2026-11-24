@@ -218,3 +218,11 @@ He asked what was still missing against Donkey Kong Country in look and play, th
 
 - **Goblin catapults** (the set piece; our own take on a launch-barrel chain). `cannons` in a level: a slung tub with a cup a jump above the path, so the low road is still there. Step or fall in and it flings you along one fixed arc (`SHOT_G`, the same for both heroes, no steering until you land), sometimes into the next tub. `auto` ones fire themselves; others wait for jump. Being flung bowls over what a dash would. `node tools/catapult-test.mjs` drops both heroes into every cup and checks where the chain sets them down. Forest: two on the hillside. Camp: a chain of two over the bruiser. Oak, Reach: one each. Keep: two.
 - **M-O-S-S letters**: four tokens in every level, all four in one run earns a life and marks the level on the map. One early and easy, the rest on catapult arcs, over a red cap, or (in the Reach) under water.
+
+### Batch 2 (2026-11-25)
+
+- **Ground of its own.** `look.cap` and `look.body` pick the floor and the cut face: flagstones over coursed stone in Lantern Keep (`grass: false` stops anything growing on it), bark under the Hollow Oak's moss. The other three keep earth and moss in their own tints.
+- **Weather.** `look.weather: 'rain'` on Withered Reach: slanting rain and, every 9 to 23 seconds, far-off sheet lightning (off with Display > Flashes).
+- **Title cards.** `ui.card`: a level's name and one line about it as you walk in; a chief's name in red with a word on how to beat him as he wakes (`tag` on the level and on its boss).
+
+Still to do from the list he approved: a mount; real secrets (a bonus room per level, breakable walls, blind drops); levels rebuilt round one escalating idea each and round the dash-jump; landmarks in the far planes; enemy idles and reactions as far as the rigs allow; more levels.

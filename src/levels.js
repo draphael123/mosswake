@@ -110,9 +110,9 @@ export function buildCamp() {
   jet(210, 2, 2.6, 0); jet(215, 2, 2.6, 0.33); jet(220, 2, 2.6, 0.66); line(212.5, 217.5, 3.2, 2);
   foe('rogue', 227, 2, 223, 231);
   ground(236, 294, 2); foe('footpad', 242, 2, 238, 247); arc(232, 236, 3.2, 0.8, 3);
-  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', look: 'skrag', hp: 5, attacks: ['volleyUp', 'lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a }, 'hoists');
+  const x1 = arena(k, 252, 2, { name: 'Skrag the Quartermaster', tag: 'Jump the low cleavers, duck the high one', look: 'skrag', hp: 5, attacks: ['volleyUp', 'lobUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x8a5a2a }, 'hoists');
   return finish(k, {
-    id: 'camp', name: 'Bandit Camp', music: 'camp',
+    id: 'camp', name: 'Bandit Camp', music: 'camp', tag: 'Hoists, cook-fires and catapults',
     regions: [{ x0: -20, x1: 130, kind: 'dusk' }, { x0: 130, x1: 400, kind: 'ember' }],
     dress: [{ x0: -20, x1: 300, kind: 'camp' }, { x0: 178, x1: 236, kind: 'hills' }],
     look: { far: ['peaks', 'pines'], ambient: 'ember', fore: 0x1a0e14, sun: [-24, 11, 14], treeModel: 'pine', treeStep: 9, treeH: 8, canopy: false, giants: false, shafts: false, sky: ['#ffd9a0', '#e8824a', '#6a3a58', '#1c1630'], moss: 0xc2b674, earth: 0xb09070 },
@@ -146,12 +146,12 @@ export function buildOak() {
   ground(218, 226, 24); foe('footpad', 222, 24, 219, 225);
   crumb(229, 232, 24.5); crumb(235, 238, 25);
   ground(241, 298, 25); arc(226, 241, 26.4, 0.5, 6);
-  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', look: 'grub', hp: 5, attacks: ['rainUp', 'leapUp', 'windup'], tint: 0x4a6a2a }, 'ledges');
+  const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', tag: 'When the pods fall, take to the ledges', look: 'grub', hp: 5, attacks: ['rainUp', 'leapUp', 'windup'], tint: 0x4a6a2a }, 'ledges');
   return finish(k, {
-    id: 'oak', name: 'The Hollow Oak', music: 'oak', fallDepth: 11,
+    id: 'oak', name: 'The Hollow Oak', music: 'oak', fallDepth: 11, tag: 'Up through the heartwood, on bark that will not hold',
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
     dress: [{ x0: -20, x1: 320, kind: 'grove' }],
-    look: { ambient: 'mote', fore: 0x140c06, sun: [-5, 30, 12], treeModel: null, canopy: false, giants: false, flutter: false, inside: { kind: 'bark', glow: 0xffe2a0 }, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
+    look: { body: 'bark', ambient: 'mote', fore: 0x140c06, sun: [-5, 30, 12], treeModel: null, canopy: false, giants: false, flutter: false, inside: { kind: 'bark', glow: 0xffe2a0 }, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
     hints: [[43, 47.5, 'Old bark gives way a moment after you land. Keep moving'], [70, 75, 'Spiders drop on a thread. Slip under as they climb, or bounce on their backs']],
   }, x1, 30);
 }
@@ -183,12 +183,12 @@ export function buildReach() {
   crumb(238, 241, 0.3); crumb(244, 247, 0.3); mote(239.5, 1.6); mote(245.5, 1.6);
   crumb(241.2, 243.8, 3.1); stone(2, 242.5, 6.2);                                 // a pad above the pads
   ground(250, 306, 0); life(253, 1.3);
-  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', look: 'mire', hp: 5, attacks: ['hexUp', 'summon', 'leapUp', 'lobUp'], gang: 'frog', tint: 0x5a4a7a }, 'caps');
+  const x1 = arena(k, 264, 0, { name: 'Mirefang the Hexer', tag: 'Read the gap between his lights', look: 'mire', hp: 5, attacks: ['hexUp', 'summon', 'leapUp', 'lobUp'], gang: 'frog', tint: 0x5a4a7a }, 'caps');
   return finish(k, {
-    id: 'reach', name: 'Withered Reach', music: 'reach',
+    id: 'reach', name: 'Withered Reach', music: 'reach', tag: 'Wind, water, and what sank in it',
     regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
     dress: [{ x0: -20, x1: 330, kind: 'marsh' }],
-    look: { far: ['hills', 'dead'], ambient: 'wisp', fore: 0x0c1214, sun: [12, 20, 18], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, water: -0.22, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658,
+    look: { weather: 'rain', far: ['hills', 'dead'], ambient: 'wisp', fore: 0x0c1214, sun: [12, 20, 18], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, water: -0.22, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658,
       leaves: [0x6a6644, 0x4a4a36, 0x8a8454], bark: 0xa8b0b4, bush: 0xb0a070, vine: 0x8a7a40, rock: 0x7c8488 },
     hints: [[19, 25.5, 'The wind is at your back here. Jump and let it carry you'], [84, 90, 'Now it blows against you. Take the short hops'],
       [48, 51.5, 'Lily pads sink a moment after you land. Fall in and you swim: tap jump to stroke up, and leap out at the surface'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
@@ -235,12 +235,12 @@ export function buildKeep() {
   ground(368, 380, 34.6); foe('archer', 377, 34.6); life(372, 38);
   mover(382.4, 37.5, 3.2, 0, 2.9, 5); stone(2, 382.4, 43.6);                           // ride the lift to its top and jump
   ground(384, 442, 40.4);
-  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', look: 'king', hp: 7, attacks: ['quakeUp', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a }, 'roof');
+  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', tag: 'Two blows, and then his hammer is stuck', look: 'king', hp: 7, attacks: ['quakeUp', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a }, 'roof');
   return finish(k, {
-    id: 'keep', name: 'Lantern Keep', music: 'keep', fallDepth: 11,
+    id: 'keep', name: 'Lantern Keep', music: 'keep', fallDepth: 11, tag: 'Floor by floor to the roof',
     regions: [{ x0: -20, x1: 200, kind: 'tower' }, { x0: 200, x1: 386, kind: 'towerHigh' }, { x0: 386, x1: 520, kind: 'keep' }],
     dress: [{ x0: -20, x1: 384, kind: 'tower' }, { x0: 384, x1: 460, kind: 'keep' }],
-    look: { far: ['peaks', 'peaks'], ambient: 'ember', fore: 0x0a0a10, sun: [16, 22, 9], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a8690, earth: 0x77737c, bark: 0x8a8690,
+    look: { cap: 'stone', body: 'stone', grass: false, far: ['peaks', 'peaks'], ambient: 'ember', fore: 0x0a0a10, sun: [16, 22, 9], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a8690, earth: 0x77737c, bark: 0x8a8690,
       leaves: [0x4a5a52, 0x34443c, 0x5a6a5a], rock: 0x8a8a96, bushes: false, inside: { kind: 'stone', x1: 384, top: 43.5, glow: 0xa8c0ff } },
     hints: [[25, 30, 'A goblin knight\'s shield stops everything from the front. Land on his helm, dash through him, or get behind him'], [37, 41, 'The keep\'s fires flare on a beat'],
       [2, 10, 'The goblins\' tower. The Bandit King is on the roof'], [236, 240, 'Another hoist. Up again']],

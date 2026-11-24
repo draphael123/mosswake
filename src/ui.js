@@ -19,6 +19,7 @@ export function createUI(root, onSound) {
     <div id="bonus" class="hidden"></div>
     <div id="boss" class="hidden"></div>
     <div id="toast"></div>
+    <div id="tcard"><i></i><b></b><span></span><i></i></div>
     <div id="hint" class="hidden"></div>
     <div id="shade" class="hidden"></div>
     <div id="map" class="hidden"></div>
@@ -180,6 +181,8 @@ export function createUI(root, onSound) {
       else if ((p.back || p.pause) && menuDef.back) { onSound('menu_back'); menuDef.back(); }
     },
     map(def, onClick) { mapDef = def; mapClick = onClick; show(el.map, !!def); if (def) drawMap(); },
+    // A title card: a level's name as you walk in, a chief's as he wakes.
+    card(title, sub = '', seconds = 3.2, foe = false) { const c = $('tcard'); c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; c.className = foe ? 'foe' : ''; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = `tcard ${seconds}s ease both`; },
     toast(text, seconds = 2.6) { el.toast.textContent = text; el.toast.classList.add('on'); toastT = seconds; },
     hint(html) { show(el.hint, !!html); if (html && el.hint.dataset.t !== html) { el.hint.dataset.t = html; el.hint.innerHTML = html; } },
     fade(on) { el.fade.classList.toggle('on', on); },

@@ -249,6 +249,11 @@ export function createView(canvas) {
   const tex = {
     moss: noiseTexture([74, 124, 54], 64, 0, 256, 26), earth: noiseTexture([82, 58, 39], 46, 0, 256, 14), bark: noiseTexture([70, 49, 34], 42, 3, 256, 8),
   };
+  // Flagstones: the floor of the keep.
+  tex.flag = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), r = rng(909); x.fillStyle = '#2e2c34'; x.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 4; row++) for (let i = -1; i < 3; i++) { const k = 126 + Math.round((r() - 0.5) * 30), bx = i * 128 + (row % 2) * 64 + 3, by = row * 64 + 3; x.fillStyle = `rgb(${k},${k - 1},${k + 7})`; x.fillRect(bx, by, 122, 58); for (let j = 0; j < 30; j++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},0.05)`; x.fillRect(bx + r() * 116, by + r() * 52, 2 + r() * 8, 1 + r() * 4); } }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+  tex.masonry = masonryTexture();
   const mats = {
     moss: new THREE.MeshStandardMaterial({ map: tex.moss, roughness: 1 }),
     earth: new THREE.MeshStandardMaterial({ map: tex.earth, roughness: 1 }),
@@ -310,6 +315,8 @@ export function createView(canvas) {
   KINDS.fall = { color: 0x8fc24f, add: false, size: 0.3, speed: 0.7, grav: -0.9, life: 6, op: 0.95, tex: 'leaf', spin: 2.5 };
   KINDS.ember = { color: 0xffa040, add: true, size: 0.16, speed: 0.5, grav: 0.9, life: 4, op: 0.95, tex: 'star', spin: 3 };
   KINDS.mote = { color: 0xffd070, add: true, size: 0.2, speed: 0.3, grav: 0.15, life: 6, op: 0.8 };
+  SHAPES.streak = shape((x) => { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(30, 0, 3, 64); });
+  KINDS.rain = { color: 0xcfe0e8, add: false, size: 1.1, speed: 0, grav: -12, life: 0.5, op: 0.45, tex: 'streak' };
   KINDS.wisp = { color: 0xd0dcd8, add: false, size: 1.8, speed: 0.5, grav: 0.05, life: 5, op: 0.14 };
   const parts = [];
   for (let i = 0; i < 180; i++) {
@@ -324,7 +331,7 @@ export function createView(canvas) {
       const p = parts[partI = (partI + 1) % parts.length], a = o.up ? Math.PI * (0.15 + Math.random() * 0.7) : Math.random() * Math.PI * 2, v = k.speed * (0.4 + Math.random() * 0.8) * (o.power || 1);
       p.sp.material.color.setHex(o.color ?? k.color); p.sp.material.blending = k.add ? THREE.AdditiveBlending : THREE.NormalBlending;
       p.x = x + (Math.random() - 0.5) * (o.spread ?? 0.4); p.y = y + (Math.random() - 0.5) * (o.spread ?? 0.4); p.z = (Math.random() - 0.5) * 0.8 + 0.4;
-      p.vx = Math.cos(a) * v + (o.vx || 0); p.vy = Math.sin(a) * v; p.grav = k.grav; p.life = p.max = k.life * (0.7 + Math.random() * 0.6); p.size = k.size * (0.6 + Math.random() * 0.8); p.op = k.op;
+      p.vx = Math.cos(a) * v + (o.vx || 0); p.vy = Math.sin(a) * v + (o.vy || 0); p.grav = k.grav; p.life = p.max = k.life * (0.7 + Math.random() * 0.6); p.size = k.size * (0.6 + Math.random() * 0.8); p.op = k.op;
       p.sp.material.map = SHAPES[k.tex || 'puff']; p.rot = k.spin ? Math.random() * 6.283 : 0; p.spin = k.spin ? (Math.random() - 0.5) * 2 * k.spin : 0; p.sp.material.rotation = p.rot;
       p.sp.visible = true;
     }
@@ -367,6 +374,7 @@ export function createView(canvas) {
       return true;
     };
     mats.moss.color.setHex(look.moss ?? 0xffffff); mats.earth.color.setHex(look.earth ?? 0xffffff);
+    mats.moss.map = look.cap === 'stone' ? tex.flag : tex.moss; mats.earth.map = look.body === 'stone' ? tex.masonry : look.body === 'bark' ? tex.bark : tex.earth; mats.moss.needsUpdate = mats.earth.needsUpdate = true;
     mats.bark.color.setHex(look.bark ?? 0xffffff); mats.barkFar.color.setHex(look.barkFar ?? 0x3a2c20);
     { const lv = look.leaves || [0x2f6f3a, 0x1f5a38, 0x4c8a3c]; mats.leaf.color.setHex(lv[0]); mats.leafDark.color.setHex(lv[1]); mats.leafLight.color.setHex(lv[2]); mats.leafDark.emissive.setHex(lv[1]).multiplyScalar(0.45); mats.vine.color.setHex(look.vine ?? 0x4f8a3a); }
     const flareB = new Batch(world, M.geo.cone, mats.bark, 600), rootB = new Batch(world, M.geo.cone, mats.bark, 4200), mossB = new Batch(world, M.geo.ico, mats.leafDark, 2400), mossL = new Batch(world, M.geo.ico, mats.leafLight, 1200);
@@ -894,6 +902,7 @@ export function createView(canvas) {
       m.userData.halo = M.halo(m, 0x7fe9ff, 6, 0.6);
       const arrow = M.makeArrow(); arrow.visible = false; world.add(arrow); m.userData.arrow = arrow; dyn.shots.push(m);
     }
+    if (look.grass === false) for (const b of [grass, fern, stalk, capA, capB, droop, drip, ...petal]) b.cells.clear();      // a paved floor grows nothing
     Batch.finish(); res.grace = 2500;
     // Scenery never moves: work out where each piece sits once, not every frame.
     const moving = new Set([dyn.sky, ...dyn.shots, ...dyn.jets.map((j) => j.flame), ...dyn.pots.map((q) => q.mark)]);
@@ -1486,6 +1495,7 @@ export function createView(canvas) {
     { const amb = (L.look && L.look.ambient) || (L.id === 'forest' ? 'fall' : null), reg = (L.regions || []).find((q) => cam.x >= q.x0 && cam.x < q.x1);
       if (amb && dt > 0 && Math.random() < dt * (amb === 'wisp' ? 1.2 : 2.4)) burst(amb, cam.x + (Math.random() - 0.5) * halfW * 2.6, cam.y + (amb === 'ember' || amb === 'mote' ? -halfH * Math.random() : halfH * (0.5 + Math.random() * 0.6)), 1,
         { spread: 1, vx: amb === 'fall' ? -0.8 : 0, color: amb === 'fall' ? (reg && reg.kind === 'autumn' ? [0xd9862a, 0xc9622a, 0xe0a83a][Math.floor(Math.random() * 3)] : [0x8fc24f, 0x6fae4a, 0xb6d86a][Math.floor(Math.random() * 3)]) : undefined }); }
+    if (L.look && L.look.weather === 'rain' && dt > 0) for (let i = 0; i < 2; i++) burst('rain', cam.x + (Math.random() - 0.5) * halfW * 2.5, cam.y + halfH * (0.1 + Math.random() * 1.0), 1, { vy: -27, vx: -3.5, spread: 0 });
     if (dt > 0 && Math.random() < dt * 3) burst('drift', cam.x + (Math.random() - 0.5) * halfW * 2.4, cam.y + halfH * (0.2 + Math.random()), 1, { spread: 1, color: mood.drift.getHex() });
 
     // Light and fog shift as the road passes from one stretch to the next.
@@ -1498,6 +1508,11 @@ export function createView(canvas) {
     mood.power += (A[3] + (B[3] - A[3]) * ease - mood.power) * f;
     scene.fog.color.copy(mood.fog); scene.background.copy(mood.fog); hemi.color.copy(mood.sky); sun.color.copy(mood.sun); sun.intensity = mood.power;
     dyn.sky.material.color.copy(mood.sky).lerp(mood.a.setHex(0xffffff), 0.45);
+    if (L.look && L.look.weather === 'rain' && options.flashes) {      // sheet lightning far off, now and then; off with Flashes
+      dyn.boltT = (dyn.boltT ?? 5) - dt; if (dyn.boltT < 0) { dyn.boltT = 9 + Math.random() * 14; dyn.bolt = 1; }
+      dyn.bolt = Math.max(0, (dyn.bolt || 0) - dt * 3.2);
+      const k = dyn.bolt * (Math.sin(time * 55) > 0 ? 1 : 0.45); dyn.sky.material.color.lerp(mood.a.setHex(0xffffff), k * 0.8); hemi.intensity = 1.25 + k * 0.9;
+    } else hemi.intensity = 1.25;
     if (dyn.fallTex) dyn.fallTex.offset.y += dt * 0.55;
     if (dyn.water) {      // glints drift; anything dropping through the surface throws up a splash
       dyn.water.glint.offset.x += dt * 0.012; dyn.water.glint.offset.y = Math.sin(time * 0.4) * 0.02;

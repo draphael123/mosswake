@@ -223,6 +223,8 @@ function updatePlayer(s, input, pressed) {
   p.dropT = Math.max(0, p.dropT - DT);
   p.landT = Math.max(0, p.landT - DT);
   p.jumpBuf = pressed.jump ? 0.12 : Math.max(0, p.jumpBuf - DT);
+  // A dash is a dodge: for as long as it lasts, and a breath after, bodies and bolts pass through.
+  p.ghost = p.rolling > 0 ? 0.14 : Math.max(0, (p.ghost || 0) - DT);
 
   if (pressed.swap && s.partner && p.swapCd <= 0 && p.vine < 0) {
     s.lead = other(s.lead); p.swapCd = 0.5; p.rolling = 0; p.attackT = 0;
@@ -701,7 +703,7 @@ function updateShots(s) {
       if (sh.life > 0 && bossHit(s, sh.x - 0.35, sh.x + 0.35, sh.y - 0.35, sh.y + 0.35, 'bolt')) { sh.life = 0; emit(s, 'shotHit', { x: sh.x, y: sh.y, friendly: true }); }
     } else if (s.mode === 'play') {
       const p = s.p, hw = hero(s).w / 2;
-      if (overlaps(sh.x - 0.25, sh.x + 0.25, sh.y - 0.25, sh.y + 0.25, p.x - hw, p.x + hw, p.y, p.y + boxH(s))) { sh.life = 0; hurt(s, Math.sign(sh.vx)); }
+      if (!(p.ghost > 0 && !sh.wave) && overlaps(sh.x - 0.25, sh.x + 0.25, sh.y - 0.25, sh.y + 0.25, p.x - hw, p.x + hw, p.y, p.y + boxH(s))) { sh.life = 0; hurt(s, Math.sign(sh.vx)); }
     }
   }
   if (s.shots.length > 24) s.shots = s.shots.filter((sh) => sh.life > 0);
@@ -737,6 +739,8 @@ function touchEnemies(s, input) {
       chainUp(s);
       killEnemy(s, e, 'roll');
       p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); s.hitstop = 2;   // a kill keeps the roll going
+    } else if (p.ghost > 0 && !fromAbove) {
+      /* dashing: spikes and shields are slipped past, not struck */
     } else {
       if (fromAbove) { p.vy = 10; p.noCut = true; }
       hurt(s, p.x < e.x ? -1 : 1);
@@ -891,6 +895,7 @@ function touchBoss(s, input) {
     p.vy = input.jump ? 17 : 13; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, by1 - 0.2);
     if (bossOpen(b)) bossHit(s, bx0, bx1, by0, by1, 'stomp');
     else if (b.state !== 'reel') hurt(s, p.x < b.x ? -1 : 1);      // antlers up: no landing there
+  } else if (p.ghost > 0) { /* dashed through him */
   } else if (b.state === 'stalk' || b.state === 'charge' || b.state === 'windup' || b.state === 'chargeUp' || b.state === 'lobUp' || b.state === 'leapUp' || b.state === 'leap' || b.state === 'summon') hurt(s, p.x < b.x ? -1 : 1);
 }
 

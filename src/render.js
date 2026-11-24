@@ -885,16 +885,20 @@ export function createView(canvas) {
   }
   // The five chiefs: the same goblin grown large, each with his own colour, headgear and weapon.
   const CHIEFS = {
-    toll: { H: 2.45, wide: 1.05, tint: [0.78, 1.15, 0.74], glow: 0x1c4212, mul: [1, 1, 1], club: 0x8a929c },
-    skrag: { H: 2.4, wide: 1.28, tint: [1.05, 1.0, 0.5], glow: 0x33300c, mul: [1.35, 1.15, 0.55], club: 0xd8dde4 },
-    grub: { H: 2.75, wide: 0.86, tint: [0.45, 0.85, 0.5], glow: 0x0c2a14, mul: [0.55, 0.85, 0.75], club: 0x5a3b22 },
-    mire: { H: 2.4, wide: 0.95, tint: [0.72, 0.7, 1.15], glow: 0x1a1640, mul: [0.8, 0.72, 1.4], club: 0xb07aff },
-    king: { H: 3.0, wide: 1.1, tint: [1.15, 0.78, 0.55], glow: 0x3a1608, mul: [1.4, 0.75, 0.65], club: 0xe3bb4e },
+    // On the orc each chief has his own hide, cloth and hair, his own build (bones resized), and his own weapon in hand.
+    toll: { H: 2.45, wide: 1.05, tint: [0.78, 1.15, 0.74], glow: 0x1c4212, skin: 0x6f8a34, cloth: 0x5a3d26, hair: 0x2a2620, shape: {} },                                                             // the plain mossy brute
+    skrag: { H: 2.15, wide: 1.5, tint: [1.05, 1.0, 0.5], glow: 0x33300c, skin: 0xd08a34, cloth: 0xe6dcc0, hair: 0x7a2a1a, shape: { Abdomen: [1.35, 1, 1.4], Head: [0.9] } },                           // squat, fat and ochre
+    grub: { H: 3.1, wide: 0.74, tint: [0.45, 0.85, 0.5], glow: 0x0c2a14, skin: 0x3f6f62, cloth: 0x2f5a2a, hair: 0x9ad06a, shape: { UpperArmL: [1, 1.3, 1], UpperArmR: [1, 1.3, 1], Head: [0.86] } },    // tall, thin, long in the arm, bark-teal
+    mire: { H: 2.3, wide: 0.92, tint: [0.72, 0.7, 1.15], glow: 0x1a1640, skin: 0x8f86c8, cloth: 0x3a2a5a, hair: 0xe9dfc0, shape: { Head: [1.18], Abdomen: [0.9, 1, 0.9] } },                         // small, big-headed, the colour of marsh light
+    king: { H: 3.35, wide: 1.2, tint: [1.15, 0.78, 0.55], glow: 0x3a1608, skin: 0xa8402c, cloth: 0x6a1420, hair: 0xe3bb4e, shape: { Torso: [1.15, 1.08, 1.15], Head: [1.08] } },                       // the biggest, blood-red and gilded
   };
   function makeBossRig(look) {
     const c = CHIEFS[look] || CHIEFS.toll, orc = hasRig('chief'), H = orc ? c.H * 1.08 : c.H;
-    const rig = orc ? spawnRig('chief', { height: H, mul: c.mul }) : spawnRig('goblin', { height: H, tint: c.tint, glow: c.glow });
-    if (orc) rig.tintPart(/Weapon/, c.club);
+    const rig = orc ? spawnRig('chief', { height: H }) : spawnRig('goblin', { height: H, tint: c.tint, glow: c.glow });
+    if (orc) {
+      rig.tintPart(/^Orc_1$/, c.skin); rig.tintPart(/^Orc_3$/, c.cloth); rig.tintPart(/^Orc_8$/, c.hair);
+      rig.inner.traverse((o) => { if (/Weapon/.test(o.name)) o.visible = false; });      // every chief carries his own weapon instead of the one spiked club
+    }
     const gold = M.material(0xe3bb4e, { metalness: 0.8, roughness: 0.3 }), wood = M.material(0x5a3b22, { roughness: 1 });
     // Headgear was sized for the goblin's head; on the orc it is fitted to where his head bone is.
     const hp = orc ? rig.bonePos('Head') : null, lift = hp ? hp.y / H + 0.1 - 0.77 : 0, big = orc ? 1.25 : 1;
@@ -919,12 +923,22 @@ export function createView(canvas) {
       const king = look === 'king', metal = king ? gold : IRON;
       on('Head', bit(M.geo.cyl, gold, 0.2 * H, (king ? 0.08 : 0.045) * H, 0.2 * H), 0, king ? 0.96 : 0.94, 0);
       if (king) { for (let i = 0; i < 6; i++) { const a = i * 1.047; on('Head', bit(M.geo.cone, gold, 0.03 * H, 0.12 * H, 0.03 * H), Math.cos(a) * 0.18, 1.05, Math.sin(a) * 0.18); on('Head', bit(M.geo.sphere, M.glowing(0xff3a3a, 2.4), 0.02 * H, 0.02 * H, 0.02 * H), Math.cos(a) * 0.2, 0.96, Math.sin(a) * 0.2); }
-        on('Body', bit(M.geo.sphere, M.material(0xf2ede0, { roughness: 1 }), 0.26 * H, 0.07 * H, 0.3 * H), 0, 0.6, 0); on('Body', bit(M.geo.box, M.material(0xa01a1a, { side: THREE.DoubleSide }), 0.02 * H, 0.46 * H, 0.42 * H), -0.2, 0.36, 0);
+        on('Body', bit(M.geo.sphere, M.material(0xb8b0a0, { roughness: 1 }), 0.2 * H, 0.05 * H, 0.24 * H), 0, 0.6, 0); on('Body', bit(M.geo.box, M.material(0xa01a1a, { side: THREE.DoubleSide }), 0.02 * H, 0.46 * H, 0.42 * H), -0.2, 0.36, 0);
       } else for (const z of [0.15, -0.15]) { on('Head', bit(M.geo.cone, BONE, 0.028 * H, 0.34 * H, 0.028 * H, z * 4.5, 0, 0), 0, 1.1, z); on('Head', bit(M.geo.cone, BONE, 0.02 * H, 0.16 * H, 0.02 * H, z * 4.5, 0, -0.9), 0.06, 1.12, z * 1.25); }
       w(bit(M.geo.box, metal, (king ? 0.3 : 0.26) * H, (king ? 0.2 : 0.17) * H, (king ? 0.2 : 0.17) * H), 0, 0.6, 0);
       for (const z of [0.09, -0.09]) w(bit(M.geo.box, M.glowing(king ? 0xff3a3a : 0xff8a3a, 2.2), 0.11 * H, 0.04 * H, 0.008 * H), 0, 0.6, king ? z * 1.15 : z);
     }
-    weapon.position.set(0.12 * H, 0.5 * H, 0.2 * H); if (!orc) rig.root.add(weapon);
+    weapon.position.set(0.12 * H, 0.5 * H, 0.2 * H);
+    if (!orc) rig.root.add(weapon);
+    else {      // set in the right fist, lying along the forearm, before anything is reshaped
+      const hand = rig.bonePos('Middle1R') || rig.bonePos('LowerArmR'), elbow = rig.bonePos('LowerArmR');
+      if (hand && elbow) {
+        weapon.scale.setScalar(1.45); weapon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.42, 0.9, 0).normalize());      // held upright and a little forward; it then swings with the arm
+        const grip = new THREE.Vector3(0, 0.12 * H * 1.45, 0).applyQuaternion(weapon.quaternion);
+        rig.attach('LowerArmR', weapon, [hand.x - grip.x, hand.y - grip.y, hand.z - grip.z]);
+      }
+      for (const b in c.shape) rig.scaleBone(b, ...c.shape[b]);
+    }
     rig.root.scale.set(c.wide, 1, c.wide);
     return { rig, weapon, orc, ang: 0.5, lean: 0, last: '' };
   }
@@ -1351,5 +1365,5 @@ export function createView(canvas) {
   const spot = new THREE.Vector3();
   // Where a point on the play plane sits on screen, as fractions of width and height.
   const toScreen = (x, y) => { spot.set(x, y, 0).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2]; };
-  return { setLevel, draw, onEvent, resize, setOptions, burst, impact, toScreen, renderer, scene, camera, cam, options, res };
+  return { setLevel, draw, onEvent, resize, setOptions, burst, impact, toScreen, renderer, scene, camera, cam, options, res, makeBossRig };
 }

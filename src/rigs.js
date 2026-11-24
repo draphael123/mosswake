@@ -139,6 +139,8 @@ export function spawnRig(name, variant = {}) {
       b.quaternion.copy(qC.invert().multiply(qA).multiply(qB));
     },
     length: (state) => (L.clips[state] ? L.clips[state].duration : 0),
+    // Reshape the body: a bone's size carries to everything hung from it.
+    scaleBone(name, x, y = x, z = x) { if (bones[name]) bones[name].scale.set(x, y, z); },
     // Where a bone is, in the rig's own space, at a given moment of a clip. For timing clips against the rules.
     probe(state, time, bone) { const a = actions[state]; if (!a) return null; mixer.stopAllAction(); a.reset().play(); a.time = time; mixer.update(0); cur = null; return this.bonePos(bone); },
     update(dt) { mixer.update(dt); },

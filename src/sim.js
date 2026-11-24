@@ -377,8 +377,9 @@ function swim(s, input, pressed, dir, pool) {
   p.anim = 'swim';
 }
 
-// Goblin catapults: the set piece. Each flings whoever is in its cup along one fixed arc, usually into the
-// next. `auto` ones fire by themselves; the rest wait for jump, and fire anyway if you dither.
+// Portals: the set piece (called cannons in the data, from their first form as catapults; Daniel asked for
+// portals instead). Each carries whoever enters it along one fixed arc, usually into the next. `auto` ones
+// send you on by themselves; the rest wait for jump, and send you anyway if you dither.
 function inCatapult(s, pressed) {
   const p = s.p, c = s.level.cannons[p.cannon];
   p.px = p.x; p.py = p.y; p.x = c.x; p.y = c.y; p.vx = 0; p.vy = 0; p.ground = false; p.anim = 'cannon'; p.invuln = Math.max(p.invuln, 0.15);

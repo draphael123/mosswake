@@ -226,3 +226,7 @@ He asked what was still missing against Donkey Kong Country in look and play, th
 - **Title cards.** `ui.card`: a level's name and one line about it as you walk in; a chief's name in red with a word on how to beat him as he wakes (`tag` on the level and on its boss).
 
 Still to do from the list he approved: a mount; real secrets (a bonus room per level, breakable walls, blind drops); levels rebuilt round one escalating idea each and round the dash-jump; landmarks in the far planes; enemy idles and reactions as far as the rigs allow; more levels.
+
+### Portals, not catapults (2026-11-25; Daniel: "I am not sure barrels make sense. What about portals?")
+
+The set piece keeps its rules and tested placements but is now a portal: a floating ring of carved stone with lit runes and a whirl of light. You enter as yourself and travel as a streak of light with a tail, then step out with a burst where it sets you down or into the next ring. Sparks drift out of each ring along the line it sends you. The data is still called `cannons`; the check is `node tools/portal-test.mjs`. Standing rule, now twice stated by him: set pieces and props are fantasy things (runestones, flasks, portals), never barrels or tubs.

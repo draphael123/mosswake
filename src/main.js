@@ -16,7 +16,7 @@ const CHANGES = [
     'Lantern Keep has a flagstone floor and coursed stone under it; the Hollow Oak is bark all the way down',
     'Rain and far-off lightning over Withered Reach',
     'A title card as you enter each level, and one for each chief with a word on how to beat him',
-    'Goblin catapults: jump into a slung tub and it flings you along its arc, sometimes into the next one. Each level has at least one',
+    'Portals: jump into a ring of carved stone and it carries you as a streak of light along its arc, sometimes into the next ring. Each level has at least one',
     'The letters M, O, S, S are hidden in every level. Find all four for a life. Two in the marsh are under water',
   ]],
   ['25 November', [
@@ -456,8 +456,8 @@ function handle(e) {
       else if (e.kind !== 'life') audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
     case 'life': audio.sfx('extra_life'); ui.toast(e.letters ? 'M-O-S-S! One more life' : e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
-    case 'cannonIn': audio.sfx('land', { rate: 0.7, vol: 0.8 }); break;
-    case 'cannonFire': audio.sfx('throw', { rate: 0.6 }); audio.sfx('boss_slam', { vol: 0.45, rate: 1.4 }); rumble(0.7, 160); break;
+    case 'cannonIn': audio.sfx('door', { rate: 1.5, vol: 0.8 }); break;
+    case 'cannonFire': audio.sfx('staff_cast', { rate: 0.7 }); audio.sfx('swap', { rate: 1.4, vol: 0.7 }); rumble(0.5, 140); break;
     case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); if (settings.flashes) ui.hurtFlash(); break;
     case 'shieldBreak': if (settings.flashes) ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
     case 'heroLost': if (settings.flashes) ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;

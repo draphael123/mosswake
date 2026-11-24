@@ -875,17 +875,24 @@ export function createView(canvas) {
       else { const top = new THREE.Mesh(M.geo.box, mats.moss); top.scale.set(w * 0.96, 0.1, 1.9); top.position.set(0, 0.02, -0.1); g.add(top); for (let i = 0; i < 3; i++) { const cr = new THREE.Mesh(M.geo.box, M.material(0x1a120c)); cr.scale.set(0.04, 0.3, 0.02); cr.position.set(-w / 3 + i * w / 3, -0.25, 0.91); cr.rotation.z = 0.4 - i * 0.4; g.add(cr); } }
       g.userData.x = (d.x0 + d.x1) / 2; g.position.set(g.userData.x, d.y, 0); world.add(g); return g;
     });
-    // Catapults: a banded tub slung on ropes, tipped the way it throws, with three lit chevrons showing the line.
+    // Portals: a ring of carved stone hanging in the air with a slow whirl of light inside it, and a drift of
+    // sparks leaving it along the line it will carry you. No ropes, no frame: it is magic, and reads as it.
+    const whirlT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64);
+      const g = x.createRadialGradient(0, 0, 2, 0, 0, 62); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-64, -64, 128, 128);
+      x.strokeStyle = 'rgba(255,255,255,0.9)'; x.lineWidth = 3; x.lineCap = 'round'; for (let i = 0; i < 5; i++) { x.rotate(1.2566); x.beginPath(); for (let t = 0; t < 1; t += 0.05) x.lineTo(Math.cos(t * 3.4) * t * 56, Math.sin(t * 3.4) * t * 56); x.stroke(); }
+      return new THREE.CanvasTexture(c); })();
+    const ringGeo = new THREE.TorusGeometry(1.15, 0.2, 8, 20), stoneM = M.material(look.portalStone ?? 0x6a6478, { roughness: 0.9 });
     dyn.cannons = (L.cannons || []).map((c) => {
-      const g = new THREE.Group(), tilt = new THREE.Group(), tub = M.material(0x7a5a36, { roughness: 1 }), iron = M.material(0x3a3a42, { metalness: 0.5, roughness: 0.5 });
-      const add = (parent, geo, material, x, y, z, sx, sy, sz, rz = 0) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.z = rz; m.castShadow = true; parent.add(m); return m; };
-      g.position.set(c.x, c.y + 0.55, 0); g.add(tilt); tilt.rotation.z = ((c.ang - 90) * Math.PI) / 180;
-      add(tilt, M.geo.cyl, tub, 0, 0, 0, 0.92, 1.25, 0.92); add(tilt, M.geo.cyl, iron, 0, 0.42, 0, 0.97, 0.1, 0.97); add(tilt, M.geo.cyl, iron, 0, -0.38, 0, 0.97, 0.1, 0.97);
-      add(tilt, M.geo.cyl, M.material(0x16100c), 0, 0.63, 0, 0.8, 0.02, 0.8); add(tilt, M.geo.cyl, RED, 0, 0.6, 0, 0.99, 0.07, 0.99);
-      const arrows = [1.35, 1.95, 2.55].map((y) => { const a = add(tilt, M.geo.cone, M.glowing(0xffc46a, 1.6), 0, y, 0, 0.2, 0.34, 0.08); a.castShadow = false; return a; });
-      for (const sx of [-0.75, 0.75]) add(g, M.geo.cyl, M.material(0xb8a070), sx, 20, -0.5, 0.035, 40, 0.035);
-      world.add(g); return { g, tilt, arrows, kick: 0 };
+      const g = new THREE.Group(), hue = 0x9a7aff, a = (c.ang * Math.PI) / 180;
+      g.position.set(c.x, c.y + 0.75, 0);
+      const ring = new THREE.Mesh(ringGeo, stoneM); ring.castShadow = true; g.add(ring);
+      const runes = []; for (let i = 0; i < 8; i++) { const r2 = new THREE.Mesh(M.geo.box, M.glowing(hue, 1.6)); const t = (i / 8) * 6.283; r2.position.set(Math.cos(t) * 1.15, Math.sin(t) * 1.15, 0.2); r2.scale.set(0.09, 0.26, 0.04); r2.rotation.z = t + Math.PI / 2; g.add(r2); runes.push(r2); }
+      const whirl = new THREE.Mesh(new THREE.CircleGeometry(1.02, 24), new THREE.MeshBasicMaterial({ map: whirlT, color: hue, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); whirl.position.z = 0.02; g.add(whirl);
+      const glow = M.halo(g, hue, 5.5, 0.35, [0, 0, -0.3]);
+      world.add(g); return { g, ring, runes, whirl, glow, kick: 0, dx: Math.cos(a), dy: Math.sin(a), x: c.x, y: c.y + 0.75 };
     });
+    // The light a hero becomes between portals.
+    dyn.wisp = new THREE.Group(); { const core = new THREE.Mesh(M.geo.sphere, M.glowing(0xffffff, 3)); core.scale.setScalar(0.28); dyn.wisp.add(core); dyn.wispGlow = M.halo(dyn.wisp, 0xbfa8ff, 3.2, 0.8); } dyn.wisp.visible = false; world.add(dyn.wisp);
     dyn.jets = [];
     const spike = new Batch(world, M.geo.cone, M.material(0xe6d9a8, { roughness: 0.5 }), 600, true);
     for (const h of L.hazards || []) {
@@ -915,7 +922,8 @@ export function createView(canvas) {
   function onEvent(e, s) {
     switch (e.type) {
       case 'jump': if (!e.vine) burst('dust', e.x, e.y + 0.1, 4, { up: true }); break;
-      case 'land': burst('dust', e.x, e.y + 0.1, e.hard ? 10 : 5, { up: true, spread: 0.8 }); cam.ky = e.hard ? -0.22 : -0.08; if (e.hard) cam.shake = 0.18; break;
+      case 'land': burst('dust', e.x, e.y + 0.1, e.hard ? 10 : 5, { up: true, spread: 0.8 }); cam.ky = e.hard ? -0.22 : -0.08; if (e.hard) cam.shake = 0.18;
+        if (dyn.wisp && dyn.wisp.visible) { burst('magic', e.x, e.y + 0.6, 14, { color: 0xbfa8ff, power: 1.3 }); impact(e.x, e.y + 0.6, 0xe0d0ff, 2.6); } break;      // stepping out of the light
       case 'roll': burst('dust', e.x, e.y + 0.15, 6, { up: true }); cam.kx = s.p.face * 0.14; break;
       case 'skid': burst('dust', e.x + s.p.face * 0.3, e.y + 0.1, 5, { up: true, vx: -s.p.face * 3 }); break;
       case 'step': if (e.fast) burst('dust', e.x - s.p.face * 0.3, e.y + 0.08, 2, { up: true, power: 0.6 }); break;
@@ -948,9 +956,9 @@ export function createView(canvas) {
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
-      case 'cannonIn': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = -0.5; burst('dust', e.x, e.y + 0.9, 5, { up: true }); cam.ky = -0.1; break;
-      case 'cannonFire': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 1; burst('spark', e.x + Math.cos(e.ang) * 1.2, e.y + 0.6 + Math.sin(e.ang) * 1.2, 16, { color: 0xffc46a, power: 1.5 }); burst('dust', e.x, e.y + 0.6, 10, { power: 1.6 });
-        cam.kx = Math.cos(e.ang) * 0.4; cam.ky = Math.sin(e.ang) * 0.3; cam.shake = Math.max(cam.shake, 0.22); break;
+      case 'cannonIn': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 0.6; burst('magic', e.x, e.y + 0.75, 12, { color: 0xbfa8ff, spread: 1.2 }); impact(e.x, e.y + 0.75, 0xbfa8ff, 2.6); break;
+      case 'cannonFire': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 1; burst('magic', e.x + Math.cos(e.ang) * 1.2, e.y + 0.75 + Math.sin(e.ang) * 1.2, 18, { color: 0xbfa8ff, power: 1.6 }); impact(e.x, e.y + 0.75, 0xe0d0ff, 3.4);
+        cam.kx = Math.cos(e.ang) * 0.3; cam.ky = Math.sin(e.ang) * 0.22; break;
       case 'splash': if (e.out) { burst('drop', e.x, e.y + 0.1, 14, { up: true, spread: 0.8 }); impact(e.x, e.y + 0.1, 0xbfe8e0, 2.2); } break;
       case 'stroke': burst('bubble', e.x, e.y, 6, { up: true, spread: 0.7 }); break;
       case 'crumbStart': burst('dust', e.x, e.y, 4, { spread: 1.5 }); break;
@@ -1219,19 +1227,24 @@ export function createView(canvas) {
       weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, threw: lead.threw || 0, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
-    if (p.cannon >= 0 && s.mode === 'play') lead.root.visible = false;      // down in the cup
-    if (p.shot > 0 && !p.ground && s.mode === 'play') {      // flung: tucked and tumbling, trailing sparks
-      const body = lead.authored && options.rigs ? lead.authored.root : lead.spin; body.rotation.z = -p.face * time * 13; body.position.y = 0.75;
-      if (dt > 0) burst('spark', px, py + 0.8, 1, { color: 0xffd98a, power: 0.3 });
+    // In a portal, and carried between portals, there is no body to see: only a light with a tail.
+    const carried = s.mode === 'play' && (p.cannon >= 0 || (p.shot > 0 && !p.ground));
+    if (carried) lead.root.visible = false;
+    dyn.wisp.visible = carried && p.cannon < 0;
+    if (dyn.wisp.visible) {
+      const hue = s.lead === 'mage' ? 0x8fd0ff : 0xffd98a;
+      dyn.wisp.position.set(px, py + 0.8, 0.2); dyn.wisp.scale.setScalar(1 + Math.sin(time * 30) * 0.12); dyn.wispGlow.material.color.setHex(hue);
+      if (dt > 0) { burst('magic', px, py + 0.8, 2, { color: hue, power: 0.25, spread: 0.3 }); burst('spark', px, py + 0.8, 1, { color: 0xbfa8ff, power: 0.2 }); }
     }
     for (const q of dyn.cannons || []) {
-      q.kick += (0 - q.kick) * Math.min(1, dt * 9); q.tilt.scale.set(1 - q.kick * 0.12, 1 + q.kick * 0.3, 1 - q.kick * 0.12);
-      q.arrows.forEach((a, i) => { a.material.emissiveIntensity = 0.5 + Math.max(0, Math.sin(time * 6 - i * 1.1)) * 2.2; });
+      q.kick += (0 - q.kick) * Math.min(1, dt * 7);
+      const here = s.mode === 'play' && p.cannon >= 0 && Math.abs(q.x - p.x) < 0.1 && Math.abs(q.y - 0.75 - p.y) < 0.1;
+      q.whirl.rotation.z = -time * (here ? 9 : 1.6); q.whirl.scale.setScalar(1 + q.kick * 0.5 + (here ? Math.sin(time * 24) * 0.06 : 0)); q.whirl.material.opacity = 0.75 + q.kick * 0.25;
+      q.ring.rotation.z = Math.sin(time * 0.7 + q.x) * 0.08; q.g.position.y = q.y + Math.sin(time * 1.3 + q.x) * 0.12; q.g.scale.setScalar(1 + q.kick * 0.14);
+      q.runes.forEach((r2, i) => { r2.material.emissiveIntensity = 0.7 + Math.max(0, Math.sin(time * 4 - i * 0.785)) * (here ? 4 : 1.8); });
+      q.glow.material.opacity = 0.3 + q.kick * 0.4 + (here ? 0.25 : 0);
+      if (dt > 0 && Math.abs(q.x - cam.x) < 26 && Math.random() < dt * 9) burst('spark', q.x + q.dx * 1.2, q.y + q.dy * 1.2, 1, { color: 0xbfa8ff, power: 0.15, vx: q.dx * 5.5, vy: q.dy * 5.5, spread: 0.5 });      // which way it sends you
     }
-    if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
-    if (p.rolling > 0 && s.mode === 'play' && dt > 0) { burst('dust', px - p.face * 0.5, py + 0.15, 1, { up: true }); burst(s.lead === 'mage' ? 'magic' : 'spark', px - p.face * (0.4 + Math.random()), py + 0.4 + Math.random() * 0.9, 1, { power: 0.2, vx: -p.face * 5, color: s.lead === 'mage' ? 0x9aa0ff : 0xe8eef8 }); }
-    if (p.anim === 'skid' && s.mode === 'play' && dt > 0 && Math.random() < dt * 30) burst('dust', px + p.face * 0.4, py + 0.1, 1, { up: true, vx: -p.face * 2 });
-    if (p.sliding && s.mode === 'play' && dt > 0) burst('dust', px - p.face * 0.5, py + 0.12, 2, { up: true, power: 0.9 });
     if (done && Math.random() < dt * 14) burst('confetti', px + (Math.random() - 0.5) * 7, L.goal.y + 5.5, 1, { color: [0xffd76a, 0xff8fb0, 0x8fd8ff, 0xb6ff8a][Math.floor(Math.random() * 4)], power: 0.3 });
 
     // The partner has a body of its own in the rules; draw it where it is.

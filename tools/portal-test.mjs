@@ -1,5 +1,5 @@
-// Every catapult in every level: drop each hero into the cup and report where the chain sets them down
-// and which letters it carries them through. Run: node tools/catapult-test.mjs
+// Every portal in every level: put each hero into the ring and report where the chain sets them down
+// and which letters it carries them through. Run: node tools/portal-test.mjs
 import { createSim, step } from '../src/sim.js';
 import * as LV from '../src/levels.js';
 import { buildForest } from '../src/level.js';
@@ -14,9 +14,9 @@ for (const id in B) {
     for (; t < 900; t++) { step(s, {}); for (const e of s.events) if (e.type === 'cannonFire') cups++; s.events.length = 0; if (s.p.cannon < 0 && t > 5 && (s.p.ground || s.p.swim || s.mode !== 'play')) break; }
     const ok = s.mode === 'play' && s.p.ground && s.partner;
     if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id} catapult ${i} as ${who}: ${cups} thrown, set down at ${s.p.x.toFixed(1)},${s.p.y.toFixed(1)}, letters ${s.letters.map((v, j) => (v ? 'MOSS'[j] : '.')).join('')}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${id} portal ${i} as ${who}: ${cups} thrown, set down at ${s.p.x.toFixed(1)},${s.p.y.toFixed(1)}, letters ${s.letters.map((v, j) => (v ? 'MOSS'[j] : '.')).join('')}`);
   }
   console.log(`     ${id} letters: ${B[id]().pickups.filter((k) => k.type === 'letter').map((k) => `${'MOSS'[k.id]}@${k.x},${k.y}`).join('  ')}`);
 }
-console.log(bad ? `${bad} failed` : 'all catapults set their rider down safely');
+console.log(bad ? `${bad} failed` : 'every portal sets its traveller down safely');
 process.exit(bad ? 1 : 0);

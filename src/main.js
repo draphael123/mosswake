@@ -12,6 +12,11 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['25 November', [
+    'Distance: far skylines behind the open-air levels and dark growth along the near edge of the road',
+    'Enemies and spikes carry a warm glow so they stand out from the scenery. New setting: Enemy glow',
+    'Particles have shapes: leaves, stars, chips, droplets, bubbles. Leaves fall in the forest, embers rise in the camp and keep, mist drifts over the marsh',
+  ]],
   ['24 November, late', [
     'The Lantern-Keeper\u2019s Stall on the map: motes from finished levels fill a purse, and buy spare hearts, a packed blade or shield, and three things kept for good',
     'A new map: each stop is a picture of the place, and the road ahead stays dark until you light it',
@@ -64,7 +69,7 @@ const purse = () => progress.purse || 0;
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
-  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', steady: true, lead: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
+  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', steady: true, lead: 'normal', aura: true, keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
 });
 function loadSettings() {
   const d = defaults();
@@ -90,7 +95,7 @@ const audio = createAudio(settings);
 const ui = createUI(document.getElementById('ui'), (n) => audio.sfx(n));
 view.setLevel(level);
 const applyDisplay = () => {
-  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs, steady: settings.steady, lead: { off: 0, normal: 2.6, far: 3.8 }[settings.lead] ?? 2.6,
+  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs, steady: settings.steady, aura: settings.aura, lead: { off: 0, normal: 2.6, far: 3.8 }[settings.lead] ?? 2.6,
     sat: { soft: 1.08, vivid: 1.3, storybook: 1.55 }[settings.vivid] || 1.3, exposure: 0.9 + settings.brightness * 0.125, particles: { few: 0.45, normal: 1, lots: 1.6 }[settings.particles] || 1 });
   document.getElementById('ui').style.fontSize = { small: '1.8cqh', normal: '2.1cqh', large: '2.5cqh' }[settings.hud] || '2.1cqh';
 };
@@ -165,6 +170,7 @@ function settingsMenu(back, start = 0) {
       option('Brightness', 'brightness', [0, 1, 2, 3, 4], ['Darkest', 'Dark', 'Normal', 'Bright', 'Brightest'], applyDisplay),
       option('Particles', 'particles', ['few', 'normal', 'lots'], ['Few', 'Normal', 'Lots'], applyDisplay),
       toggle('Flashes', 'flashes', applyDisplay),
+      toggle('Enemy glow', 'aura', applyDisplay),
       option('Characters', 'rigs', [true, false], ['Modelled', 'Simple'], applyDisplay),
       option('HUD size', 'hud', ['small', 'normal', 'large'], ['Small', 'Normal', 'Large'], applyDisplay),
       { label: 'Back', act: here(1) }] }) },

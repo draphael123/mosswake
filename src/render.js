@@ -61,6 +61,20 @@ function noiseTexture(base, spread, streak = 0, size = 256, blots = 0) {
 }
 
 // Box whose texture repeats by size instead of stretching.
+// A skyline, white on clear, that tiles sideways: the far planes behind an open-air level.
+function ridgeTexture(kind, seed) {
+  const W = 1024, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), r = rng(seed); x.fillStyle = '#fff';
+  const hill = (base, amp, n) => { const ph = r() * 6; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 8) x.lineTo(i, H - base - amp * (0.5 + 0.5 * Math.sin((i / W) * Math.PI * 2 * n + ph)) - amp * 0.3 * Math.sin((i / W) * Math.PI * 2 * (n * 2 + 1) + ph * 2)); x.lineTo(W, H); x.fill(); };
+  if (kind === 'peaks') { for (let i = 0; i < 9; i++) { const px = (i / 9) * W + r() * 60, h = 110 + r() * 120, w = 120 + r() * 120; for (const o of [-W, 0, W]) { x.beginPath(); x.moveTo(px + o - w, H); x.lineTo(px + o - w * 0.2, H - h * 0.7); x.lineTo(px + o, H - h); x.lineTo(px + o + w * 0.3, H - h * 0.6); x.lineTo(px + o + w, H); x.fill(); } } hill(30, 20, 2); }
+  else if (kind === 'hills') { hill(70, 70, 2); hill(40, 50, 3); }
+  else if (kind === 'trees') { hill(60, 30, 2); for (let i = 0; i < 70; i++) { const px = r() * W, rad = 26 + r() * 34, py = H - 70 - r() * 50; for (const o of [-W, 0, W]) { x.beginPath(); x.arc(px + o, py, rad, 0, 7); x.fill(); x.fillRect(px + o - 4, py, 8, H); } } }
+  else if (kind === 'pines') { hill(50, 30, 2); for (let i = 0; i < 60; i++) { const px = r() * W, h = 70 + r() * 90, w = 22 + r() * 16, by = H - 40 - r() * 30; for (const o of [-W, 0, W]) { x.beginPath(); x.moveTo(px + o - w, by); x.lineTo(px + o, by - h); x.lineTo(px + o + w, by); x.fill(); x.fillRect(px + o - w, by, w * 2, H); } } }
+  else if (kind === 'dead') { hill(36, 26, 2); x.strokeStyle = '#fff'; x.lineCap = 'round'; for (let i = 0; i < 26; i++) { const px = r() * W, h = 70 + r() * 110; for (const o of [-W, 0, W]) { x.lineWidth = 7; x.beginPath(); x.moveTo(px + o, H); x.lineTo(px + o + 6, H - h); x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(px + o + 3, H - h * 0.6); x.lineTo(px + o - 28, H - h * 0.85); x.moveTo(px + o + 4, H - h * 0.75); x.lineTo(px + o + 30, H - h); x.stroke(); } } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // Coursed stone for the inside of the keep.
 function masonryTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -126,7 +140,7 @@ export function createView(canvas) {
   scene.fog = new THREE.Fog(FOG, 30, 105);
   scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 400);
-  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true, lead: 2.6 };
+  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true, lead: 2.6, aura: true };
   // Steady frame rate: when frames are being missed the picture is drawn a little smaller and scaled up,
   // and it is tried at full size again later. A missed frame is one that took half as long again as the
   // quickest recent one, so this works whatever the display's refresh rate is.
@@ -278,6 +292,25 @@ export function createView(canvas) {
     drift: { color: 0xd6ec8f, add: true, size: 0.2, speed: 0.6, grav: -0.5, life: 6, op: 0.75 },
     confetti: { color: 0xffd76a, add: true, size: 0.4, speed: 7, grav: -7, life: 1.6, op: 1 },
   };
+  // Each kind of particle has a shape of its own rather than every one being the same soft dot: a leaf is a
+  // leaf, a spark is a four-pointed star, a chip of bone is a chip. The ones with edges tumble.
+  const shape = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = x.strokeStyle = '#fff'; draw(x); return new THREE.CanvasTexture(c); };
+  const SHAPES = {
+    puff: M.haloTexture(),
+    star: shape((x) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? 6 : 30; x.lineTo(32 + Math.cos(a) * rr, 32 + Math.sin(a) * rr); } x.fill(); const g = x.createRadialGradient(32, 32, 0, 32, 32, 20); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }),
+    leaf: shape((x) => { x.beginPath(); x.moveTo(6, 32); x.quadraticCurveTo(32, 4, 58, 32); x.quadraticCurveTo(32, 60, 6, 32); x.fill(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = 3; x.beginPath(); x.moveTo(10, 32); x.lineTo(54, 32); x.stroke(); }),
+    chip: shape((x) => { x.beginPath(); x.moveTo(10, 40); x.lineTo(26, 10); x.lineTo(54, 22); x.lineTo(44, 52); x.fill(); }),
+    slip: shape((x) => { x.fillRect(14, 22, 36, 20); }),
+    drop: shape((x) => { x.beginPath(); x.moveTo(32, 4); x.quadraticCurveTo(54, 36, 32, 58); x.quadraticCurveTo(10, 36, 32, 4); x.fill(); }),
+    ring: shape((x) => { x.lineWidth = 6; x.beginPath(); x.arc(32, 32, 24, 0, 7); x.stroke(); x.beginPath(); x.arc(24, 24, 4, 0, 7); x.fill(); }),
+  };
+  Object.assign(KINDS.leaf, { tex: 'leaf', spin: 7 }); Object.assign(KINDS.spark, { tex: 'star', spin: 3 }); Object.assign(KINDS.magic, { tex: 'star', spin: 4 }); Object.assign(KINDS.bone, { tex: 'chip', spin: 10 });
+  Object.assign(KINDS.shard, { tex: 'chip', spin: 9 }); Object.assign(KINDS.confetti, { tex: 'slip', spin: 9 }); Object.assign(KINDS.drop, { tex: 'drop' }); Object.assign(KINDS.bubble, { tex: 'ring' }); Object.assign(KINDS.spore, { tex: 'star', spin: 2 });
+  // What drifts through the air of each level.
+  KINDS.fall = { color: 0x8fc24f, add: false, size: 0.3, speed: 0.7, grav: -0.9, life: 6, op: 0.95, tex: 'leaf', spin: 2.5 };
+  KINDS.ember = { color: 0xffa040, add: true, size: 0.16, speed: 0.5, grav: 0.9, life: 4, op: 0.95, tex: 'star', spin: 3 };
+  KINDS.mote = { color: 0xffd070, add: true, size: 0.2, speed: 0.3, grav: 0.15, life: 6, op: 0.8 };
+  KINDS.wisp = { color: 0xd0dcd8, add: false, size: 1.8, speed: 0.5, grav: 0.05, life: 5, op: 0.14 };
   const parts = [];
   for (let i = 0; i < 180; i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: M.haloTexture(), transparent: true, depthWrite: false }));
@@ -292,6 +325,7 @@ export function createView(canvas) {
       p.sp.material.color.setHex(o.color ?? k.color); p.sp.material.blending = k.add ? THREE.AdditiveBlending : THREE.NormalBlending;
       p.x = x + (Math.random() - 0.5) * (o.spread ?? 0.4); p.y = y + (Math.random() - 0.5) * (o.spread ?? 0.4); p.z = (Math.random() - 0.5) * 0.8 + 0.4;
       p.vx = Math.cos(a) * v + (o.vx || 0); p.vy = Math.sin(a) * v; p.grav = k.grav; p.life = p.max = k.life * (0.7 + Math.random() * 0.6); p.size = k.size * (0.6 + Math.random() * 0.8); p.op = k.op;
+      p.sp.material.map = SHAPES[k.tex || 'puff']; p.rot = k.spin ? Math.random() * 6.283 : 0; p.spin = k.spin ? (Math.random() - 0.5) * 2 * k.spin : 0; p.sp.material.rotation = p.rot;
       p.sp.visible = true;
     }
   }
@@ -303,6 +337,7 @@ export function createView(canvas) {
       p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 1.5;
       const f = p.life / p.max;
       p.sp.position.set(p.x, p.y, p.z); p.sp.scale.setScalar(p.size * (0.4 + f * 0.6)); p.sp.material.opacity = p.op * Math.min(1, f * 2);
+      if (p.spin) { p.rot += p.spin * dt; p.sp.material.rotation = p.rot; }
     }
   }
 
@@ -674,6 +709,29 @@ export function createView(canvas) {
       m.position.set(x, floorAt(x) + 15, r() < 0.25 ? 2.5 : -2.5 - r() * 9); m.rotation.z = -0.42 - r() * 0.1; m.userData = { base: 0.2 + r() * 0.22, ph: r() * 6 };
       world.add(m); dyn.shafts.push(m);
     }
+    // The far planes: two skylines well behind everything, each paler than the one in front, so an open-air level
+    // has distance in it. They are real depth, so they slide slower than the road; they follow the climb up and down.
+    dyn.ridges = [];
+    (look.far || []).forEach((kind, i) => {
+      const zm = L.zones.main, wide = zm.x1 - zm.x0 + 520, tall = i ? 34 : 46, z = i ? -78 : -104;
+      const tx = ridgeTexture(kind, 900 + i * 37 + kind.length); tx.repeat.set(wide / (tall * 4), 1);
+      const tone = new THREE.Color(sk[2]).lerp(new THREE.Color(i ? sk[3] : sk[1]), i ? 0.3 : 0.45);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, tall), new THREE.MeshBasicMaterial({ map: tx, color: tone, transparent: true, fog: false, depthWrite: false }));
+      m.position.set((zm.x0 + zm.x1) / 2, 0, z); m.renderOrder = -9 + i; m.userData = { lift: (i ? -3 : 3) + tall / 2 - 9, k: i ? 0.9 : 0.96 }; world.add(m); dyn.ridges.push(m);
+    });
+    // The near plane: dark growth along the lip of the ground between the path and the lens. It is rooted below
+    // the walking line, so it frames the road and slides past fastest without ever covering a hero's feet.
+    if (look.fore !== false) {
+      const fm = new THREE.MeshBasicMaterial({ color: look.fore ?? 0x07120e, fog: false }), tuft = new Batch(world, M.geo.cone, sway(fm, 0.05, 1.2), 2600), clump = new Batch(world, M.geo.ico, fm, 700);
+      for (const g of grounds) {
+        if (g.wall || g.x1 - g.x0 < 3) continue;
+        for (let x = g.x0 + 0.4; x < g.x1 - 0.4; x += 0.9 + r() * 2.6) {
+          const z = 6.2 + r() * 2.6, n = 2 + Math.floor(r() * 4);
+          for (let j = 0; j < n; j++) { const h = 0.7 + r() * 1.1; tuft.add(x + (j - n / 2) * 0.22, g.y1 - 1.25 + h / 2 - r() * 0.3, z, 0.1 + r() * 0.07, h, 0.05, (r() - 0.5) * 0.3, 0, (j - n / 2) * 0.16); }
+          if (r() < 0.3) { const s = 0.5 + r() * 0.7; clump.add(x + 0.5, g.y1 - 1.3, z + 0.3, s * 1.3, s * 0.6, s); }
+        }
+      }
+    }
     // Indoors: a wall close behind the path instead of a forest and a sky, ribbed so it reads as curved,
     // with openings that let the outside light in. Bark for the hollow oak, coursed stone for the keep.
     if (look.inside) {
@@ -800,7 +858,7 @@ export function createView(canvas) {
     dyn.jets = [];
     const spike = new Batch(world, M.geo.cone, M.material(0xe6d9a8, { roughness: 0.5 }), 600, true);
     for (const h of L.hazards || []) {
-      if (h.kind === 'spikes') { for (let x = h.x0 + 0.25; x < h.x1; x += 0.5) for (const z of [-0.9, -0.3, 0.3, 0.9]) spike.add(x + (z > 0 ? 0.12 : 0), h.y0 + 0.4, z, 0.16, 0.85, 0.16); continue; }
+      if (h.kind === 'spikes') { M.halo(world, 0xff4a34, (h.x1 - h.x0) * 1.3, 0.2, [(h.x0 + h.x1) / 2, h.y0 + 0.5, -0.6]); for (let x = h.x0 + 0.25; x < h.x1; x += 0.5) for (const z of [-0.9, -0.3, 0.3, 0.9]) spike.add(x + (z > 0 ? 0.12 : 0), h.y0 + 0.4, z, 0.16, 0.85, 0.16); continue; }
       const x = (h.x0 + h.x1) / 2;
       const grate = new THREE.Mesh(M.geo.cyl, M.material(0x2a2622, { metalness: 0.5, roughness: 0.6 })); grate.scale.set(0.6, 0.18, 0.6); grate.position.set(x, h.y0 + 0.06, 0); world.add(grate);
       const flame = new THREE.Mesh(M.geo.cone, new THREE.MeshBasicMaterial({ color: 0xff9a3a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); flame.position.set(x, h.y0, 0); world.add(flame);
@@ -1182,6 +1240,7 @@ export function createView(canvas) {
       const m = dyn.enemies[i], d = dyn.dying[i], vr = RIG_FOR[e.type];
       if (!m.rig && options.rigs && vr && hasRig(vr.rig)) { m.rig = spawnRig(vr.rig, vr); dressGoblin(m.rig, e.type, m, vr.height); m.rig.root.visible = false; world.add(m.rig.root); }
       // Anyone far off down the road is taken out of the scene altogether: no animation, no bones, no draw.
+      if (m.aura) m.aura.visible = false;
       const away = Math.abs(e.x - cam.x) > 34 && !d;
       for (const b of [m.root, m.rig && m.rig.root]) if (b && !!b.parent === away) { if (away) world.remove(b); else world.add(b); }
       if (away) return;
@@ -1198,6 +1257,8 @@ export function createView(canvas) {
         return;
       }
       body.visible = true; body.scale.setScalar(1); body.rotation.z = 0; whiten(body, false);
+      // A warm glow behind anything that can hurt you, so it reads against any scenery at a glance.
+      if (options.aura) { if (!m.aura) m.aura = M.halo(world, 0xff5a34, 1, 0.2); m.aura.visible = true; m.aura.scale.setScalar(e.h * 2.3 + 0.8); m.aura.material.opacity = 0.17 + Math.sin(time * 3 + i) * 0.03; m.aura.position.set(lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha) + e.h * 0.5, -0.9); }
       m.hop = Math.max(0, (m.hop || 0) - dt * 3.2);
       m.rotY += ((e.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 10);
       body.position.set(lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), e.type === 'glider' ? 0 : -0.05); body.rotation.y = m.rotY;
@@ -1386,6 +1447,10 @@ export function createView(canvas) {
     sun.position.set(cam.x + so[0], cam.y + so[1], so[2]); sun.target.position.set(cam.x, cam.y, 0);
     heroLight.position.set(px, (done ? L.goal.y : py) + 1.8, 2.8);
     dyn.sky.position.set(cam.x, cam.y + 10, -120);
+    for (const m of dyn.ridges || []) m.position.y = cam.y * m.userData.k + m.userData.lift;
+    { const amb = (L.look && L.look.ambient) || (L.id === 'forest' ? 'fall' : null), reg = (L.regions || []).find((q) => cam.x >= q.x0 && cam.x < q.x1);
+      if (amb && dt > 0 && Math.random() < dt * (amb === 'wisp' ? 1.2 : 2.4)) burst(amb, cam.x + (Math.random() - 0.5) * halfW * 2.6, cam.y + (amb === 'ember' || amb === 'mote' ? -halfH * Math.random() : halfH * (0.5 + Math.random() * 0.6)), 1,
+        { spread: 1, vx: amb === 'fall' ? -0.8 : 0, color: amb === 'fall' ? (reg && reg.kind === 'autumn' ? [0xd9862a, 0xc9622a, 0xe0a83a][Math.floor(Math.random() * 3)] : [0x8fc24f, 0x6fae4a, 0xb6d86a][Math.floor(Math.random() * 3)]) : undefined }); }
     if (dt > 0 && Math.random() < dt * 3) burst('drift', cam.x + (Math.random() - 0.5) * halfW * 2.4, cam.y + halfH * (0.2 + Math.random()), 1, { spread: 1, color: mood.drift.getHex() });
 
     // Light and fog shift as the road passes from one stretch to the next.

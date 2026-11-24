@@ -19,7 +19,7 @@ const RIGS = {
   goblin: {
     file: 'assets/models/goblin.glb', height: 1.2, turn: Math.PI / 2, size: 2.95, base: 0.014,
     tint: [0.78, 1.15, 0.74], glow: 0x1c4212,     // push it greener and lift it a little so it stands out from the grass
-    clips: { walk: /walk/i, run: /run|walk/i, idle: /idle/i, death: /death|die|dead/i, hit: /hit|hurt|react/i, attack: /attack|punch|slash|bite/i },
+    clips: { walk: /walk/i, run: /run|walk/i, idle: /idle/i, death: /death|die|dead/i, hit: /hit|hurt|react/i, dizzy: /hit|hurt|react/i, jump: /jump/i, attack: /attack|punch|slash|bite/i },
   },
   spider: { file: 'assets/models/spider.glb', height: 0.5, turn: Math.PI / 2, size: 2.0, base: 0, clips: { walk: /Walk/, idle: /Idle/, death: /Death/, attack: /Attack/ } },
   frog: { file: 'assets/models/frog.glb', height: 0.5, turn: Math.PI / 2, size: 1.43, base: -0.033, clips: { idle: /Idle/, hop: /Jump/, death: /Death/ } },
@@ -34,7 +34,7 @@ const RIGS = {
     hide: /^(1H_Wand|Spellbook|Spellbook_open)$/, props: { weapon: /^2H_Staff$/ },
   },
 };
-const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'skid', 'hop']);
+const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'skid', 'hop', 'jump']);
 
 const loaded = {};
 export const hasRig = (name) => !!loaded[name];

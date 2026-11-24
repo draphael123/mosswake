@@ -32,7 +32,7 @@ const MOODS = {
   keep: [0x161c3a, 0x9fb0ff, 0xb8c8ff, 2.2, 0xa0b8ff], keepDeep: [0x10142c, 0x8f9cf0, 0xa8b4ff, 2.0, 0xffb060],
   hills: [0x4a5d34, 0xfff2c2, 0xffe0a0, 4.1, 0xfff0a0],
 };
-const FOV = 30, ZOOMS = { close: 18.5, normal: 22, far: 26 };
+const FOV = 30, ZOOMS = { close: 18.5, normal: 22, far: 26, macro: 5.5 };      // macro is for inspecting models up close
 
 function rng(seed) { let s = seed; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; }
 
@@ -687,6 +687,60 @@ export function createView(canvas) {
       if (built.shield) { const sh = built.shield.clone(); sh.scale.setScalar(type === 'gknight' ? 1.25 : 1.1); rig.root.add(sh); sh.position.set(0.5, 0.42 * H, 0.14); }
     } else if (type === 'footpad') rig.attach('ArmR', bit(M.geo.cyl, M.material(0x7a5a36), 0.035 * H, 0.34 * H, 0.035 * H, 0, 0, -0.5), [0.2 * H, 0.42 * H, -0.36 * H]);
   }
+  // The five chiefs: the same goblin grown large, each with his own colour, headgear and weapon.
+  const CHIEFS = {
+    toll: { H: 2.45, wide: 1.05, tint: [0.78, 1.15, 0.74], glow: 0x1c4212 },
+    skrag: { H: 2.4, wide: 1.28, tint: [1.05, 1.0, 0.5], glow: 0x33300c },
+    grub: { H: 2.75, wide: 0.86, tint: [0.45, 0.85, 0.5], glow: 0x0c2a14 },
+    mire: { H: 2.4, wide: 0.95, tint: [0.72, 0.7, 1.15], glow: 0x1a1640 },
+    king: { H: 3.0, wide: 1.1, tint: [1.15, 0.78, 0.55], glow: 0x3a1608 },
+  };
+  function makeBossRig(look) {
+    const c = CHIEFS[look] || CHIEFS.toll, H = c.H, rig = spawnRig('goblin', { height: H, tint: c.tint, glow: c.glow });
+    const gold = M.material(0xe3bb4e, { metalness: 0.8, roughness: 0.3 }), wood = M.material(0x5a3b22, { roughness: 1 });
+    const on = (bone, mesh, x, y, z) => rig.attach(bone, mesh, [x * H, y * H, z * H]);
+    dressGoblin(rig, 'chief', {}, H);
+    const weapon = new THREE.Group(), w = (mesh, x, y, z) => { mesh.position.set(x * H, y * H, z * H); weapon.add(mesh); return mesh; };
+    w(bit(M.geo.cyl, wood, 0.022 * H, (look === 'mire' ? 0.82 : 0.62) * H, 0.022 * H), 0, look === 'mire' ? 0.36 : 0.28, 0);
+    if (look === 'skrag') {                 // a cooking pot for a helm, an apron, a cleaver
+      on('Head', bit(M.geo.dome, IRON, 0.22 * H, 0.19 * H, 0.22 * H), 0, 0.85, 0); on('Head', bit(M.geo.cyl, IRON, 0.265 * H, 0.018 * H, 0.265 * H), 0, 0.855, 0); on('Head', bit(M.geo.cyl, IRON, 0.03 * H, 0.06 * H, 0.03 * H), 0, 1.06, 0);
+      on('Body', bit(M.geo.box, M.material(0xe6dcc0, { roughness: 1 }), 0.02 * H, 0.3 * H, 0.3 * H), 0.19, 0.36, 0);
+      w(bit(M.geo.box, M.material(0xd8dde4, { metalness: 0.9, roughness: 0.2 }), 0.02 * H, 0.3 * H, 0.2 * H), 0, 0.5, 0.09);
+    } else if (look === 'grub') {           // a leaf hood, a thorned club
+      on('Head', bit(M.geo.cone, M.material(0x3f7a33, { roughness: 1 }), 0.21 * H, 0.4 * H, 0.21 * H, 0, 0, 0.35), -0.04, 1.02, 0);
+      for (const z of [0.15, -0.15]) on('Head', bit(M.geo.cone, M.material(0x6fae4f), 0.06 * H, 0.26 * H, 0.02 * H, z * 5, 0, 1.2), -0.16, 0.95, z);
+      w(bit(M.geo.ico, wood, 0.1 * H, 0.2 * H, 0.1 * H), 0, 0.62, 0);
+      for (let i = 0; i < 7; i++) { const a = i * 0.9, th = bit(M.geo.cone, BONE, 0.02 * H, 0.09 * H, 0.02 * H, Math.sin(a) * 1.4, 0, -Math.cos(a) * 1.4); w(th, Math.cos(a) * 0.1, 0.56 + (i % 3) * 0.06, Math.sin(a) * 0.1); }
+    } else if (look === 'mire') {           // a tall hood, bone charms, a witch-light on a staff
+      on('Head', bit(M.geo.cone, M.material(0x4a3a7a, { roughness: 1 }), 0.21 * H, 0.62 * H, 0.21 * H, 0, 0, 0.28), -0.07, 1.13, 0);
+      for (let i = 0; i < 5; i++) on('Body', bit(M.geo.sphere, BONE, 0.028 * H, 0.028 * H, 0.028 * H), 0.2, 0.55 - Math.abs(i - 2) * 0.02, (i - 2) * 0.07);
+      const orb = w(bit(M.geo.sphere, M.glowing(0xb07aff, 3), 0.07 * H, 0.07 * H, 0.07 * H), 0, 0.84, 0); orb.castShadow = false; M.halo(weapon, 0xb07aff, H, 0.6, [0, 0.84 * H, 0]);
+    } else {                                // toll and king: crown and hammer; the king's are bigger and gilded
+      const king = look === 'king', metal = king ? gold : IRON;
+      on('Head', bit(M.geo.cyl, gold, 0.2 * H, (king ? 0.08 : 0.045) * H, 0.2 * H), 0, king ? 0.96 : 0.94, 0);
+      if (king) { for (let i = 0; i < 6; i++) { const a = i * 1.047; on('Head', bit(M.geo.cone, gold, 0.03 * H, 0.12 * H, 0.03 * H), Math.cos(a) * 0.18, 1.05, Math.sin(a) * 0.18); on('Head', bit(M.geo.sphere, M.glowing(0xff3a3a, 2.4), 0.02 * H, 0.02 * H, 0.02 * H), Math.cos(a) * 0.2, 0.96, Math.sin(a) * 0.2); }
+        on('Body', bit(M.geo.sphere, M.material(0xf2ede0, { roughness: 1 }), 0.26 * H, 0.07 * H, 0.3 * H), 0, 0.6, 0); on('Body', bit(M.geo.box, M.material(0xa01a1a, { side: THREE.DoubleSide }), 0.02 * H, 0.46 * H, 0.42 * H), -0.2, 0.36, 0);
+      } else for (const z of [0.15, -0.15]) { on('Head', bit(M.geo.cone, BONE, 0.028 * H, 0.34 * H, 0.028 * H, z * 4.5, 0, 0), 0, 1.1, z); on('Head', bit(M.geo.cone, BONE, 0.02 * H, 0.16 * H, 0.02 * H, z * 4.5, 0, -0.9), 0.06, 1.12, z * 1.25); }
+      w(bit(M.geo.box, metal, (king ? 0.3 : 0.26) * H, (king ? 0.2 : 0.17) * H, (king ? 0.2 : 0.17) * H), 0, 0.6, 0);
+      for (const z of [0.09, -0.09]) w(bit(M.geo.box, M.glowing(king ? 0xff3a3a : 0xff8a3a, 2.2), 0.11 * H, 0.04 * H, 0.008 * H), 0, 0.6, king ? z * 1.15 : z);
+    }
+    weapon.position.set(0.12 * H, 0.5 * H, 0.2 * H); rig.root.add(weapon);
+    rig.root.scale.set(c.wide, 1, c.wide);
+    return { rig, weapon, ang: 0.5, lean: 0, last: '' };
+  }
+  const CHIEF_CLIP = { wait: 'idle', roar: 'attack', stalk: 'walk', windup: 'idle', slam: 'attack', lobUp: 'idle', lob: 'attack', chargeUp: 'idle', charge: 'run', leapUp: 'idle', leap: 'jump', summon: 'attack', dazed: 'dizzy', reel: 'hit', dying: 'death' };
+  const CHIEF_ARM = { wait: 0.5, stalk: 0.5, roar: 0.1, summon: 0.1, windup: 1.15, slam: -1.75, lobUp: 0.7, lob: 0.5, chargeUp: -0.9, charge: -1.2, leapUp: 0.9, leap: 1.0, dazed: -2.3, reel: 0.9, dying: -2.4 };
+  const CHIEF_LEAN = { windup: 0.22, slam: -0.28, chargeUp: -0.18, charge: -0.32, leapUp: -0.15, reel: 0.3, roar: 0.15 };
+  function poseBossRig(q, b, time, dt) {
+    const k = Math.min(1, dt * (b.state === 'slam' ? 26 : 10)), fresh = q.last !== b.state;
+    q.rig.play(CHIEF_CLIP[b.state] || 'idle', { speed: b.state === 'charge' ? 1.7 : b.state === 'stalk' ? 1.3 : b.state === 'leap' ? 0.4 : 1, restart: fresh });
+    q.last = b.state; q.rig.update(dt);
+    q.ang += ((CHIEF_ARM[b.state] ?? 0.5) - q.ang) * k; q.weapon.rotation.z = q.ang + (b.state === 'stalk' ? Math.sin(time * 6.5) * 0.08 : 0);
+    q.lean += (((CHIEF_LEAN[b.state] || 0) + (b.state === 'dazed' ? Math.sin(time * 5) * 0.16 : 0)) - q.lean) * k; q.rig.root.rotation.z = q.lean;
+    const crouch = b.state === 'chargeUp' || b.state === 'leapUp' || b.state === 'windup' ? 0.88 : 1;
+    q.rig.root.scale.y += (crouch - q.rig.root.scale.y) * k;
+  }
+
   function dressHero(m) {
     const rig = m.authored, lamp = new THREE.Group();
     lamp.add(bit(M.geo.sphere, M.glowing(0xffc46a, 2.8), 0.055, 0.065, 0.055));
@@ -869,8 +923,11 @@ export function createView(canvas) {
       if (b && b.alive) {
         m.rotY += ((b.face > 0 ? 0 : Math.PI) - m.rotY) * Math.min(1, dt * 9);
         m.root.position.set(lerp(b.px, b.x, alpha), b.y, -0.1); m.root.rotation.y = m.rotY;
-        m.root.scale.setScalar((b.state === 'dying' ? Math.max(0.05, 1 - Math.max(0, b.t - 0.9) * 1.6) : 1) * (m.size || 1));
-        M.poseBoss(m, b, time, dt || 1 / 60);
+        const chief = options.rigs && hasRig('goblin');
+        if (chief && !m.chief) { m.chief = makeBossRig(L.boss.look || 'toll'); m.root.add(m.chief.rig.root); }
+        m.spin.visible = !chief; if (m.chief) m.chief.rig.root.visible = chief;
+        m.root.scale.setScalar((b.state === 'dying' ? Math.max(0.05, 1 - Math.max(0, b.t - 0.9) * 1.6) : 1) * (chief ? 1 : m.size || 1));
+        if (chief) poseBossRig(m.chief, b, time, dt || 1 / 60); else M.poseBoss(m, b, time, dt || 1 / 60);
         if (b.state === 'dazed' && Math.random() < dt * 12) burst('spark', b.x + (Math.random() - 0.5), b.y + 2.6, 1, { color: 0xfff0a0, power: 0.3 });
         if (b.state === 'charge' && Math.random() < dt * 40) burst('dust', b.x - b.face * 0.8, b.y + 0.1, 1, { up: true });
       }
@@ -974,7 +1031,7 @@ export function createView(canvas) {
     else {
       cam.look += (p.face * 2.6 - cam.look) * Math.min(1, dt * 2);
       cam.peek += ((p.look || 0) * 4.4 - cam.peek) * Math.min(1, dt * 3.5);
-      tx = px + cam.look; ty = py + 3.0 + cam.peek;
+      tx = px + cam.look; ty = py + (options.zoom === 'macro' ? 0.9 : 3.0) + cam.peek;
       if (s.boss && s.boss.active && s.boss.alive && L.boss) tx = (L.boss.x0 + L.boss.x1) / 2 + 0.4;      // hold the whole clearing in frame
       if (!p.ground && p.vine < 0 && Math.abs(ty - cam.y) < 2.2 && !cam.snap) ty = cam.y;      // ignore ordinary jumps
     }

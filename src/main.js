@@ -12,6 +12,11 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['24 November, night', [
+    'Jumps hang a moment at the top and come down quicker; the knight skids when he turns',
+    'The camera leads where you are going, holds steady on vines and in boss fights. New setting: Camera lead',
+    'Swapping heroes is a leapfrog, not a blink; blows push the camera the way they land',
+  ]],
   ['24 November, evening', [
     'Lantern Keep rebuilt: a long climb up the inside of the goblins\u2019 tower, with the Bandit King on the roof',
     'Withered Reach has water. Fall in and you swim: tap jump to stroke up, leap out at the surface. Fish, weed and motes to dive for',
@@ -41,7 +46,7 @@ const STOPS = [
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
-  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', steady: true, keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
+  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', steady: true, lead: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
 });
 function loadSettings() {
   const d = defaults();
@@ -67,7 +72,7 @@ const audio = createAudio(settings);
 const ui = createUI(document.getElementById('ui'), (n) => audio.sfx(n));
 view.setLevel(level);
 const applyDisplay = () => {
-  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs, steady: settings.steady,
+  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs, steady: settings.steady, lead: { off: 0, normal: 2.6, far: 3.8 }[settings.lead] ?? 2.6,
     sat: { soft: 1.08, vivid: 1.3, storybook: 1.55 }[settings.vivid] || 1.3, exposure: 0.9 + settings.brightness * 0.125, particles: { few: 0.45, normal: 1, lots: 1.6 }[settings.particles] || 1 });
   document.getElementById('ui').style.fontSize = { small: '1.8cqh', normal: '2.1cqh', large: '2.5cqh' }[settings.hud] || '2.1cqh';
 };
@@ -136,6 +141,7 @@ function settingsMenu(back, start = 0) {
       toggle('Glow', 'glow', applyDisplay),
       option('Camera distance', 'zoom', ['close', 'normal', 'far'], ['Close', 'Normal', 'Far'], applyDisplay),
       toggle('Screen shake', 'shake', applyDisplay),
+      option('Camera lead', 'lead', ['off', 'normal', 'far'], ['Off', 'Normal', 'Far'], applyDisplay),
       option('Colour', 'vivid', ['soft', 'vivid', 'storybook'], ['Soft', 'Vivid', 'Storybook'], applyDisplay),
       option('Brightness', 'brightness', [0, 1, 2, 3, 4], ['Darkest', 'Dark', 'Normal', 'Bright', 'Brightest'], applyDisplay),
       option('Particles', 'particles', ['few', 'normal', 'lots'], ['Few', 'Normal', 'Lots'], applyDisplay),
@@ -363,6 +369,7 @@ function handle(e) {
     case 'roll': audio.sfx('dash', { vol: 0.8 }); break;
     case 'bounce': audio.sfx('bounce'); break;
     case 'slide': audio.sfx('dash', { rate: 0.7, vol: 0.6 }); break;
+    case 'skid': audio.sfx('land', { rate: 1.5, vol: 0.3, gap: 0.2 }); break;
     case 'splash': audio.sfx('land', { rate: 0.55, vol: 0.9 }); break;
     case 'stroke': audio.sfx('jump', { rate: 0.6, vol: 0.3 }); break;
     case 'lift': audio.sfx('lift', { alt: 0.8 }); break;

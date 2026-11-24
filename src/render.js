@@ -126,7 +126,7 @@ export function createView(canvas) {
   scene.fog = new THREE.Fog(FOG, 30, 105);
   scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 400);
-  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true };
+  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true, lead: 2.6 };
   // Steady frame rate: when frames are being missed the picture is drawn a little smaller and scaled up,
   // and it is tried at full size again later. A missed frame is one that took half as long again as the
   // quickest recent one, so this works whatever the display's refresh rate is.
@@ -825,8 +825,9 @@ export function createView(canvas) {
   function onEvent(e, s) {
     switch (e.type) {
       case 'jump': if (!e.vine) burst('dust', e.x, e.y + 0.1, 4, { up: true }); break;
-      case 'land': burst('dust', e.x, e.y + 0.1, e.hard ? 10 : 5, { up: true, spread: 0.8 }); if (e.hard) cam.shake = 0.18; break;
-      case 'roll': burst('dust', e.x, e.y + 0.15, 6, { up: true }); break;
+      case 'land': burst('dust', e.x, e.y + 0.1, e.hard ? 10 : 5, { up: true, spread: 0.8 }); cam.ky = e.hard ? -0.22 : -0.08; if (e.hard) cam.shake = 0.18; break;
+      case 'roll': burst('dust', e.x, e.y + 0.15, 6, { up: true }); cam.kx = s.p.face * 0.14; break;
+      case 'skid': burst('dust', e.x + s.p.face * 0.3, e.y + 0.1, 5, { up: true, vx: -s.p.face * 3 }); break;
       case 'step': if (e.fast) burst('dust', e.x - s.p.face * 0.3, e.y + 0.08, 2, { up: true, power: 0.6 }); break;
       case 'lift': burst('dust', e.x, e.y + 0.1, 5, { up: true }); break;
       case 'throw': heroes[s.lead].threw = (heroes[s.lead].threw || 0) + 1; if (!e.soft) burst('dust', e.x, e.y, 3); break;
@@ -841,14 +842,15 @@ export function createView(canvas) {
       case 'bossLob': burst('spark', e.x, e.y, 10, { color: 0xff9a3a }); break;
       case 'bombBurst': burst('spark', e.x, e.y, 26, { color: 0xff9a3a, power: 1.9, spread: 0.8 }); burst('dust', e.x, e.y, 10, { power: 1.8 }); impact(e.x, e.y + 0.2, 0xffb060, 3.6); cam.shake = Math.max(cam.shake, 0.3); break;
       case 'bossCrash': cam.shake = 0.6; burst('dust', e.x, e.y + 1, 26, { spread: 1.5, power: 1.8 }); burst('bone', e.x, e.y + 1.2, 12, { color: 0x8a5f34 }); break;
-      case 'bossHit': burst('spark', e.x, e.y, 22, { power: 1.6 }); impact(e.x, e.y, 0xffd08a, 4.2); cam.shake = Math.max(cam.shake, 0.35); break;
+      case 'bossHit': cam.kx = (e.x >= s.p.x ? 1 : -1) * 0.34; burst('spark', e.x, e.y, 22, { power: 1.6 }); impact(e.x, e.y, 0xffd08a, 4.2); cam.shake = Math.max(cam.shake, 0.35); break;
       case 'bossDown': cam.shake = 0.5; burst('soul', e.x, e.y + 1, 30, { power: 1.6 }); burst('bone', level.boss.gate.x0 + 0.5, e.y + 2.2, 40, { color: 0x6b4a2b, spread: 4, power: 1.5 }); burst('dust', level.boss.gate.x0 + 0.5, e.y + 1.5, 20, { spread: 3, power: 1.6 }); break;
       case 'bounce': { const i = level.bounces.findIndex((b) => b.x === e.x); if (i >= 0) dyn.bouncers[i].squash = 1; burst('spark', e.x, e.y + 0.8, 8, { up: true, color: 0xffc9a0 }); break; }
       case 'kill': {
         dyn.dying[e.id] = { t: 0, how: e.how, vx: (e.x >= s.p.x ? 1 : -1) * (4 + Math.random() * 3), vy: 9 + Math.random() * 3, spin: (e.x >= s.p.x ? -1 : 1) * (8 + Math.random() * 6) };
         burst(e.enemy === 'bruiser' ? 'bone' : 'dust', e.x, e.y, 12, { power: 1.6 }); impact(e.x, e.y, e.how === 'bolt' ? 0x9fefff : e.how === 'flask' ? 0xffb060 : 0xfff3c0, e.how === 'stomp' ? 2.0 : 2.8);
         if (e.how === 'stomp' || e.how === 'roll') heroes[s.lead].pop = 1;
-        burst('spark', e.x, e.y, 5); cam.shake = Math.max(cam.shake, e.how === 'sword' ? 0.22 : 0.12); break;
+        burst('spark', e.x, e.y, 5); cam.shake = Math.max(cam.shake, e.how === 'sword' ? 0.22 : 0.12);
+        if (e.how === 'stomp') cam.ky = -0.2; else cam.kx = (e.x >= s.p.x ? 1 : -1) * (e.how === 'sword' ? 0.3 : 0.2); break;
       }
       case 'pickup':
         if (e.kind !== 'mote') heroes[s.lead].cheer = 0.7;
@@ -880,7 +882,8 @@ export function createView(canvas) {
       case 'freed': burst('soul', e.x, e.y + 1.4, 30, { power: 1.4 }); break;
       case 'vineGrab': burst('leaf', e.x, e.y, 5); break;
       case 'vineSnap': burst('leaf', e.x, e.y + 1.5, 14, { color: 0x9a7a3a }); break;
-      case 'swap': burst('magic', e.x, e.y + 0.8, 10, { color: e.who === 'mage' ? 0x9aa0ff : 0xbfe0c0 }); heroes[e.who].pop = 1; break;
+      case 'swap': burst('magic', e.x, e.y + 0.8, 10, { color: e.who === 'mage' ? 0x9aa0ff : 0xbfe0c0 }); heroes[e.who].pop = 1;
+        for (const k in heroes) { const m = heroes[k]; if (m.lastX !== undefined) { m.fromX = m.lastX; m.fromY = m.lastY; m.swapT = 1; m.swapUp = k === e.who; } } break;
       case 'bonusClear': burst('spark', s.p.x, s.p.y + 1, 30, { power: 1.5 }); break;
       case 'enterBonus': case 'exitBonus': case 'respawn': cam.snap = true; spirit = null; dyn.dying = {}; break;
       case 'complete': burst('spark', level.goal.x, level.goal.y + 3.1, 50, { power: 1.8, color: 0xffc46a }); heroes.knight.danceY = heroes.mage.danceY = undefined; heroes.knight.fx = heroes.mage.fx = undefined; heroes.knight.fy = heroes.mage.fy = undefined; break;
@@ -900,6 +903,11 @@ export function createView(canvas) {
     });
   }
   function drawHero(m, x, y, z, face, st, dt, turn = null, extra = 0) {
+    m.lastX = x; m.lastY = y;
+    if (m.swapT > 0) {      // mid-swap: travel from where this hero stood, the one coming forward over the top
+      m.swapT = Math.max(0, m.swapT - dt * 5.5); const k = m.swapT * m.swapT * (3 - 2 * m.swapT);
+      x += (m.fromX - x) * k; y += (m.fromY - y) * k + Math.sin(Math.PI * m.swapT) * (m.swapUp ? 0.9 : 0.25);
+    }
     const target = turn ?? (face > 0 ? 0 : Math.PI);
     m.rotY += (target - m.rotY) * Math.min(1, dt * (turn === null ? 11 : 7));
     m.facing = face >= 0 ? 1 : -1;
@@ -1070,6 +1078,7 @@ export function createView(canvas) {
     m.lastAnim = a === 'attack' ? m.lastAnim : a;
     g.update(dt);
     if (a === 'slide') g.root.rotation.z = side * 0.3;      // sat back on the heels
+    if (a === 'skid') g.root.rotation.z = side * 0.26;      // heels dug in against the old direction
     m.swimK = Math.max(0, Math.min(1, (m.swimK || 0) + (a === 'swim' ? dt * 5 : -dt * 7)));
     if (m.swimK > 0 && !vine) {
       g.root.rotation.z = -side * 1.15 * m.swimK; g.root.position.y = 0.55 * m.swimK; g.root.position.x = -side * 0.35 * m.swimK;
@@ -1119,6 +1128,7 @@ export function createView(canvas) {
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
     if (p.rolling > 0 && s.mode === 'play' && dt > 0) { burst('dust', px - p.face * 0.5, py + 0.15, 1, { up: true }); burst(s.lead === 'mage' ? 'magic' : 'spark', px - p.face * (0.4 + Math.random()), py + 0.4 + Math.random() * 0.9, 1, { power: 0.2, vx: -p.face * 5, color: s.lead === 'mage' ? 0x9aa0ff : 0xe8eef8 }); }
+    if (p.anim === 'skid' && s.mode === 'play' && dt > 0 && Math.random() < dt * 30) burst('dust', px + p.face * 0.4, py + 0.1, 1, { up: true, vx: -p.face * 2 });
     if (p.sliding && s.mode === 'play' && dt > 0) burst('dust', px - p.face * 0.5, py + 0.12, 2, { up: true, power: 0.9 });
     if (done && Math.random() < dt * 14) burst('confetti', px + (Math.random() - 0.5) * 7, L.goal.y + 5.5, 1, { color: [0xffd76a, 0xff8fb0, 0x8fd8ff, 0xb6ff8a][Math.floor(Math.random() * 4)], power: 0.3 });
 
@@ -1352,19 +1362,24 @@ export function createView(canvas) {
     if (opts.title) { tx = 8.3 + Math.sin(time * 0.11) * 0.5; ty = 1.9 + Math.sin(time * 0.17) * 0.1; }
     else if (done) { tx = px - (s.partner ? 0.75 : 0); ty = L.goal.y + 2.7; }
     else {
-      cam.look += (p.face * 2.6 - cam.look) * Math.min(1, dt * 2);
+      // Lead by motion, not by facing: turning on the spot no longer swings the view, and it settles ahead once you commit.
+      if (Math.abs(p.vx) > 1.5) cam.look += (Math.max(-1, Math.min(1, p.vx / 7)) * options.lead - cam.look) * Math.min(1, dt * 1.8);
       cam.peek += ((p.look || 0) * 4.4 - cam.peek) * Math.min(1, dt * 3.5);
       tx = px + (options.zoom === 'macro' ? 0 : cam.look); ty = py + (options.zoom === 'macro' ? 0.9 : 3.0) + cam.peek;
       if (s.boss && s.boss.active && s.boss.alive && L.boss) tx = (L.boss.x0 + L.boss.x1) / 2 + 0.4;      // hold the whole clearing in frame
       if (p.swim) ty = py + 1.4;      // a dive is followed all the way down
       else if (!p.ground && p.vine < 0 && Math.abs(ty - cam.y) < 2.2 && !cam.snap) ty = cam.y;      // ignore ordinary jumps
+      if (p.vine >= 0) { const v = s.vines[p.vine]; tx = px * 0.4 + v.x * 0.6 + cam.look * 0.6; ty = v.y - v.len * 0.8 + 1.1; }      // on a vine the view rides the anchor, not the swinger
+      if (fight && L.boss) ty = L.boss.y + 4.3;      // and in a fight it does not bob as you take to the platforms
     }
     tx = Math.max(zone.x0 + halfW - 1, Math.min(zone.x1 - halfW + 1, tx));
     ty = Math.max(zone.y0 + halfH + 1.5, Math.min(zone.y1 - halfH, ty));
     if (cam.snap) { cam.x = tx; cam.y = ty; cam.snap = false; }
     else { cam.x += (tx - cam.x) * Math.min(1, dt * (done ? 2.5 : 5.5)); cam.y += (ty - cam.y) * Math.min(1, dt * (p.ground || p.vine >= 0 ? 4 : 6)); }
     cam.shake = Math.max(0, cam.shake - dt * 1.4);
-    const sh = options.shake ? cam.shake * cam.shake * 4 : 0, shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
+    // A kick is a push in one direction that springs back, where a shake is a rattle. Both obey the Screen shake setting.
+    cam.kx = (cam.kx || 0) * Math.max(0, 1 - dt * 11); cam.ky = (cam.ky || 0) * Math.max(0, 1 - dt * 11);
+    const sh = options.shake ? cam.shake * cam.shake * 4 : 0, shx = (Math.random() - 0.5) * sh + (options.shake ? cam.kx : 0), shy = (Math.random() - 0.5) * sh + (options.shake ? cam.ky : 0);
     camera.position.set(cam.x + shx, cam.y + 0.35 + shy, cam.z);
     camera.lookAt(cam.x + shx, cam.y + shy, 0);
     const so = (L.look && L.look.sun) || [-12, 26, 18];

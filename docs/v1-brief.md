@@ -186,3 +186,14 @@ Not done from the original list, still open: the item-by-item feel review (camer
 | The Bandit King | `roof`: two merlons, a hoist sweeping above, fire at both ends | `quake`: two hammer-blows and two sets of shockwaves; open after the second |
 
 The boss test reaches every new state and every chief still falls to stomps. None of this has been played by hand.
+
+### Feel review (same day, night; asked for by Daniel after the session report)
+
+Judged in the forest, verified by stepping the rules (numbers below) and by both test suites. Not yet played by hand.
+
+- **Jump.** Was symmetric and a little slow to come down (knight: 0.33 s up, 0.37 s down). Now a held jump eases at the top (`hang`) and falls harder (`fall`): knight 0.37 s up, 0.33 s down; mage 0.50 up, 0.48 down, still drifting at her low top fall speed. Height and running-jump length are unchanged (knight 2.80 high and 5.38 long, mage 3.66 and 6.30) because every gap is built to them. The hang is earned on the way up and lasts through the top whether or not jump is still held, so reach does not depend on when you let go. Coyote time (0.10 s), buffering (0.12 s) and the tap jump (0.78 / 0.95 high) were already right and are untouched. Landing squash and take-off stretch are on the rigs; landings give the camera a small downward kick.
+- **Run and dash.** Reversing now uses `turn` instead of full acceleration: knight 0.30 s to turn round (was 0.25), mage 0.37 (was 0.33), with dug-in heels, dust and a scuff. Getting up to speed (0.13 / 0.17 s) and stopping are unchanged. The dash start nudges the camera forward.
+- **Hits.** Hit-stop is one frame longer for the knight on stomps (4) and dash kills (3); the mage keeps 3 and 2. Blows push the camera the way they land (down on a stomp, along the swing for a blade), in addition to the shake. Both obey Screen shake.
+- **Camera.** Lead follows motion, not facing, so turning on the spot no longer swings the view; Display > Camera lead sets Off / Normal / Far. On a vine the view rides the anchor and stays level. In a boss fight the height is fixed on the clearing.
+- **Tag swap.** The two heroes leapfrog into each other's place over about 0.18 s, the one coming forward over the top, instead of blinking there.
+- Left as they were after looking: pickup cheer and sparks, throw arc and speeds, enemy death arcs, flash length, partner following distance.

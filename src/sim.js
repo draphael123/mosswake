@@ -6,9 +6,11 @@ export const DT = 1 / 60;
 
 export const HEROES = {
   // Heavy and quick on the ground, short sharp jump.
-  knight: { w: 0.8, h: 1.5, run: 7.5, sprint: 9.8, accel: 60, airAccel: 34, friction: 55, jumpV: 16, gravity: 44, maxFall: 24, rollSpeed: 11.5, rollTime: 0.42 },
+  // `fall` is how much harder gravity pulls on the way down; `hang` eases it at the top of a held jump (within
+  // `hangV` of the apex); `turn` is how hard he can brake against his own momentum when reversing.
+  knight: { w: 0.8, h: 1.5, run: 7.5, sprint: 9.8, accel: 60, turn: 46, airAccel: 34, friction: 55, jumpV: 16, gravity: 44, fall: 1.5, hang: 0.7, hangV: 2.2, maxFall: 27, rollSpeed: 11.5, rollTime: 0.42 },
   // Light and floaty: slower, higher, hangs in the air and drifts down.
-  mage: { w: 0.7, h: 1.6, run: 6.3, sprint: 8.2, accel: 38, airAccel: 26, friction: 32, jumpV: 15, gravity: 30, maxFall: 13, rollSpeed: 9.6, rollTime: 0.42 },
+  mage: { w: 0.7, h: 1.6, run: 6.3, sprint: 8.2, accel: 38, turn: 34, airAccel: 26, friction: 32, jumpV: 15, gravity: 30, fall: 1.75, hang: 0.67, hangV: 2.1, maxFall: 13, rollSpeed: 9.6, rollTime: 0.42 },
 };
 
 // The mini-boss that bars the way to a level's lantern.
@@ -276,7 +278,7 @@ function updatePlayer(s, input, pressed) {
       p.face = dir;
       // Above run speed (out of a roll): bleed it off slowly so momentum carries.
       if (Math.sign(p.vx) === dir && Math.abs(p.vx) > top) p.vx = approach(p.vx, dir * top, 14 * DT);
-      else p.vx = approach(p.vx, dir * top, H.accel * DT);
+      else p.vx = approach(p.vx, dir * top, (Math.sign(p.vx) === -dir ? H.turn : H.accel) * DT);      // reversing is a skid: weight carries
     } else p.vx = approach(p.vx, 0, H.friction * DT);
   } else if (dir) {
     p.face = dir;
@@ -295,7 +297,13 @@ function updatePlayer(s, input, pressed) {
   if (!input.jump && p.vy > H.jumpV * 0.45 && !p.noCut) p.vy = H.jumpV * 0.45;
   if (p.vy <= 0) p.noCut = false;
 
-  p.vy = Math.max(-H.maxFall, p.vy - H.gravity * DT);
+  // The shape of a jump: a held one hangs a moment at the top, and the way down is quicker than the way up.
+  // The hang is earned by holding jump on the way up and then lasts through the top whether or not it is still
+  // held, so how far a full jump carries does not depend on when the button is let go.
+  const nearTop = Math.abs(p.vy) < H.hangV && !p.noCut && (p.hung || (input.jump && p.vy > 0));
+  if (p.ground) p.hung = false; else if (nearTop) p.hung = true;
+  const pull = nearTop ? H.hang : p.vy < 0 ? H.fall : 1;
+  p.vy = Math.max(-H.maxFall, p.vy - H.gravity * pull * DT);
   p.coyote = Math.max(0, p.coyote - DT);
 
   moveHero(s);
@@ -321,6 +329,8 @@ function updatePlayer(s, input, pressed) {
   p.look = input.up ? (p.lookT > 0.45 ? 1 : 0) : p.lookT > 1.1 ? -0.7 : 0;   // down is also duck, so it waits longer and peeks less
   if (p.ground && p.rolling <= 0 && Math.abs(p.vx) > 2) { p.stride += Math.abs(p.vx) * DT; if (p.stride > 1.75) { p.stride = 0; emit(s, 'step', { x: p.x, y: p.y, fast: p.sprint }); } }
   const skid = dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 2.5;
+  if (skid && p.ground && !p.skidding) emit(s, 'skid', { x: p.x, y: p.y });
+  p.skidding = !!skid && p.ground;
   p.anim = p.attackT > 0 ? 'attack' : p.sliding ? 'slide' : p.rolling > 0 ? 'roll' : !p.ground ? (p.vy > 0 ? 'jump' : 'fall') : p.duck ? 'duck' : skid ? 'skid' : Math.abs(p.vx) > 0.6 ? 'run' : 'idle';
 }
 
@@ -745,11 +755,11 @@ function touchEnemies(s, input) {
     if (fromAbove && !spiked) {
       chainUp(s);
       killEnemy(s, e, 'stomp');
-      p.vy = input.jump ? 17 : 12; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, e.y + e.h * 0.5); s.hitstop = 3;
+      p.vy = input.jump ? 17 : 12; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, e.y + e.h * 0.5); s.hitstop = s.lead === 'knight' ? 4 : 3;      // the heavier hero lands the heavier blow
     } else if ((p.rolling > 0 || (p.sliding && Math.abs(p.vx) > 4)) && !spiked && !blocked(s, e, p.px)) {
       chainUp(s);
       killEnemy(s, e, 'roll');
-      if (p.rolling > 0) { p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); } s.hitstop = 2;   // a kill keeps the roll going
+      if (p.rolling > 0) { p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); } s.hitstop = s.lead === 'knight' ? 3 : 2;   // a kill keeps the roll going
     } else if (p.ghost > 0 && !fromAbove) {
       /* dashing: spikes and shields are slipped past, not struck */
     } else {

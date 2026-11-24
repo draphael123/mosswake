@@ -248,10 +248,19 @@ export function poseHero(m, st) {
       T.headY = Math.sin(t * 0.7) * (Math.sin(t * 0.23) > 0.2 ? 0.55 : 0.08); T.head = Math.sin(t * 1.1) * 0.04; T.twist = Math.sin(t * 0.7) * 0.08;
       T.hipA = 0.08; T.hipB = -0.08; T.sy = 1 + br * 0.012;
       if (!knight) { T.spread = 0.12; T.lean = Math.sin(t * 1.1) * 0.03; }
+      // Now and then, a fidget: the knight taps a foot and scratches under his helm; the mage straightens her hat.
+      const beat = t % 9;
+      if (beat > 3 && beat < 4.4 && knight) { T.hipA = 0.3 + Math.max(0, Math.sin(t * 13)) * 0.22; T.kneeA = -0.25; }
+      if (beat > 6.2 && beat < 7.8) {
+        if (knight) { T.shB = 2.6; T.elB = 1.9 + Math.sin(t * 16) * 0.2; T.head = 0.2; }
+        else { T.shA = 2.75; T.elA = 1.7 + Math.sin(t * 10) * 0.12; T.head = -0.12; T.spread = 0; }
+      }
+      if (!knight && beat > 1 && beat < 2.2) T.bob += Math.abs(Math.sin(t * 5)) * 0.06;   // up on her toes
     }
   }
   if (st.look) { T.head += st.look * 0.5; if (st.look > 0) { T.shB = 2.2; T.elB = 1.4; } }   // shade the eyes looking up
   if (st.sprint && st.anim === 'run') { T.lean -= 0.14; T.head += 0.1; }
+  if (st.cheer > 0) { T.shA = 2.9; T.shB = 2.9; T.elA = T.elB = 0.3; T.spread = 0.3; T.bob += Math.sin(st.cheer * 12) * 0.05 + 0.06; T.head = 0.3; quick = true; }   // got something good
   if (st.carry) { T.shA = T.shB = 3.0; T.elA = T.elB = 0.12; T.spread = 0; T.twist *= 0.3; if (st.anim === 'run') T.lean *= 0.4; }
   if (st.attack > 0) {
     const a = st.attack; quick = true;

@@ -78,6 +78,15 @@
   .logo em { font-style: normal; letter-spacing: 0.32em; text-transform: uppercase; font-size: 0.95em; opacity: 0.85; }
   @keyframes breathe { 50% { filter: drop-shadow(0 0.05em 0.06em rgba(0, 0, 0, 0.9)) drop-shadow(0 0 0.6em rgba(190, 245, 160, 0.65)); } }
   @keyframes flicker { 0%, 100% { opacity: 1; } 45% { opacity: 0.75; } 60% { opacity: 0.95; } }
+  .logo span { white-space: nowrap; background: none !important; }
+  .logo span b { font-weight: normal; display: inline-block; background: linear-gradient(#fffbe4 18%, #f0d27a 52%, #8fc36a 96%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .logo.drop span b { animation: dropIn 0.55s cubic-bezier(0.3, 1.5, 0.6, 1) backwards; }
+  .logo.drop i, .logo.drop em { animation: riseIn 0.6s ease-out 0.6s backwards; }
+  @keyframes dropIn { 0% { transform: translateY(-260%) rotate(-12deg); opacity: 0; } 70% { transform: translateY(8%) rotate(2deg); opacity: 1; } 100% { transform: none; } }
+  @keyframes riseIn { 0% { opacity: 0; transform: translateY(0.6em); } 100% { opacity: 1; transform: none; } }
+  #gate { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 9cqh; box-sizing: border-box; gap: 1.2em; background: linear-gradient(to top, rgba(4, 10, 9, 0.85), rgba(4, 10, 9, 0.1) 45%); pointer-events: none; }
+  #gate span { letter-spacing: 0.4em; text-transform: uppercase; font-size: 1.15em; animation: flicker 1.8s ease-in-out infinite; }
+  #gate i { width: 0.9em; height: 0.9em; transform: rotate(45deg); background: #ffe08a; box-shadow: 0 0 1.4em 0.35em rgba(255, 200, 100, 0.8); animation: flicker 2.4s ease-in-out infinite; }
   /* world map */
   #map { inset: 0; background: #08130f; }
   #map svg { position: absolute; inset: 0; width: 100%; height: 100%; }

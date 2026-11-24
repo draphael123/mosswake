@@ -228,7 +228,7 @@ export function buildForest() {
 
   return {
     name: 'The Mosswake', id: 'forest', spawn: { x: 5, y: 0 }, zones, solids, slopes, pickups, enemies, vines, bounces,
-    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, campfire: { x: 8.4, y: 0 },
+    brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, campfire: { x: 8.4, y: 0 }, startLantern: { x: 6.5, y: 0 },
     // Stretches of the road with their own look. The renderer dresses and lights each one differently.
     regions: [
       { x0: -20, x1: 70, kind: 'glade' }, { x0: 70, x1: 148, kind: 'grove' }, { x0: 148, x1: 178, kind: 'camp' },

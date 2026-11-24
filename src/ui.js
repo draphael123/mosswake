@@ -25,6 +25,7 @@ export function createUI(root, onSound) {
     <div id="floats"></div>
     <div id="flash"></div>
     <div id="iris"></div>
+    <div id="gate" class="hidden"><i></i><span></span></div>
     <div id="fade"></div>`;
   const $ = (id) => root.querySelector('#' + id), k = (name) => root.querySelector(`[data-k="${name}"]`);
   const el = { hud: $('hud'), bonus: $('bonus'), boss: $('boss'), toast: $('toast'), hint: $('hint'), shade: $('shade'), map: $('map'), menu: $('menu'), fade: $('fade') };
@@ -57,7 +58,7 @@ export function createUI(root, onSound) {
   function drawMenu() {
     const d = menuDef;
     const head = d.logo
-      ? `<div class="logo"><span>Mosswake</span><i></i><em>${d.sub || ''}</em></div>`
+      ? `<div class="logo${d.drop ? ' drop' : ''}"><span>${[...'Mosswake'].map((ch, i) => `<b style="animation-delay:${(i * 0.07).toFixed(2)}s">${ch}</b>`).join('')}</span><i></i><em>${d.sub || ''}</em></div>`
       : `<h2>${d.title}</h2>${d.sub ? `<p class="sub">${d.sub}</p>` : ''}`;
     el.menu.innerHTML = `${head}${d.body ? `<div class="body">${d.body}</div>` : ''}
       <div class="items">${d.items.map((it, i) => `<button class="item${i === sel ? ' sel' : ''}" data-i="${i}"><span>${it.label}</span>${it.value ? `<span>${it.value()}</span>` : ''}</button>`).join('')}</div>
@@ -143,6 +144,7 @@ export function createUI(root, onSound) {
     toast(text, seconds = 2.6) { el.toast.textContent = text; el.toast.classList.add('on'); toastT = seconds; },
     hint(html) { show(el.hint, !!html); if (html && el.hint.dataset.t !== html) { el.hint.dataset.t = html; el.hint.innerHTML = html; } },
     fade(on) { el.fade.classList.toggle('on', on); },
+    gate(text) { const g = $('gate'); g.classList.toggle('hidden', !text); g.querySelector('span').textContent = text || ''; },
     // A number that pops at a spot on screen and drifts up.
     float(text, fx, fy, big) { const d = document.createElement('div'); d.className = 'float' + (big ? ' big' : ''); d.textContent = text; d.style.left = (fx * 100).toFixed(1) + '%'; d.style.top = (fy * 100).toFixed(1) + '%'; $('floats').appendChild(d); setTimeout(() => d.remove(), 900); },
     hurtFlash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },

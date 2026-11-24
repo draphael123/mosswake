@@ -230,7 +230,7 @@ function updatePlayer(s, input, pressed) {
   // hold it beside a keg to lift the keg, and let go to throw.
   if (s.held >= 0) { if (!input.roll) throwItem(s, input); }
   else if (pressed.roll && p.ground && p.rolling <= 0) tryLift(s);
-  let top = s.held >= 0 ? H.run * 0.85 : input.roll ? H.sprint : H.run;
+  let top = s.held >= 0 ? H.run * 0.85 : (input.autoRun ? !input.roll : input.roll) ? H.sprint : H.run;
   if (p.grad && dir) top *= 1 - Math.max(-0.5, Math.min(0.5, p.grad * dir)) * 0.5;      // quicker downhill, slower up
   p.duck = p.ground && !!input.down && p.rolling <= 0 && s.held < 0 && !pressed.roll;
 

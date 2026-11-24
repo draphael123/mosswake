@@ -103,3 +103,13 @@ Daniel can open the live URL, watch the intro, start from the menu, play the for
 - Crossbowmen only shoot at what is on screen with them (range 11.5, was 17), never the instant you arrive, and the bolt tip sparks before each shot.
 - Two new secrets: a walled-up hollow under the overhang before the low road that only a fire flask opens (a life charm inside), and a high branch only the mage's jump reaches.
 - Struck bandits flash white for an instant before they fall; an iris closes and opens on entering a level and on death; the level's name shows on arrival; mote and life counters bump when they change.
+
+## Third round of play notes (2026-11-24)
+
+- **Goblins only in this level** (Daniel's rule for level 1): footpad, brute (spiked helm and shield), drifter, crossbow, and the Toll-Keeper is a goblin chief.
+- **Dash, not roll:** the tap move is a shoulder-first dash for the knight and a low glide for the mage. Same rules as before; armour does not tumble.
+- **Longer level with slopes:** a hillside stretch (up, over, a dip with a gap, up again, a long run down) before the boss. Downhill is faster; a rolling runestone gathers speed.
+- **Boss clearing rebuilt:** two low branches and a high one reached from them. Third attack: he lobs fire-pots at every branch and at you, with rings marking where they land, so the branches that save you from shockwaves and charges become the dangerous place. Health 5.
+- **Opening scene** (he asked for a proper intro in the spirit of a classic staged opener): press any key, a goblin creeps up on the first lantern, the knight dashes in and sends him flying, the mage floats down and lights it, the name drops in letter by letter. Any key skips; a setting turns it off. Original staging, characters and music.
+- **Polish:** wind through grass, leaves and blossom; butterflies; tall blooms and coloured toadstools; stones and roots in the cut face of the ground; stronger colour; idle fidgets; a cheer on picking something up; goblins jeer when a hero is lost.
+- **Settings added:** colour (soft / vivid / storybook), brightness, particles, flashes, HUD size, hold-to-run or always-run, opening scene on or off.

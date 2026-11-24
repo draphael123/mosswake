@@ -22,7 +22,7 @@ const STOPS = [
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
-  hints: true, timer: false, lives: 3, rumble: true, keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
+  hints: true, timer: false, lives: 3, rumble: true, intro: true, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
 });
 function loadSettings() {
   const d = defaults();
@@ -47,7 +47,11 @@ const input = createInput(settings);
 const audio = createAudio(settings);
 const ui = createUI(document.getElementById('ui'), (n) => audio.sfx(n));
 view.setLevel(level);
-const applyDisplay = () => view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom });
+const applyDisplay = () => {
+  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes,
+    sat: { soft: 1.08, vivid: 1.3, storybook: 1.55 }[settings.vivid] || 1.3, exposure: 0.9 + settings.brightness * 0.125, particles: { few: 0.45, normal: 1, lots: 1.6 }[settings.particles] || 1 });
+  document.getElementById('ui').style.fontSize = { small: '1.8cqh', normal: '2.1cqh', large: '2.5cqh' }[settings.hud] || '2.1cqh';
+};
 applyDisplay();
 
 // A run starts knowing which moonstones were already found on earlier runs.
@@ -68,18 +72,18 @@ const debug = { freeze: false };
 const bar = (n) => `◂ ${'●'.repeat(n)}${'○'.repeat(10 - n)} ▸`;
 const footNav = () => `${input.device === 'gamepad' ? 'D-pad' : '↑ ↓'} choose · ${input.name('jump')} select · ${input.name('roll')} back`;
 
-function titleMenu() {
+function titleMenu(drop) {
   state = 'title'; ui.showHud(false); ui.hint(''); ui.map(null);
   audio.music('title');
   const items = [
     { label: hasProgress() ? 'Continue' : 'Begin', act: openMap },
-    { label: 'Settings', act: () => settingsMenu(titleMenu) },
+    { label: 'Settings', act: () => settingsMenu(() => titleMenu()) },
   ];
-  if (hasProgress()) items.push({ label: 'Start over', act: () => ui.menu({ title: 'Start over?', sub: 'Every lantern goes dark again', back: titleMenu, start: 1, items: [
+  if (hasProgress()) items.push({ label: 'Start over', act: () => ui.menu({ title: 'Start over?', sub: 'Every lantern goes dark again', back: () => titleMenu(), start: 1, items: [
     { label: 'Yes, erase my progress', act: () => { progress = {}; saveProgress(); sim = newSim(); titleMenu(); ui.toast('Progress erased'); } },
-    { label: 'No, keep it', act: titleMenu },
+    { label: 'No, keep it', act: () => titleMenu() },
   ] }) });
-  ui.menu({ logo: true, clear: true, side: true, sub: 'A lantern-lighter’s road', foot: footNav(), items });
+  ui.menu({ logo: true, drop: drop === true, clear: true, side: true, sub: 'A lantern-lighter’s road', foot: footNav(), items });
 }
 
 // A setting that steps through a fixed list of values.
@@ -103,12 +107,19 @@ function settingsMenu(back, start = 0) {
       toggle('Glow', 'glow', applyDisplay),
       option('Camera distance', 'zoom', ['close', 'normal', 'far'], ['Close', 'Normal', 'Far'], applyDisplay),
       toggle('Screen shake', 'shake', applyDisplay),
+      option('Colour', 'vivid', ['soft', 'vivid', 'storybook'], ['Soft', 'Vivid', 'Storybook'], applyDisplay),
+      option('Brightness', 'brightness', [0, 1, 2, 3, 4], ['Darkest', 'Dark', 'Normal', 'Bright', 'Brightest'], applyDisplay),
+      option('Particles', 'particles', ['few', 'normal', 'lots'], ['Few', 'Normal', 'Lots'], applyDisplay),
+      toggle('Flashes', 'flashes', applyDisplay),
+      option('HUD size', 'hud', ['small', 'normal', 'large'], ['Small', 'Normal', 'Large'], applyDisplay),
       { label: 'Back', act: here(1) }] }) },
     { label: 'Gameplay', act: () => ui.menu({ title: 'Gameplay', back: here(2), foot: 'Lives apply from the next run', items: [
       option('Lives', 'lives', [3, 5, 0], ['3', '5', 'Unlimited']),
       toggle('Hints', 'hints'),
       toggle('Run timer', 'timer'),
       toggle('Controller rumble', 'rumble'),
+      option('Run', 'autoRun', [false, true], ['Hold to run', 'Always run'], null),
+      toggle('Opening scene', 'intro'),
       { label: 'Back', act: here(2) }] }) },
     { label: 'Keyboard controls', act: () => bindMenu('key', here(3)) },
     { label: 'Gamepad controls', act: () => bindMenu('pad', here(4)) },
@@ -197,12 +208,12 @@ function enterStop() {
   if (s === 'locked') { audio.sfx('menu_back'); ui.toast('The road there is still dark', 1.8); return; }
   if (!st.build) { audio.sfx('menu_back'); ui.toast('That stretch of the road is not built yet', 2.2); return; }
   audio.sfx('menu_select'); stop = st;
-  ui.iris(false, st.x / 1600, st.y / 900); state = 'starting';
+  ui.iris(false, st.x / 1600, st.y / 900); audio.sfx('wipe'); state = 'starting';
   setTimeout(() => { ui.map(null); begin(); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 80); }, 520);
 }
 function updateMap(p) {
-  if (p.right || p.up) { if (mapAt < STOPS.length - 1) { mapAt++; audio.sfx('menu_move'); drawMapScreen(); } }
-  else if (p.left || p.down) { if (mapAt > 0) { mapAt--; audio.sfx('menu_move'); drawMapScreen(); } }
+  if (p.right || p.up) { if (mapAt < STOPS.length - 1) { mapAt++; audio.sfx('map_move'); drawMapScreen(); } }
+  else if (p.left || p.down) { if (mapAt > 0) { mapAt--; audio.sfx('map_move'); drawMapScreen(); } }
   else if (p.confirm) enterStop();
   else if (p.back || p.pause) { audio.sfx('menu_back'); ui.map(null); titleMenu(); }
 }
@@ -226,6 +237,49 @@ function recordStones() {
   const r = progress[level.id] || (progress[level.id] = { stones: [] });
   sim.stones.forEach((on, i) => { if (on) r.stones[i] = true; });
   saveProgress();
+}
+
+// ---------------------------------------------------------- opening scene
+// A goblin creeps up on the first lantern; the knight arrives shoulder-first,
+// the mage floats down and lights it, and the name drops in. Any key skips.
+let introT = 0;
+const cues = new Set();
+const cue = (id, at, fn) => { if (introT >= at && !cues.has(id)) { cues.add(id); fn(); } };
+const INTRO_END = 8.4, K_HOME = 5, M_HOME = 3.9, LAMP = 6.5;
+function introScene(t) {
+  const I = { knight: { visible: false }, mage: { visible: false }, goblin: { visible: true, face: -1, y: 0 }, lit: false };
+  const g = I.goblin;
+  if (t < 2.7) { g.x = 14.6 - (14.6 - (LAMP + 0.9)) * (t / 2.7); g.face = t % 1.35 > 1.05 ? 1 : -1; }          // creeping in, glancing back
+  else if (t < 4.2) { g.x = LAMP + 0.9; g.y = Math.abs(Math.sin((t - 2.7) * 6.5)) * 0.8; g.near = 1; g.face = t > 3.9 ? -1 : -1; }   // jumping for the lantern
+  else { const k = t - 4.2; g.x = LAMP + 0.9 + k * 12; g.y = 0.4 + k * 15 - 13 * k * k; g.spin = -k * 15; g.visible = k < 1.4; }    // and away he goes
+  const kn = I.knight;
+  if (t >= 3.55) {
+    kn.visible = true; kn.y = 0; kn.face = 1;
+    if (t < 4.2) { kn.x = -0.5 + ((t - 3.55) / 0.65) * (LAMP + 0.2); kn.anim = 'roll'; kn.vx = 12; }
+    else if (t < 4.7) { kn.x = LAMP - 0.3 + (t - 4.2) * 0.6; kn.anim = 'skid'; kn.vx = -3; }
+    else if (t < 5.7) { const k = (t - 4.7) / 1.0; kn.x = LAMP + (K_HOME - LAMP) * k; kn.anim = 'run'; kn.face = -1; kn.vx = -4; kn.phase = t * 4; }
+    else { kn.x = K_HOME; kn.anim = t > 7.1 ? 'dance' : 'idle'; kn.turn = t > 7.1 ? -Math.PI / 2 + Math.sin(time * 3.6) * 0.5 : null; }
+  }
+  const mg = I.mage;
+  if (t >= 4.9) {
+    mg.visible = true; mg.x = M_HOME; mg.face = 1;
+    if (t < 6.1) { const k = (t - 4.9) / 1.2; mg.y = 7.5 * (1 - k) * (1 - k * 0.3); mg.anim = 'fall'; mg.vy = -4; }
+    else { mg.y = 0; mg.land = Math.max(0, 1 - (t - 6.1) / 0.15); mg.weapon = 2; mg.anim = t > 7.1 ? 'dance' : 'idle'; mg.attack = t > 6.35 && t < 6.75 ? (t - 6.35) / 0.4 : 0; mg.turn = t > 7.1 ? -Math.PI / 2 : null; }
+  }
+  I.lit = t >= 6.7;
+  return I;
+}
+function updateIntro(dt, anyPress) {
+  introT += dt;
+  if (anyPress && introT > 0.5) introT = Math.max(introT, INTRO_END);
+  cue('alert', 2.7, () => { audio.sfx('goblin_alert', { alt: 1.7 }); ui.float('!', ...view.toScreen(LAMP + 0.9, 1.6)); });
+  cue('dash', 3.55, () => audio.sfx('dash'));
+  cue('bop', 4.2, () => { audio.sfx('goblin_bop', { alt: 1.1 }); view.impact(LAMP + 0.8, 0.9, 0xfff3c0, 3); view.burst('dust', LAMP + 0.8, 0.5, 12, { power: 1.6 }); view.cam.shake = 0.4; });
+  cue('land', 6.1, () => { audio.sfx('land'); view.burst('dust', M_HOME, 0.1, 6, { up: true }); });
+  cue('cast', 6.4, () => audio.sfx('staff_cast'));
+  cue('light', 6.7, () => { audio.sfx('checkpoint'); view.burst('spark', LAMP + 0.6, 1.9, 26, { color: 0xffc46a }); view.impact(LAMP + 0.6, 1.9, 0xffd27a, 3.2); });
+  cue('music', 7.0, () => audio.music('title'));
+  if (introT >= INTRO_END) { cues.clear(); titleMenu(true); audio.sfx('boss_slam', { alt: 0.9, vol: 0.7 }); view.cam.shake = 0.3; }
 }
 
 // ------------------------------------------------------------------ hints
@@ -271,23 +325,23 @@ function handle(e) {
   switch (e.type) {
     case 'jump': audio.sfx(e.vine ? 'vine_grab' : 'jump', { vol: 0.6, rate: sim.lead === 'mage' ? 1.18 : 1 }); break;
     case 'land': audio.sfx('land', { vol: e.hard ? 1 : 0.6 }); break;
-    case 'step': audio.sfx('land', { vol: e.fast ? 0.22 : 0.14, rate: (sim.lead === 'mage' ? 1.9 : 1.55) + Math.random() * 0.2, gap: 0.08 }); break;
-    case 'roll': audio.sfx('roll', { vol: 0.7 }); break;
+    case 'step': audio.sfx('footstep', { vol: e.fast ? 0.4 : 0.28, alt: 1.6, rate: sim.lead === 'mage' ? 1.15 : 1, gap: 0.08 }); break;
+    case 'roll': audio.sfx('dash', { vol: 0.8 }); break;
     case 'bounce': audio.sfx('bounce'); break;
-    case 'lift': audio.sfx('vine_grab', { rate: 0.8 }); break;
-    case 'throw': audio.sfx('sword_swing', { rate: e.soft ? 0.5 : 0.7, vol: e.soft ? 0.4 : 1 }); break;
+    case 'lift': audio.sfx('lift', { alt: 0.8 }); break;
+    case 'throw': audio.sfx('throw', { alt: 0.7, vol: e.soft ? 0.4 : 1 }); break;
     case 'itemLand': audio.sfx('land', { rate: 0.7 }); break;
-    case 'itemBreak': if (e.kind === 'flask') { audio.sfx('shield_break', { rate: 0.7, vol: near(e.x) }); audio.sfx('bolt_hit', { rate: 0.6, vol: near(e.x) }); rumble(0.7, 200); } else audio.sfx('bramble_break', { vol: near(e.x), rate: 0.8 }); break;
-    case 'bossStart': audio.sfx('death', { rate: 0.6 }); ui.toast(level.boss.name + '!'); rumble(0.8, 400); break;
-    case 'bossSlam': audio.sfx('bramble_break', { rate: 0.55 }); audio.sfx('land', { rate: 0.5 }); rumble(0.9, 250); break;
+    case 'itemBreak': if (e.kind === 'flask') { audio.sfx('fire_burst', { alt: 0.7, vol: near(e.x) }); rumble(0.7, 200); } else audio.sfx('stone_break', { vol: near(e.x), alt: 0.8 }); break;
+    case 'bossStart': audio.music('boss'); audio.sfx('boss_roar', { alt: 0.6 }); ui.toast(level.boss.name + '!'); rumble(0.8, 400); break;
+    case 'bossSlam': audio.sfx('boss_slam', { alt: 0.55 }); rumble(0.9, 250); break;
     case 'bossCharge': audio.sfx('roll', { rate: 0.6 }); break;
     case 'bossLob': audio.sfx('sword_swing', { rate: 0.5 }); break;
-    case 'bombBurst': audio.sfx('shield_break', { rate: 0.8, vol: 0.8 }); rumble(0.5, 120); break;
+    case 'bombBurst': audio.sfx('fire_burst', { alt: 0.8, vol: 0.8 }); rumble(0.5, 120); break;
     case 'bossCrash': audio.sfx('shield_break', { rate: 0.6 }); rumble(1, 300); break;
-    case 'bossHit': audio.sfx('sword_hit', { rate: 0.8 }); audio.sfx('hurt', { rate: 0.7 }); rumble(0.6, 150); break;
+    case 'bossHit': audio.sfx('boss_hit', { alt: 0.8 }); rumble(0.6, 150); break;
     case 'bossFall': audio.sfx('hero_lost', { rate: 0.6 }); slowT = 0.9; break;      // let the last blow hang in the air
-    case 'bossDown': audio.sfx('bonus_clear'); audio.sfx('bramble_break'); ui.toast('The way is open'); break;
-    case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'hurt', { rate: 1.15 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); if (e.chain >= 2 && e.how !== 'sword' && e.how !== 'bolt') ui.float('×' + e.chain, ...view.toScreen(e.x, e.y + 1), e.chain >= 5); break;
+    case 'bossDown': audio.music('forest'); audio.sfx('boss_down'); audio.sfx('stone_break', { alt: 1 }); ui.toast('The way is open'); break;
+    case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'goblin_bop', { alt: 1.15, rate: 1 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); if (e.chain >= 2 && e.how !== 'sword' && e.how !== 'bolt') ui.float('×' + e.chain, ...view.toScreen(e.x, e.y + 1), e.chain >= 5); break;
     case 'swing': audio.sfx('sword_swing'); break;
     case 'cast': audio.sfx('staff_cast'); break;
     case 'weaponBreak': audio.sfx('weapon_break'); ui.toast(e.who === 'knight' ? 'The sword shatters' : 'The staff burns out', 1.6); break;
@@ -297,12 +351,12 @@ function handle(e) {
       else if (e.kind !== 'life') audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
     case 'life': audio.sfx('extra_life'); ui.toast(e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
-    case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); ui.hurtFlash(); break;
-    case 'shieldBreak': ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
-    case 'heroLost': ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;
+    case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); if (settings.flashes) ui.hurtFlash(); break;
+    case 'shieldBreak': if (settings.flashes) ui.hurtFlash(); rumble(0.8, 200); audio.sfx('shield_break'); ui.toast(e.who === 'knight' ? 'The shield splinters' : 'The ward bursts', 1.6); break;
+    case 'heroLost': if (settings.flashes) ui.hurtFlash(); rumble(1, 260); audio.sfx('hero_lost'); audio.sfx('hurt', { rate: 0.8 }); ui.toast(`${NAMES[e.who]} is spirited away`); break;
     case 'death': audio.sfx('death'); rumble(1, 400); ui.hurtFlash(); { const at = view.toScreen(e.x, e.y + 1); setTimeout(() => { if (sim.mode === 'dead') ui.iris(false, at[0], at[1]); }, 750); } break;
-    case 'respawn': setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 100); break;
-    case 'alert': ui.float('!', ...view.toScreen(e.x, e.y + 0.6)); audio.sfx('menu_move', { rate: 1.7, vol: 0.5, gap: 0.2 }); break;
+    case 'respawn': audio.music('forest'); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 100); break;
+    case 'alert': ui.float('!', ...view.toScreen(e.x, e.y + 0.6)); audio.sfx('goblin_alert', { alt: 1.7, vol: 0.6, gap: 0.2 }); break;
     case 'thud': audio.sfx('land', { rate: 0.6 }); ui.toast('Solid rock. It wants something stronger', 1.8); break;
     case 'gameover': audio.music('gameover', false); resultsT = 1.2; ui.iris(true); break;
     case 'checkpoint': audio.sfx('checkpoint'); ui.toast('Lantern lit'); break;
@@ -310,7 +364,7 @@ function handle(e) {
     case 'vineGrab': audio.sfx('vine_grab'); break;
     case 'vineSnap': audio.sfx('vine_snap'); break;
     case 'brambleBreak': audio.sfx('bramble_break'); break;
-    case 'spit': audio.sfx('sword_swing', { vol: near(e.x), rate: 1.5 }); break;
+    case 'spit': audio.sfx('crossbow', { vol: near(e.x), alt: 1.5 }); break;
     case 'shotHit': audio.sfx('bolt_hit', { vol: 0.5 * near(e.x) }); break;
     case 'deflect': audio.sfx('shield_hit', { rate: 1.4 }); break;
     case 'swap': audio.sfx('swap', { rate: e.who === 'mage' ? 1.2 : 0.9 }); break;
@@ -334,6 +388,7 @@ function gameInput(st) {
     if (blocked.has(a)) { if (st[a]) continue; blocked.delete(a); }
     out[a] = st[a];
   }
+  out.autoRun = settings.autoRun;
   return out;
 }
 
@@ -342,7 +397,10 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
   const st = input.poll(), p = input.capturing ? {} : input.menu(st, dt);
-  if (input.takeAnyPress()) audio.unlock();
+  const anyPress = input.takeAnyPress();
+  if (anyPress) audio.unlock();
+  if (state === 'gate' && anyPress) { ui.gate(''); state = 'intro'; introT = 0; input.settle(); }
+  else if (state === 'intro') updateIntro(dt, anyPress);
 
   if (ui.menuOpen) ui.nav(p);
   else if (state === 'map') updateMap(p);
@@ -367,14 +425,15 @@ function frame(now) {
   updateHint();
   ui.showHud(state === 'play' || state === 'paused' || state === 'results');
   ui.hud(sim, settings); ui.update(dt); audio.update(dt);
-  if (state !== 'map') view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' });
+  const staged = state === 'intro' || state === 'gate';
+  if (state !== 'map') view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' || staged, intro: staged ? introScene(state === 'gate' ? 0 : introT) : null });
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && sim.mode === 'play') pauseMenu(); last = performance.now(); });
 document.addEventListener('fullscreenchange', () => { view.resize(); ui.refresh(); });
-addEventListener('pointerdown', () => audio.unlock());
+addEventListener('pointerdown', () => { audio.unlock(); if (state === 'gate') { ui.gate(''); state = 'intro'; introT = 0; } else if (state === 'intro' && introT > 0.5) introT = INTRO_END; });
 
-titleMenu();
+if (settings.intro) { state = 'gate'; ui.gate('Press any key'); } else titleMenu();
 requestAnimationFrame(frame);
 
 // Hooks for testing from the console without the real-time loop.

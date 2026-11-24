@@ -56,14 +56,17 @@ export function createAudio(settings) {
     o.connect(g).connect(sfxGain); o.start(t); o.stop(t + dur + 0.02);
   }
 
+  // Newer, better-fitting effects fall back to the older sound they replace until their files exist.
+  const ALIAS = { goblin_bop: 'hurt', goblin_alert: 'menu_move', crossbow: 'sword_swing', footstep: 'land', dash: 'roll', lift: 'vine_grab', throw: 'sword_swing', fire_burst: 'shield_break',
+    stone_break: 'bramble_break', boss_roar: 'death', boss_slam: 'bramble_break', boss_hit: 'sword_hit', boss_down: 'bonus_clear', wipe: 'swap', map_move: 'menu_move' };
   function sfx(name, o = {}) {
     if (!ctx || settings.sfx <= 0) return;
     if (ctx.state === 'suspended') ctx.resume();
     const now = ctx.currentTime;
     if (now - (lastPlayed[name] || 0) < (o.gap ?? 0.04)) return;
     lastPlayed[name] = now;
-    const list = buffers[name], rate = o.rate ?? 1, vol = o.vol ?? 1;
-    if (!list || !list.length) return synth(name, vol, rate);
+    const own = buffers[name] && buffers[name].length, list = own ? buffers[name] : buffers[ALIAS[name]], rate = (own ? 1 : o.alt ?? 1) * (o.rate ?? 1), vol = o.vol ?? 1;
+    if (!list || !list.length) return synth(SYNTH[name] ? name : ALIAS[name], vol, rate);
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = list[Math.floor(Math.random() * list.length)]; src.playbackRate.value = rate * (1 + (Math.random() - 0.5) * (o.vary ?? 0.06));
     g.gain.value = vol; src.connect(g).connect(sfxGain); src.start();
@@ -72,6 +75,7 @@ export function createAudio(settings) {
   // Music uses streaming <audio> elements so big files never block the game.
   function music(name, loop = true) {
     if (current && current.name === name) return;
+    if (unlocked && name && !manifest.music[name]) return;          // no such track: keep what is playing
     const old = current;
     current = { name, loop, el: null, vol: 0 };
     if (old && old.el) fadeOut(old);

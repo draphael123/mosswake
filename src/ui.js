@@ -19,6 +19,7 @@ export function createUI(root, onSound) {
     <div id="bonus" class="hidden"></div>
     <div id="boss" class="hidden"></div>
     <div id="toast"></div>
+    <div id="bars"><i></i><i></i><span></span></div>
     <div id="tcard"><i></i><b></b><span></span><i></i></div>
     <div id="hint" class="hidden"></div>
     <div id="shade" class="hidden"></div>
@@ -63,7 +64,7 @@ export function createUI(root, onSound) {
     const head = d.logo
       ? `<div class="logo${d.drop ? ' drop' : ''}"><span>${[...'Mosswake'].map((ch, i) => `<b style="animation-delay:${(i * 0.07).toFixed(2)}s">${ch}</b>`).join('')}</span><i></i><em>${d.sub || ''}</em></div>`
       : `<h2>${d.title}</h2>${d.sub ? `<p class="sub">${d.sub}</p>` : ''}`;
-    el.menu.innerHTML = `${head}${d.body ? `<div class="body">${d.body}</div>` : ''}
+    el.menu.innerHTML = `${head}${d.body ? `<div class="body${d.small ? ' small' : ''}">${d.body}</div>` : ''}
       <div class="items">${d.items.map((it, i) => `<button class="item${i === sel ? ' sel' : ''}" data-i="${i}"><span>${it.label}</span>${it.value ? `<span>${it.value()}</span>` : ''}</button>`).join('')}</div>
       ${d.foot ? `<div class="foot">${d.foot}</div>` : ''}`;
     const s = el.menu.querySelector('.item.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' });
@@ -181,6 +182,9 @@ export function createUI(root, onSound) {
       else if ((p.back || p.pause) && menuDef.back) { onSound('menu_back'); menuDef.back(); }
     },
     map(def, onClick) { mapDef = def; mapClick = onClick; show(el.map, !!def); if (def) drawMap(); },
+    // The opening's letterbox bars and the line of words under the picture.
+    bars(on) { $('bars').classList.toggle('on', !!on); },
+    caption(text) { const c = $('bars').querySelector('span'); if (c.dataset.t === text) return; c.dataset.t = text; c.classList.remove('on'); if (text) { c.textContent = text; void c.offsetWidth; c.classList.add('on'); } },
     // A title card: a level's name as you walk in, a chief's as he wakes.
     card(title, sub = '', seconds = 3.2, foe = false) { const c = $('tcard'); c.querySelector('b').textContent = title; c.querySelector('span').textContent = sub; c.className = foe ? 'foe' : ''; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = `tcard ${seconds}s ease both`; },
     toast(text, seconds = 2.6) { el.toast.textContent = text; el.toast.classList.add('on'); toastT = seconds; },

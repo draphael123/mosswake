@@ -893,6 +893,9 @@ export function createView(canvas) {
     });
     // The light a hero becomes between portals.
     dyn.wisp = new THREE.Group(); { const core = new THREE.Mesh(M.geo.sphere, M.glowing(0xffffff, 3)); core.scale.setScalar(0.28); dyn.wisp.add(core); dyn.wispGlow = M.halo(dyn.wisp, 0xbfa8ff, 3.2, 0.8); } dyn.wisp.visible = false; world.add(dyn.wisp);
+    // The toad you can ride: the marsh frog's rig grown large, russet where the wild ones are green, saddled in the lantern-lighters' red.
+    dyn.mounts = (L.mounts || []).map(() => ({ root: new THREE.Group(), rig: null, rotY: 0, sq: 1 }));
+    for (const q of dyn.mounts) { q.zz = M.halo(q.root, 0xffd98a, 2.6, 0.3, [0, 1.0, -0.4]); world.add(q.root); }
     dyn.jets = [];
     const spike = new Batch(world, M.geo.cone, M.material(0xe6d9a8, { roughness: 0.5 }), 600, true);
     for (const h of L.hazards || []) {
@@ -956,6 +959,8 @@ export function createView(canvas) {
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
+      case 'mount': burst('dust', e.x, e.y + 0.1, 8, { up: true, spread: 1 }); burst('spark', e.x, e.y + 1.2, 10, { color: 0xffd98a }); cam.ky = -0.16; heroes[s.lead].cheer = 0.5; break;
+      case 'mountLost': impact(e.x, e.y + 1, 0xff9a6a, 3); burst('dust', e.x, e.y + 0.2, 10, { up: true }); cam.shake = Math.max(cam.shake, 0.3); break;
       case 'cannonIn': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 0.6; burst('magic', e.x, e.y + 0.75, 12, { color: 0xbfa8ff, spread: 1.2 }); impact(e.x, e.y + 0.75, 0xbfa8ff, 2.6); break;
       case 'cannonFire': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 1; burst('magic', e.x + Math.cos(e.ang) * 1.2, e.y + 0.75 + Math.sin(e.ang) * 1.2, 18, { color: 0xbfa8ff, power: 1.6 }); impact(e.x, e.y + 0.75, 0xe0d0ff, 3.4);
         cam.kx = Math.cos(e.ang) * 0.3; cam.ky = Math.sin(e.ang) * 0.22; break;
@@ -1221,8 +1226,8 @@ export function createView(canvas) {
     lead.pop = Math.max(0, (lead.pop || 0) - dt * 5); lead.cheer = Math.max(0, (lead.cheer || 0) - dt);
     if (done) lead.danceY = lerp(lead.danceY ?? py, L.goal.y, Math.min(1, dt * 7));
     const lt = done ? danceTurn(lead, time) : [null, 0];
-    drawHero(lead, px, done ? lead.danceY : py, 0, p.face, {
-      anim: done ? 'dance' : s.mode === 'dead' ? 'hurt' : p.anim, phase: p.runPhase, time, dt, vx: done ? 0 : p.vx, vy: done ? 0 : p.vy, run: HEROES[s.lead].run,
+    drawHero(lead, px, (done ? lead.danceY : py) + (s.riding && !done ? 0.92 : 0), 0, p.face, {
+      anim: done ? 'dance' : s.mode === 'dead' ? 'hurt' : s.riding && p.anim !== 'attack' ? 'duck' : p.anim, phase: p.runPhase, time, dt, vx: done ? 0 : p.vx, vy: done ? 0 : p.vy, run: HEROES[s.lead].run,
       attack: p.attackT > 0 && !done ? 1 - p.attackT / attackLen : 0, theta: p.vine >= 0 ? s.vines[p.vine].theta : 0, omega: p.vine >= 0 ? s.vines[p.vine].omega : 0,
       weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, threw: lead.threw || 0, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
     }, dt, lt[0], lt[1]);
@@ -1279,17 +1284,29 @@ export function createView(canvas) {
         m.root.visible = !!a.visible; if (!a.visible) continue;
         drawHero(m, a.x, a.y, who === 'mage' ? -0.45 : 0, a.face ?? 1, { anim: a.anim || 'idle', phase: a.phase || 0, time, dt, vx: a.vx || 0, vy: a.vy || 0, run: 7, attack: a.attack || 0, theta: 0, omega: 0, weapon: a.weapon || 0, shield: 0, land: a.land || 0 }, dt, a.turn ?? null, a.spin || 0);
       }
-      const g = dyn.introGob;
-      if (!g.rig && options.rigs && hasRig('goblin')) { g.rig = spawnRig('goblin'); dressGoblin(g.rig, 'footpad', g, 1.2); world.add(g.rig.root); }
-      const useRig = !!g.rig && options.rigs, body = useRig ? g.rig.root : g.root;
-      g.root.visible = false; if (g.rig) g.rig.root.visible = false;
-      body.visible = !!I.goblin.visible;
-      if (I.goblin.visible) {
-        body.position.set(I.goblin.x, I.goblin.y, 0.25); body.rotation.set(0, I.goblin.face > 0 ? 0 : Math.PI, I.goblin.spin || 0);
-        if (useRig) { g.rig.play(I.goblin.spin ? 'death' : I.goblin.near ? 'attack' : 'walk', { once: !!I.goblin.spin }); g.rig.update(dt); }
-        else M.poseEnemy(g, { t: time, cool: 1 }, time, I.goblin.near || 0);
-      }
-    } else if (dyn.introGob) { dyn.introGob.root.visible = false; if (dyn.introGob.rig) dyn.introGob.rig.root.visible = false; }
+      // The gang: as many goblins as the scene calls for, the first of them carrying off the lantern's flame.
+      dyn.introGobs = dyn.introGobs || [dyn.introGob];
+      const cast = I.goblins || [I.goblin];
+      cast.forEach((a, i) => {
+        const g = dyn.introGobs[i] || (dyn.introGobs[i] = M.makeEnemy('footpad')); if (!g.root.parent) { g.root.visible = false; world.add(g.root); }
+        if (!g.rig && options.rigs && hasRig('goblin')) { g.rig = spawnRig('goblin'); dressGoblin(g.rig, 'footpad', g, 1.2); world.add(g.rig.root); }
+        const useRig = !!g.rig && options.rigs, body = useRig ? g.rig.root : g.root;
+        g.root.visible = false; if (g.rig) g.rig.root.visible = false;
+        body.visible = !!a.visible;
+        if (!a.visible) return;
+        body.position.set(a.x, a.y, 0.25 - i * 0.5); body.rotation.set(0, a.face > 0 ? 0 : Math.PI, a.spin || 0);
+        if (useRig) { g.rig.play(a.spin ? 'death' : a.run ? 'run' : a.near ? 'attack' : 'walk', { speed: a.run ? 1.6 : 1 }); g.rig.update(dt); }
+        else M.poseEnemy(g, { t: time, cool: 1 }, time, a.near || 0);
+      });
+      for (let i = cast.length; i < dyn.introGobs.length; i++) { const g = dyn.introGobs[i]; g.root.visible = false; if (g.rig) g.rig.root.visible = false; }
+      const thief = cast.find((a) => a.flame && a.visible);
+      if (!dyn.introFlame) { dyn.introFlame = new THREE.Group(); const core = new THREE.Mesh(M.geo.sphere, M.glowing(0xffd27a, 3)); core.scale.setScalar(0.16); dyn.introFlame.add(core); M.halo(dyn.introFlame, 0xffc46a, 2.6, 0.8); world.add(dyn.introFlame); }
+      dyn.introFlame.visible = !!thief;
+      if (thief) { dyn.introFlame.position.set(thief.x + 0.2, thief.y + 1.45 + Math.sin(time * 14) * 0.05, 0.5); if (dt > 0 && Math.random() < dt * 20) burst('spark', thief.x, thief.y + 1.3, 1, { color: 0xffc46a, power: 0.3 }); }
+    } else {
+      for (const g of dyn.introGobs || [dyn.introGob]) if (g) { g.root.visible = false; if (g.rig) g.rig.root.visible = false; }
+      if (dyn.introFlame) dyn.introFlame.visible = false;
+    }
 
     // Enemies. A stomped bandit is flattened; anything else sends them tumbling.
     // Where an authored rig exists (and is switched on) it stands in for the built-in model.
@@ -1373,6 +1390,25 @@ export function createView(canvas) {
       }
     }
 
+    // The toad: asleep where it waits, under the rider when ridden, bounding off when frightened.
+    (s.mounts || []).forEach((m, i) => {
+      const q = dyn.mounts[i]; if (!q) return;
+      if (!q.rig && options.rigs && hasRig('frog')) {
+        q.rig = spawnRig('frog', { height: 1.5, tint: [0.6, 0.33, 0.14], glow: 0x140a03 }); q.root.add(q.rig.root);
+        const cloth = bit(M.geo.box, RED, 0.62, 0.1, 0.78); cloth.position.set(-0.05, 1.02, 0); q.root.add(cloth);
+        const trim = bit(M.geo.box, M.material(0xe3bb4e, { metalness: 0.5, roughness: 0.4 }), 0.66, 0.04, 0.82); trim.position.set(-0.05, 0.96, 0); q.root.add(trim);
+      } else if (!q.rig && !q.body) { q.body = M.makeEnemy('frog').root; q.body.scale.setScalar(2.2); q.root.add(q.body); }
+      q.root.visible = m.state !== 'gone' && s.zone === 'main';
+      if (!q.root.visible) return;
+      const ridden = m.state === 'ridden', loose = m.state === 'loose', air = ridden && !p.ground;
+      const x = ridden ? px : m.x, y = (ridden ? py : m.y) + (loose ? Math.abs(Math.sin(m.t * 9)) * 0.7 : 0);
+      q.rotY += (((ridden ? p.face : loose ? m.dir : 1) > 0 ? 0 : Math.PI) - q.rotY) * Math.min(1, dt * 10);
+      q.root.position.set(x, y, 0); q.root.rotation.y = q.rotY;
+      const want = ridden ? (air ? 1.1 : 1 - Math.abs(Math.sin(p.runPhase * 1.5)) * 0.1 * Math.min(1, Math.abs(p.vx) / 4)) : 1 + Math.sin(time * 1.6 + i) * 0.03;      // it gathers and springs as it goes
+      q.sq += (want - q.sq) * Math.min(1, dt * 16); q.root.scale.set(1 / Math.sqrt(q.sq), q.sq, 1 / Math.sqrt(q.sq));
+      if (q.rig) { const st = air || loose ? 'hop' : 'idle'; q.rig.play(st, { restart: st === 'hop' && q.last !== 'hop', speed: 1 }); q.last = st; q.rig.update(dt); }
+      q.zz.visible = m.state === 'wait'; q.zz.material.opacity = 0.22 + Math.sin(time * 2.2) * 0.1;
+    });
     // Runestones and flasks: upright at rest or overhead, tumbling once thrown.
     s.items.forEach((it, i) => {
       const m = dyn.items[i];
@@ -1474,10 +1510,11 @@ export function createView(canvas) {
 
     // Camera: lead the hero a little, stay inside the zone, never jerk. Push in for the dance.
     const fight = s.boss && s.boss.active && s.boss.alive;
-    cam.z += ((done ? 13.5 : opts.title ? 12 : (ZOOMS[options.zoom] || 22) + (fight ? 2.5 : 0)) - cam.z) * Math.min(1, dt * 1.5);
+    cam.z += ((opts.intro && opts.intro.cam ? opts.intro.cam.z : done ? 13.5 : opts.title ? 12 : (ZOOMS[options.zoom] || 22) + (fight ? 2.5 : 0)) - cam.z) * Math.min(1, dt * 1.5);
     const zone = L.zones[s.zone], halfH = Math.tan((FOV * Math.PI) / 360) * cam.z, halfW = halfH * camera.aspect;
     let tx, ty;
-    if (opts.title) { tx = 8.3 + Math.sin(time * 0.11) * 0.5; ty = 1.9 + Math.sin(time * 0.17) * 0.1; }
+    if (opts.intro && opts.intro.cam) { tx = opts.intro.cam.x; ty = opts.intro.cam.y; }      // the opening directs its own camera
+    else if (opts.title) { tx = 8.3 + Math.sin(time * 0.11) * 0.5; ty = 1.9 + Math.sin(time * 0.17) * 0.1; }
     else if (done) { tx = px - (s.partner ? 0.75 : 0); ty = L.goal.y + 2.7; }
     else {
       // Lead by motion, not by facing: turning on the spot no longer swings the view, and it settles ahead once you commit.
@@ -1544,6 +1581,8 @@ export function createView(canvas) {
     if (usePost()) post.render(); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
     steadyRate();
   }
+  // How dark the opening is at this moment (the forest with its lantern out), folded into the exposure.
+  function setDim(k) { renderer.toneMappingExposure = options.exposure * (1 - Math.max(0, Math.min(1, k)) * 0.86); }
 
   const usePost = () => options.glow && options.quality !== 'low';
   function setOptions(o) {
@@ -1564,5 +1603,5 @@ export function createView(canvas) {
   const spot = new THREE.Vector3();
   // Where a point on the play plane sits on screen, as fractions of width and height.
   const toScreen = (x, y) => { spot.set(x, y, 0).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2]; };
-  return { setLevel, draw, onEvent, resize, setOptions, burst, impact, toScreen, renderer, scene, camera, cam, options, res, makeBossRig };
+  return { setLevel, draw, onEvent, resize, setOptions, burst, impact, toScreen, renderer, scene, camera, cam, options, res, makeBossRig, setDim };
 }

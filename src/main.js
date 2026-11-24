@@ -12,6 +12,10 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['25 November, evening', [
+    'A toad to ride, in the forest, the camp and the marsh. Land on its back: it leaps far higher and flattens even spiked brutes. A hit frightens it off instead of costing you a hero',
+    'A hidden hollow in every level, each with a life charm for clearing it. One is behind thorns to the left of a start, one is up where only Tansy can jump, one is on the bed of a pool',
+  ]],
   ['25 November, later', [
     'Lantern Keep has a flagstone floor and coursed stone under it; the Hollow Oak is bark all the way down',
     'Rain and far-off lightning over Withered Reach',
@@ -141,7 +145,7 @@ function titleMenu(drop) {
     { label: hasProgress() ? 'Continue' : 'Begin', act: openMap },
     { label: 'Settings', act: () => settingsMenu(() => titleMenu()) },
     { label: 'What\u2019s new', act: () => ui.menu({ title: 'What\u2019s new', back: () => titleMenu(), foot: footNav(),
-      body: CHANGES.map(([when, list]) => `<b>${when}</b><br>` + list.map((t) => '\u2022 ' + t).join('<br>')).join('<br><br>'), items: [{ label: 'Back', act: () => titleMenu() }] }) },
+      small: true, body: CHANGES.slice(0, 3).map(([when, list]) => `<b>${when}</b><br>` + list.map((t) => '\u2022 ' + t).join('<br>')).join('<br><br>'), items: [{ label: 'Back', act: () => titleMenu() }] }) },
   ];
   if (hasProgress()) items.push({ label: 'Start over', act: () => ui.menu({ title: 'Start over?', sub: 'Every lantern goes dark again', back: () => titleMenu(), start: 1, items: [
     { label: 'Yes, erase my progress', act: () => { progress = {}; saveProgress(); sim = newSim(); titleMenu(); ui.toast('Progress erased'); } },
@@ -343,41 +347,63 @@ function recordStones() {
 let introT = 0;
 const cues = new Set();
 const cue = (id, at, fn) => { if (introT >= at && !cues.has(id)) { cues.add(id); fn(); } };
-const INTRO_END = 8.4, K_HOME = 5, M_HOME = 3.9, LAMP = 6.5;
+const INTRO_END = 12.6, K_HOME = 5, M_HOME = 3.9, LAMP = 6.5;
+const mix = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+// The opening, in four beats under letterbox bars. The lantern burns; goblins creep in, one leaps and takes
+// its flame, and the forest goes dark as they run. The knight arrives a moment too late; the mage comes down
+// and relights it. They set out, and the name drops in. Any key skips.
+const CAPTIONS = [[0.5, 3.3, 'Every night, the lanterns of the Mosswake are lit.'], [3.8, 6.9, 'Tonight the goblins took the light.'], [8.7, 12, 'Two lantern-lighters set out to take it back.']];
 function introScene(t) {
-  const I = { knight: { visible: false }, mage: { visible: false }, goblin: { visible: true, face: -1, y: 0 }, lit: false };
-  const g = I.goblin;
-  if (t < 2.7) { g.x = 14.6 - (14.6 - (LAMP + 0.9)) * (t / 2.7); g.face = t % 1.35 > 1.05 ? 1 : -1; }          // creeping in, glancing back
-  else if (t < 4.2) { g.x = LAMP + 0.9; g.y = Math.abs(Math.sin((t - 2.7) * 6.5)) * 0.8; g.near = 1; g.face = t > 3.9 ? -1 : -1; }   // jumping for the lantern
-  else { const k = t - 4.2; g.x = LAMP + 0.9 + k * 12; g.y = 0.4 + k * 15 - 13 * k * k; g.spin = -k * 15; g.visible = k < 1.4; }    // and away he goes
+  const I = { knight: { visible: false }, mage: { visible: false }, goblins: [], lit: t < 3.0 || t >= 9.5 };
+  const thief = { visible: true, y: 0, face: -1 };
+  if (t < 2.6) { thief.x = mix(15, LAMP + 0.9, t / 2.6); thief.face = t % 1.3 > 1.0 ? 1 : -1; }                                   // creeping in, glancing back
+  else if (t < 3.4) { thief.x = LAMP + 0.9; thief.y = Math.sin(((t - 2.6) / 0.8) * Math.PI) * 1.5; thief.near = 1; }               // the leap for the flame
+  else { const k = t - 3.4; thief.x = LAMP + 0.9 + k * 7.5; thief.face = 1; thief.y = Math.abs(Math.sin(k * 9)) * 0.5; thief.run = true; thief.flame = true; thief.visible = k < 2.6; }
+  I.goblins.push(thief);
+  for (const [i, x0] of [[1, 11.2], [2, 12.8]]) {      // two more keep watch, hop about as he gets it, and run with him
+    const g = { visible: true, face: -1, y: 0 };
+    if (t < 3.4) { g.x = x0 + mix(5, 0, t / 2.2); g.y = t > 2.6 ? Math.abs(Math.sin((t - 2.6) * 11 + i)) * 0.5 : 0; g.near = t > 2.6 ? 1 : 0; }
+    else { const k = Math.max(0, t - 3.4 - i * 0.12); g.x = x0 + k * 7.5; g.face = 1; g.y = Math.abs(Math.sin(k * 9 + i)) * 0.5; g.run = true; g.visible = k < 2.4; }
+    I.goblins.push(g);
+  }
   const kn = I.knight;
-  if (t >= 3.55) {
+  if (t >= 5.2) {
     kn.visible = true; kn.y = 0; kn.face = 1;
-    if (t < 4.2) { kn.x = -0.5 + ((t - 3.55) / 0.65) * (LAMP + 0.2); kn.anim = 'roll'; kn.vx = 12; }
-    else if (t < 4.7) { kn.x = LAMP - 0.3 + (t - 4.2) * 0.6; kn.anim = 'skid'; kn.vx = -3; }
-    else if (t < 5.7) { const k = (t - 4.7) / 1.0; kn.x = LAMP + (K_HOME - LAMP) * k; kn.anim = 'run'; kn.face = -1; kn.vx = -4; kn.phase = t * 4; }
-    else { kn.x = K_HOME; kn.anim = t > 7.1 ? 'dance' : 'idle'; kn.turn = t > 7.1 ? -Math.PI / 2 + Math.sin(time * 3.6) * 0.5 : null; }
+    if (t < 6.2) { kn.x = mix(-1.5, 9.4, t - 5.2); kn.anim = 'roll'; kn.vx = 11; }
+    else if (t < 6.7) { kn.x = 9.4 + (t - 6.2) * 0.7; kn.anim = 'skid'; kn.vx = -3; }
+    else if (t < 9.9) { kn.x = 9.75; kn.anim = 'idle'; kn.face = t > 7.7 ? -1 : 1; }                      // stares after them, then turns as she arrives
+    else if (t < 11.1) { kn.x = mix(9.75, K_HOME, (t - 9.9) / 1.2); kn.anim = 'run'; kn.face = -1; kn.vx = -4; kn.phase = t * 4; }
+    else { kn.x = K_HOME; kn.anim = 'idle'; }
   }
   const mg = I.mage;
-  if (t >= 4.9) {
+  if (t >= 7.2) {
     mg.visible = true; mg.x = M_HOME; mg.face = 1;
-    if (t < 6.1) { const k = (t - 4.9) / 1.2; mg.y = 7.5 * (1 - k) * (1 - k * 0.3); mg.anim = 'fall'; mg.vy = -4; }
-    else { mg.y = 0; mg.land = Math.max(0, 1 - (t - 6.1) / 0.15); mg.weapon = 2; mg.anim = t > 7.1 ? 'dance' : 'idle'; mg.attack = t > 6.35 && t < 6.75 ? (t - 6.35) / 0.4 : 0; mg.turn = t > 7.1 ? -Math.PI / 2 : null; }
+    if (t < 8.4) { const k = (t - 7.2) / 1.2; mg.y = 7.5 * (1 - k) * (1 - k * 0.3); mg.anim = 'fall'; mg.vy = -4; }
+    else { mg.y = 0; mg.land = Math.max(0, 1 - (t - 8.4) / 0.15); mg.weapon = 2; mg.anim = 'idle'; mg.attack = t > 9.1 && t < 9.5 ? (t - 9.1) / 0.4 : 0; }
   }
-  I.lit = t >= 6.7;
+  I.dim = t < 3.0 ? 0.1 : t < 9.5 ? mix(0.1, 0.7, (t - 3.0) / 0.5) : mix(0.7, 0, (t - 9.5) / 0.8);
+  I.cam = t < 3.4 ? { x: mix(12.5, 8.8, t / 3.4), y: 2.3, z: mix(19.5, 15.5, t / 3.4) }
+    : t < 5.6 ? { x: mix(8.8, 10.8, (t - 3.4) / 2.2), y: 2.2, z: 16 }
+    : t < 9.9 ? { x: mix(10.8, 7.2, (t - 5.6) / 1.2), y: 2.1, z: 14.5 }
+    : { x: mix(7.2, 8.3, (t - 9.9) / 2.2), y: mix(2.1, 1.9, (t - 9.9) / 2.2), z: mix(14.5, 12, (t - 9.9) / 2.2) };
   return I;
 }
+function endIntro() { cues.clear(); ui.bars(false); ui.caption(''); view.setDim(0); titleMenu(true); audio.sfx('boss_slam', { alt: 0.9, vol: 0.7 }); view.cam.shake = 0.3; }
 function updateIntro(dt, anyPress) {
   introT += dt;
   if (anyPress && introT > 0.5) introT = Math.max(introT, INTRO_END);
-  cue('alert', 2.7, () => { audio.sfx('goblin_alert', { alt: 1.7 }); ui.float('!', ...view.toScreen(LAMP + 0.9, 1.6)); });
-  cue('dash', 3.55, () => audio.sfx('dash'));
-  cue('bop', 4.2, () => { audio.sfx('goblin_bop', { alt: 1.1 }); view.impact(LAMP + 0.8, 0.9, 0xfff3c0, 3); view.burst('dust', LAMP + 0.8, 0.5, 12, { power: 1.6 }); view.cam.shake = 0.4; });
-  cue('land', 6.1, () => { audio.sfx('land'); view.burst('dust', M_HOME, 0.1, 6, { up: true }); });
-  cue('cast', 6.4, () => audio.sfx('staff_cast'));
-  cue('light', 6.7, () => { audio.sfx('checkpoint'); view.burst('spark', LAMP + 0.6, 1.9, 26, { color: 0xffc46a }); view.impact(LAMP + 0.6, 1.9, 0xffd27a, 3.2); });
-  cue('music', 7.0, () => audio.music('title'));
-  if (introT >= INTRO_END) { cues.clear(); titleMenu(true); audio.sfx('boss_slam', { alt: 0.9, vol: 0.7 }); view.cam.shake = 0.3; }
+  ui.bars(true); view.setDim(introScene(introT).dim);
+  { const c = CAPTIONS.find(([a, b]) => introT >= a && introT < b); ui.caption(c ? c[2] : ''); }
+  cue('alert', 2.6, () => { audio.sfx('goblin_alert', { alt: 1.7 }); ui.float('!', ...view.toScreen(LAMP + 0.9, 1.6)); });
+  cue('snatch', 3.0, () => { audio.sfx('vine_snap', { rate: 1.3 }); audio.sfx('hero_lost', { rate: 1.5, vol: 0.5 }); view.burst('spark', LAMP + 0.6, 1.9, 22, { color: 0xffc46a }); view.impact(LAMP + 0.6, 1.9, 0xffd27a, 3); view.cam.shake = 0.25; });
+  cue('cackle', 3.5, () => audio.sfx('goblin_alert', { alt: 1.3, rate: 1.2 }));
+  cue('dash', 5.2, () => audio.sfx('dash'));
+  cue('skid', 6.2, () => { audio.sfx('land', { rate: 1.4 }); view.burst('dust', 9.6, 0.2, 10, { up: true, power: 1.4 }); });
+  cue('land', 8.4, () => { audio.sfx('land'); view.burst('dust', M_HOME, 0.1, 6, { up: true }); });
+  cue('cast', 9.1, () => audio.sfx('staff_cast'));
+  cue('light', 9.5, () => { audio.sfx('checkpoint'); view.burst('spark', LAMP + 0.6, 1.9, 30, { color: 0xffc46a }); view.impact(LAMP + 0.6, 1.9, 0xffd27a, 3.6); });
+  cue('music', 9.8, () => audio.music('title'));
+  if (introT >= INTRO_END) endIntro();
 }
 
 // ------------------------------------------------------------------ hints
@@ -393,6 +419,7 @@ const HINTS = [
   [82.5, 88, () => 'A fire flask bursts where it lands and catches everything close by'],
   [90.5, 96.5, () => 'Red caps throw you high'],
   [300.5, 308, () => 'Downhill you run faster, and a runestone thrown downhill keeps rolling'],
+  [279.5, 286, () => 'A sleeping toad. Land on its back to ride: it leaps far higher, and flattens even a brute'],
   [330, 336, () => `Hold ${kbd('down')} on a slope to slide. A slide bowls goblins over`],
   [394, 401, () => 'The Toll-Keeper bars the lantern. Branches clear his shockwaves; leave them when he lobs fire. Stomp him while his hammer is stuck'],
   [117, 122, () => 'Some walls only fire will open', 2],
@@ -428,6 +455,8 @@ function handle(e) {
     case 'step': audio.sfx('footstep', { vol: e.fast ? 0.4 : 0.28, alt: 1.6, rate: sim.lead === 'mage' ? 1.15 : 1, gap: 0.08 }); break;
     case 'roll': audio.sfx('dash', { vol: 0.8 }); break;
     case 'bounce': audio.sfx('bounce'); break;
+    case 'mount': audio.sfx('bounce', { rate: 0.7 }); audio.sfx('pickup_shield', { vol: 0.6 }); ui.toast(`A toad to ride. ${input.name('swap')} climbs down`, 2.6); break;
+    case 'mountLost': audio.sfx('hurt', { rate: 1.2 }); ui.toast('The toad bolts. Catch it before it is gone', 2.2); rumble(0.7, 180); break;
     case 'slide': audio.sfx('dash', { rate: 0.7, vol: 0.6 }); break;
     case 'skid': audio.sfx('land', { rate: 1.5, vol: 0.3, gap: 0.2 }); break;
     case 'splash': audio.sfx('land', { rate: 0.55, vol: 0.9 }); break;
@@ -548,6 +577,7 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && sim.mode === 'play') pauseMenu(); last = performance.now(); });
 document.addEventListener('fullscreenchange', () => { view.resize(); ui.refresh(); });
 addEventListener('pointerdown', () => { audio.unlock(); if (state === 'gate') { ui.gate(''); state = 'intro'; introT = 0; } else if (state === 'intro' && introT > 0.5) introT = INTRO_END; });
+view.setDim(0);
 
 if (settings.intro) { state = 'gate'; ui.gate('Press any key'); } else titleMenu();
 requestAnimationFrame(frame);

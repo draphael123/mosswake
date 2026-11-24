@@ -75,6 +75,7 @@ function resetActors(s) {
     return { ...e, id: i, w: d.w, h: d.h, px: e.x, py: e.y, baseX: e.x, baseY: e.y, alive: !e.reserve, t: i * 1.7, cool: 1.2 + (i % 3) * 0.5, face: -1 };
   });
   s.shots = [];
+  s.mounts = (L.mounts || []).map((m, i) => ({ id: i, x: m.x, y: m.y, state: 'wait', t: 0, dir: 1 })); s.riding = false; s.mount = -1;
   s.held = -1;
   s.bombs = [];
   s.movers = (L.movers || []).map((d, i) => ({ def: d, mover: i, oneWay: true, x0: d.x - d.w / 2, x1: d.x + d.w / 2, y1: d.y, y0: d.y - 0.4 }));
@@ -87,7 +88,9 @@ function resetActors(s) {
   s.shrineUsed.fill(false);
 }
 
-const hero = (s) => HEROES[s.lead];
+// Riding the toad: taller in the saddle, quicker, and a far bigger leap. Whoever rides, it is the toad's legs doing the work.
+const RIDE = Object.fromEntries(Object.entries(HEROES).map(([k, H]) => [k, { ...H, h: H.h + 0.55, run: 8.4, sprint: 10.6, accel: 46, turn: 40, friction: 46, airAccel: 30, jumpV: 19.5, gravity: 42, fall: 1.4, hang: 0.7, hangV: 2.4, maxFall: 26 }]));
+const hero = (s) => (s.riding ? RIDE[s.lead] : HEROES[s.lead]);
 // Pools of standing water: stretches of a level where a fall ends in a swim, not a loss.
 const poolAt = (s, x) => { for (const q of s.level.pools || []) if (x > q.x0 && x < q.x1) return q; return null; };
 const boxH = (s) => (s.p.rolling > 0 || s.p.sliding ? ROLL_H : s.p.duck ? DUCK_H : hero(s).h);
@@ -130,6 +133,10 @@ export function step(s, input = NO_INPUT) {
   }
   updateMovers(s);
   updatePlayer(s, input, pressed);
+  for (const m of s.mounts) {      // the toad goes where its rider goes; frightened off, it hops away and is gone
+    if (m.state === 'ridden') { m.x = s.p.x; m.y = s.p.y; }
+    else if (m.state === 'loose') { m.t += DT; m.x += m.dir * 5.5 * DT; if (m.t > 4) m.state = 'gone'; }
+  }
   updateFollower(s);
   updateEnemies(s);
   updateShots(s);
@@ -201,6 +208,7 @@ function updateOnVine(s, input, pressed) {
 
 function tryGrabVine(s) {
   const p = s.p, H = hero(s);
+  if (s.riding) return false;      // a toad cannot climb
   const cx = p.x, cy = p.y + H.h * 0.85;
   for (const v of s.vines) {
     if (v.gone > 0) continue;
@@ -234,6 +242,7 @@ function updatePlayer(s, input, pressed) {
   // A dash is a dodge: for as long as it lasts, and a breath after, bodies and bolts pass through.
   p.ghost = p.rolling > 0 ? 0.14 : Math.max(0, (p.ghost || 0) - DT);
 
+  if (pressed.swap && s.riding) { dismount(s, 0, false); p.vy = 11; p.ground = false; p.swapCd = 0.4; pressed.swap = false; }      // the swap button climbs down
   if (pressed.swap && s.partner && p.swapCd <= 0 && p.vine < 0) {
     s.lead = other(s.lead); p.swapCd = 0.5; p.rolling = 0; p.attackT = 0;
     emit(s, 'swap', { who: s.lead, x: p.x, y: p.y });
@@ -588,6 +597,7 @@ function updateFollower(s) {
 // ------------------------------------------------------------------- kegs
 function tryLift(s) {
   const p = s.p;
+  if (s.riding) return false;
   for (const it of s.items) {
     if (it.state !== 'rest' || Math.abs(it.x - p.x) > 1.25 || Math.abs(it.y - p.y) > 0.9) continue;
     it.state = 'held'; s.held = it.id; p.rollCd = 0.2;
@@ -783,7 +793,7 @@ function touchEnemies(s, input) {
     if (!overlaps(p.x - hw, p.x + hw, p.y, p.y + boxH(s), e.x - e.w / 2, e.x + e.w / 2, e.y, e.y + e.h)) continue;
     const spiked = ENEMIES[e.type].spiked;
     const fromAbove = p.vine < 0 && !p.ground && p.vy < 0 && p.py >= e.py + e.h * 0.45;
-    if (fromAbove && !spiked) {
+    if (fromAbove && (!spiked || s.riding)) {      // the toad's weight flattens spikes and all
       chainUp(s);
       killEnemy(s, e, 'stomp');
       p.vy = input.jump ? 17 : 12; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, e.y + e.h * 0.5); s.hitstop = s.lead === 'knight' ? 4 : 3;      // the heavier hero lands the heavier blow
@@ -990,9 +1000,22 @@ function touchBoss(s, input) {
 }
 
 // ---------------------------------------------------- damage, loss, death
+// Climb down (calmly: it waits where you leave it) or be thrown (it bolts, and can be caught again for a few moments).
+function dismount(s, dir, scared) {
+  const m = s.mounts[s.mount]; if (!m) return;
+  s.riding = false; s.mount = -1; m.t = 0; m.x = s.p.x; m.y = s.p.y;
+  m.state = scared ? 'loose' : 'wait'; m.dir = -dir || -s.p.face;
+  emit(s, scared ? 'mountLost' : 'dismount', { x: m.x, y: m.y });
+}
+
 function hurt(s, pushDir) {
   const p = s.p;
   if (p.invuln > 0 || s.mode !== 'play') return;
+  if (s.riding) {      // the toad takes the fright instead of you
+    dismount(s, pushDir, true);
+    p.rolling = 0; p.attackT = 0; p.invuln = 1.3; p.vx = pushDir * 5; p.vy = 9; p.ground = false; s.hitstop = 5;
+    return;
+  }
   if (p.vine >= 0) { p.lastVine = p.vine; p.vineCd = 0.6; p.vine = -1; }
   if (s.held >= 0) breakItem(s, s.items[s.held]);
   p.rolling = 0; p.attackT = 0;
@@ -1012,6 +1035,7 @@ function loseLead(s) {
 
 function pitFall(s) {
   const p = s.p;
+  if (s.riding) { s.mounts[s.mount].state = 'gone'; s.riding = false; s.mount = -1; }
   if (!s.partner) return die(s);
   loseLead(s);
   p.x = p.safeX; p.y = p.safeY; p.px = p.x; p.py = p.y; p.vx = 0; p.vy = 0; p.ground = true; p.vine = -1; p.rolling = 0;
@@ -1039,6 +1063,13 @@ function touchThings(s, pressed) {
   const p = s.p, L = s.level, H = hero(s), hw = H.w / 2, h = boxH(s);
   const near = (x, y, rx, ry) => Math.abs(p.x - x) < rx + hw && p.y < y + ry && p.y + h > y - ry;
 
+  // Land on the toad's back and it is yours to ride.
+  if (!s.riding && s.zone === 'main') for (const m of s.mounts) {
+    if ((m.state !== 'wait' && m.state !== 'loose') || p.ground || p.vy >= 0 || p.vine >= 0 || p.swim || Math.abs(p.x - m.x) > 0.95 || p.y < m.y + 0.25 || p.y > m.y + 1.6) continue;
+    if (s.held >= 0) breakItem(s, s.items[s.held]);
+    s.riding = true; s.mount = m.id; m.state = 'ridden'; p.y = m.y; p.vy = 0; p.rolling = 0; p.noCut = false;
+    emit(s, 'mount', { x: m.x, y: m.y }); break;
+  }
   for (let i = 0; i < L.pickups.length; i++) {
     const k = L.pickups[i];
     if (s.taken[i] || (k.zone ?? 'main') !== s.zone) continue;
@@ -1072,7 +1103,7 @@ function touchThings(s, pressed) {
     }
   });
 
-  if (pressed.up && p.ground) {
+  if (pressed.up && (p.ground || p.swim)) {      // a door on the bed of a pool opens to a swimmer
     for (const d of L.doors) {
       if ((d.exit ? d.zone : 'main') !== s.zone || !near(d.x, d.y + 1, 0.7, 1.2)) continue;
       if (d.exit) exitBonus(s, 'door'); else if (!s.bonusDone[d.zone]) enterBonus(s, d); else emit(s, 'doorShut', { x: d.x, y: d.y });

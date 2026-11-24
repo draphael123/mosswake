@@ -6,7 +6,7 @@
 const DEEP = -14;
 
 function kit() {
-  const L = { solids: [], slopes: [], pickups: [], enemies: [], vines: [], bounces: [], brambles: [], doors: [], checkpoints: [], shrines: [], decorTrunks: [], items: [], movers: [], crumbs: [], hazards: [], winds: [], pools: [], cannons: [] };
+  const L = { solids: [], slopes: [], pickups: [], enemies: [], vines: [], bounces: [], brambles: [], doors: [], checkpoints: [], shrines: [], decorTrunks: [], items: [], movers: [], crumbs: [], hazards: [], winds: [], pools: [], cannons: [], mounts: [], rooms: {} };
   const mote = (x, y) => L.pickups.push({ type: 'mote', x, y });
   return {
     L, mote,
@@ -37,6 +37,8 @@ function kit() {
     // A catapult: where its cup is, the angle it throws at (degrees up from level, over 90 throws left), how hard, and whether it fires itself.
     cannon: (x, y, ang, power, auto = true) => L.cannons.push({ x, y, ang, power, auto }),
     letter: (id, x, y) => L.pickups.push({ type: 'letter', id, x, y }),
+    toad: (x, y) => L.mounts.push({ x, y }),
+    bramble: (x0, x1, y0, y1, tough = false) => L.brambles.push({ x0, x1, y0, y1, tough }),
   };
 }
 
@@ -78,10 +80,22 @@ function arena(k, X, Y, boss, kind = 'boughs') {
   return X + 42;
 }
 
+// A hidden hollow: a timed sweep of motes across four ledges, far off to the side of the road, with a life
+// charm for clearing it. `door` is where its mouth is in the level; finding that is the secret.
+function hollow(k, id, door, timer = 28) {
+  const { L } = k, X = 800, put = (x, y) => L.pickups.push({ type: 'mote', x, y, zone: id });
+  k.ground(X - 12, X, 130, 96); k.ground(X, X + 40, 100, 96); k.ground(X + 40, X + 52, 130, 96);
+  for (const [a, b, y] of [[6, 11, 102.4], [14, 19, 104.6], [23, 28, 102.4], [31, 36, 104.6]]) { k.branch(X + a, X + b, y, false); for (let i = 0; i < 3; i++) put(X + a + 1 + i * 1.5, y + 1.1); }
+  for (let i = 0; i < 10; i++) put(X + 3 + i * 3.8, 101.2);
+  L.doors.push({ id, x: door.x, y: door.y, zone: id }, { id: id + 'x', x: X + 38, y: 100, exit: true, zone: id });
+  L.pickups.push({ type: 'life', x: X + 20.5, y: 101.4, zone: id, hidden: true });
+  L.rooms[id] = { id, x0: X, x1: X + 40, y0: 97, y1: 116, bonus: true, timer, entry: { x: X + 2, y: 100 } };
+}
+
 function mote3(k, x, y) { for (let i = 0; i < 3; i++) k.mote(x, y + i * 1.3); }
 
 function finish(k, meta, x1, yTop) {
-  return Object.assign(k.L, { spawn: { x: 5, y: 0 }, stones: 3, zones: { main: { id: 'main', x0: 0, x1, y0: -8, y1: yTop + 24 } } }, meta);
+  return Object.assign(k.L, { spawn: { x: 5, y: 0 }, stones: 3, zones: { main: { id: 'main', x0: 0, x1, y0: -8, y1: yTop + 24 }, ...k.L.rooms } }, meta);
 }
 
 // ------------------------------------------------------------ 2. Bandit Camp
@@ -89,7 +103,9 @@ function finish(k, meta, x1, yTop) {
 export function buildCamp() {
   const k = kit(), { ground, branch, slope, line, arc, foe, rune, flask, weapon, shield, stone, lantern, shrine, mover, spikes, jet, mote } = k;
   k.letter(0, 27, 3.2); k.letter(1, 162, 14.4); k.letter(2, 173.7, 16.7); k.letter(3, 212.5, 5.2);
-  k.cannon(157, 9.9, 55, 21); k.cannon(166, 14.2, 40, 20);                       // a high road over the bruiser: one catapult throws you into the next
+  k.cannon(157, 9.9, 55, 21); k.cannon(166, 14.2, 40, 20);
+  hollow(k, 'b1', { x: 20.6, y: 3.3 });                                          // secret: its mouth is up on the scaffold only Tansy's jump reaches
+  k.toad(194.5, 2);                                                               // a toad to ride through the gang and over the cook-fires                       // a high road over the bruiser: one catapult throws you into the next
   ground(-12, 0, 32);
   ground(0, 30, 0); ground(30, 34, -1.5); spikes(30, 34, -1.5); ground(34, 60, 0);
   line(6, 11, 1.2, 4); foe('footpad', 16, 0, 12, 22); rune(24.5, 0);
@@ -127,6 +143,7 @@ export function buildOak() {
   const k = kit(), { ground, branch, slope, line, arc, foe, vine, rune, flask, weapon, shield, stone, bounce, lantern, shrine, crumb, mote } = k;
   k.letter(0, 30, 5.2); k.letter(1, 55.5, 8.7); k.letter(2, 175.8, 26.2); k.letter(3, 222, 27.2);
   k.cannon(170, 21.4, 60, 20);
+  hollow(k, 'b1', { x: 1.3, y: 0 }); k.bramble(2.5, 3.4, 0, 3.4);                 // secret: go left at the very start and dash through the thorns
   ground(-12, 0, 40);
   ground(0, 20, 0); ground(20, 34, 2); ground(34, 46, 4);
   line(6, 12, 1.2, 4); foe('footpad', 14, 0, 9, 19); foe('footpad', 27, 2, 22, 33); weapon(22, 2);
@@ -163,6 +180,8 @@ export function buildReach() {
   ground(-12, 0, 32);
   k.letter(0, 12, 3.2); k.letter(1, 60, -3.6); k.letter(2, 107, 8.3); k.letter(3, 139, -3.4);      // two of them are under water
   k.cannon(100.2, 3.4, 55, 21);
+  hollow(k, 'b1', { x: 134, y: -4.82 });                                          // secret: a door on the bed of the long pool, under the vines
+  k.toad(156.5, 1);
   pool(26, 32); pool(50, 70); pool(90, 92.5); pool(96, 98.5); pool(120, 148.8); pool(236, 250);      // every gap with low banks; the high gap at 196 is still a fall
   line(53, 67, -2.6, 6); line(124, 145, -3, 8); line(238.5, 247.5, -2.6, 4);                          // something to swim down for
   ground(0, 26, 0); line(6, 12, 1.2, 4); foe('frog', 17, 0, 11, 24); weapon(8, 0);
@@ -203,6 +222,7 @@ export function buildKeep() {
   ground(-12, 0, 70);
   k.letter(0, 44.5, 7.6); k.letter(1, 183, 17.4); k.letter(2, 252, 25.8); k.letter(3, 302.6, 36.6);
   k.cannon(176, 12.6, 55, 21); k.cannon(296, 32, 55, 20.4);
+  hollow(k, 'b1', { x: 124, y: 15.2 }); k.branch(121.8, 125.6, 15.2, false);         // secret: a ledge above the ledge above the crumbling bridge
   // The gatehouse
   ground(0, 24, 0); line(6, 12, 1.2, 4); foe('footpad', 15, 0, 11, 22); weapon(9, 0);
   ground(24, 36, 2.2); ground(36, 60, 4.4); foe('gknight', 33, 2.2, 29.5, 35); rune(25, 2.2);

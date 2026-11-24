@@ -83,6 +83,8 @@ function resetActors(s) {
 }
 
 const hero = (s) => HEROES[s.lead];
+// Pools of standing water: stretches of a level where a fall ends in a swim, not a loss.
+const poolAt = (s, x) => { for (const q of s.level.pools || []) if (x > q.x0 && x < q.x1) return q; return null; };
 const boxH = (s) => (s.p.rolling > 0 ? ROLL_H : s.p.duck ? DUCK_H : hero(s).h);
 const other = (who) => (who === 'knight' ? 'mage' : 'knight');
 const emit = (s, type, data) => s.events.push({ type, ...data });
@@ -233,6 +235,8 @@ function updatePlayer(s, input, pressed) {
 
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const wasGround = p.ground;
+  { const pool = poolAt(s, p.x); if (pool && p.y + H.h * 0.55 < pool.y) return swim(s, input, pressed, dir, pool); }
+  p.swim = false;
 
   // One button runs, rolls and lifts: hold it to run, tap it on the move to roll,
   // hold it beside a keg to lift the keg, and let go to throw.
@@ -306,6 +310,31 @@ function updatePlayer(s, input, pressed) {
   if (p.ground && p.rolling <= 0 && Math.abs(p.vx) > 2) { p.stride += Math.abs(p.vx) * DT; if (p.stride > 1.75) { p.stride = 0; emit(s, 'step', { x: p.x, y: p.y, fast: p.sprint }); } }
   const skid = dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 2.5;
   p.anim = p.attackT > 0 ? 'attack' : p.rolling > 0 ? 'roll' : !p.ground ? (p.vy > 0 ? 'jump' : 'fall') : p.duck ? 'duck' : skid ? 'skid' : Math.abs(p.vx) > 0.6 ? 'run' : 'idle';
+}
+
+// Under water: a slow sink, a stroke upward on each press of jump, and a leap clear from the surface.
+// Heavy or light, both heroes swim alike; the bed is soft and holds nobody.
+function swim(s, input, pressed, dir, pool) {
+  const p = s.p, H = hero(s);
+  if (!p.swim) {
+    p.swim = true; p.rolling = 0; p.attackT = 0; s.chain = 0; p.vy = Math.max(p.vy * 0.3, -5);
+    if (s.held >= 0) breakItem(s, s.items[s.held]);
+    emit(s, 'splash', { x: p.x, y: pool.y });
+  }
+  if (dir) p.face = dir;
+  p.vx = approach(p.vx, dir * H.run * 0.62, 24 * DT);
+  if (pressed.jump) {
+    if (p.y + H.h > pool.y - 0.9) { p.vy = H.jumpV * 0.95; p.noCut = true; emit(s, 'jump', { x: p.x, y: p.y }); emit(s, 'splash', { x: p.x, y: pool.y, out: true }); }
+    else { p.vy = 6.6; emit(s, 'stroke', { x: p.x, y: p.y + H.h * 0.6 }); }
+  }
+  const sink = input.down ? -4.5 : -1.5;
+  p.vy = p.vy > sink ? Math.max(sink, p.vy - 13 * DT) : Math.min(sink, p.vy + 22 * DT);
+  p.duck = false; p.coyote = 0; p.jumpBuf = 0; p.sprint = false; p.look = 0; p.lookT = 0;
+  moveHero(s);
+  const bed = pool.y - (pool.depth || 4.6);
+  if (p.y < bed) { p.y = bed; p.vy = Math.max(0, p.vy); }
+  p.runPhase += (Math.abs(p.vx) + 1.5) * DT;
+  p.anim = 'swim';
 }
 
 function canStand(s) {
@@ -467,13 +496,14 @@ function updateFollower(s) {
   if (f.mode === 'cling') f.mode = 'fly';
   f.theta = 0; f.omega = 0;
   const far = Math.hypot(p.x - f.x, p.y - f.y);
-  if (f.mode === 'follow' && (far > 12 || f.y < zone.y0 + 0.5 || f.stuck > 1 || f.tries >= 3)) { f.mode = 'fly'; emit(s, 'partnerFly', { x: f.x, y: f.y }); }
+  const wet = poolAt(s, f.x);
+  if (f.mode === 'follow' && (far > 12 || f.y < zone.y0 + 0.5 || f.stuck > 1 || f.tries >= 3 || p.swim || (wet && f.y < wet.y - 1))) { f.mode = 'fly'; emit(s, 'partnerFly', { x: f.x, y: f.y }); }
   if (f.mode === 'fly') {
     const tx = p.x - p.face * 1.1, ty = p.y + (p.ground ? 0 : 0.4), dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy);
     const go = Math.min(d, Math.max(15, d * 4.5) * DT);
     f.px = f.x; f.py = f.y;
     if (d > 0.001) { f.x += (dx / d) * go; f.y += (dy / d) * go; }
-    Object.assign(f, { vx: dx, vy: 3, face: dx >= 0 ? 1 : -1, anim: 'jump', ground: false });
+    Object.assign(f, { vx: dx, vy: 3, face: d > 0.6 ? (dx >= 0 ? 1 : -1) : p.face, anim: p.swim ? 'swim' : 'jump', ground: false });      // beside a swimming leader it swims too
     if (d < 0.5 && p.ground) Object.assign(f, { mode: 'follow', y: p.y, vx: 0, vy: 0, ground: true, stuck: 0, tries: 0 });
     return;
   }

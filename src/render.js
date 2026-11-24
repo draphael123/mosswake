@@ -258,6 +258,7 @@ export function createView(canvas) {
     shard: { color: 0x9fd9a8, add: true, size: 0.45, speed: 6, grav: -10, life: 0.6, op: 1 },
     soul: { color: 0xcbb8ff, add: true, size: 0.7, speed: 1.6, grav: 5, life: 1.1, op: 0.9 },
     drop: { color: 0xcfeee6, add: true, size: 0.32, speed: 5.5, grav: -15, life: 0.6, op: 0.9 },
+    bubble: { color: 0xe2f8f2, add: true, size: 0.2, speed: 1.1, grav: 4.5, life: 0.9, op: 0.7 },
     drift: { color: 0xd6ec8f, add: true, size: 0.2, speed: 0.6, grav: -0.5, life: 6, op: 0.75 },
     confetti: { color: 0xffd76a, add: true, size: 0.4, speed: 7, grav: -7, life: 1.6, op: 1 },
   };
@@ -651,13 +652,13 @@ export function createView(canvas) {
     }
     const mistT = M.haloTexture();
     // Standing water: a still surface running back from the cut, and the cut itself seen through its depth.
-    dyn.water = null;
+    dyn.water = null; dyn.fish = [];
     if (look.water !== undefined) {
       const wy = look.water, zm = L.zones.main, wide = zm.x1 - zm.x0 + 180, mid = (zm.x0 + zm.x1) / 2;
       const top = new THREE.Mesh(new THREE.PlaneGeometry(wide, 78), new THREE.MeshStandardMaterial({ color: look.waterColor ?? 0x24484a, roughness: 0.1, transparent: true, opacity: 0.88 }));
       top.rotation.x = -Math.PI / 2; top.position.set(mid, wy, -35); top.receiveShadow = true; world.add(top);
       const fc = document.createElement('canvas'); fc.width = 4; fc.height = 128;
-      { const x2 = fc.getContext('2d'), g = x2.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(190,235,225,0.75)'); g.addColorStop(0.035, 'rgba(90,150,150,0.5)'); g.addColorStop(0.4, 'rgba(30,70,80,0.78)'); g.addColorStop(1, 'rgba(8,22,30,0.96)'); x2.fillStyle = g; x2.fillRect(0, 0, 4, 128); }
+      { const x2 = fc.getContext('2d'), g = x2.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(190,235,225,0.75)'); g.addColorStop(0.035, 'rgba(90,160,160,0.3)'); g.addColorStop(0.32, 'rgba(40,96,104,0.42)'); g.addColorStop(1, 'rgba(10,30,40,0.9)'); x2.fillStyle = g; x2.fillRect(0, 0, 4, 128); }
       const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
       const face = new THREE.Mesh(new THREE.PlaneGeometry(wide, 16), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false })); face.position.set(mid, wy - 8, 4.2); face.renderOrder = 3; world.add(face);
       const gc = document.createElement('canvas'); gc.width = 256; gc.height = 64;
@@ -666,6 +667,23 @@ export function createView(canvas) {
       const glint = new THREE.Mesh(new THREE.PlaneGeometry(wide, 78), new THREE.MeshBasicMaterial({ map: gt, color: look.waterGlint ?? 0xd8f4ec, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
       glint.rotation.x = -Math.PI / 2; glint.position.set(mid, wy + 0.02, -35); world.add(glint);
       dyn.water = { y: wy, glint: gt, wet: false };
+      // Each pool has a silted bed, weed growing up from it, and a few fish that keep to the far side of the path.
+      const silt = new THREE.MeshStandardMaterial({ color: look.silt ?? 0x4a5648, roughness: 1 }), weed = sway(new THREE.MeshStandardMaterial({ color: look.weed ?? 0x3f7a5a, roughness: 0.9, emissive: 0x0c2a1c, emissiveIntensity: 0.8 }), 0.16, 1.1);
+      const weeds = new Batch(world, M.geo.cone, weed, 900), pebbles = new Batch(world, M.geo.ico, mats.rock, 300);
+      const fishMats = [0xffa23a, 0xdfe8ee, 0xff6a5a, 0x8fd8ff].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.5 }));
+      for (const q of L.pools || []) {
+        const w = q.x1 - q.x0, bed = q.y - (q.depth || 4.6);
+        const floor = new THREE.Mesh(tiledBox(w, 1.2, 74, 5), silt); floor.position.set(q.x0 + w / 2, bed - 0.6, -33); floor.receiveShadow = true; world.add(floor);
+        for (let x = q.x0 + 0.3; x < q.x1 - 0.2; x += 0.3 + r() * 0.5) { const z = r() < 0.2 ? 1.2 + r() * 2 : -1.2 - r() * 9, h = 0.5 + r() * 1.9; weeds.add(x, bed + h / 2, z, 0.07, h, 0.03, (r() - 0.5) * 0.3, r() * 3, (r() - 0.5) * 0.3); }
+        for (let x = q.x0 + 0.5; x < q.x1 - 0.5; x += 0.9 + r() * 1.6) { const s = 0.12 + r() * 0.3; pebbles.add(x, bed + s * 0.3, r() < 0.25 ? 1 + r() * 2 : -1 - r() * 8, s, s * 0.6, s * 0.9, r() * 3, r() * 3, 0); }
+        for (let i = 0, n = Math.max(2, Math.round(w / 3.2)); i < n; i++) {
+          const g = new THREE.Group(), fm = fishMats[Math.floor(r() * fishMats.length)], s = 0.7 + r() * 0.7;
+          const body = new THREE.Mesh(M.geo.sphere, fm); body.scale.set(0.3 * s, 0.14 * s, 0.07 * s); g.add(body);
+          const tail = new THREE.Mesh(M.geo.cone, fm); tail.scale.set(0.13 * s, 0.2 * s, 0.03 * s); tail.rotation.z = -Math.PI / 2; tail.position.x = -0.36 * s; g.add(tail);
+          const fin = new THREE.Mesh(M.geo.cone, fm); fin.scale.set(0.07 * s, 0.12 * s, 0.02 * s); fin.position.set(0, 0.13 * s, 0); g.add(fin);
+          world.add(g); dyn.fish.push({ g, tail, mid: q.x0 + w / 2, half: Math.max(0.3, w / 2 - 0.9), y: bed + 0.7 + r() * ((q.depth || 4.6) - 1.4), z: -0.9 - r() * 4.5, ph: r() * 6.283, sp: (0.25 + r() * 0.3) * Math.min(1, 8 / w) });
+        }
+      }
     }
     for (const z of zones) for (let x = z.x0; x < z.x1; x += 3.5) {
       if (topAt(x) !== null || look.water !== undefined) continue;
@@ -760,7 +778,7 @@ export function createView(canvas) {
       case 'roll': burst('dust', e.x, e.y + 0.15, 6, { up: true }); break;
       case 'step': if (e.fast) burst('dust', e.x - s.p.face * 0.3, e.y + 0.08, 2, { up: true, power: 0.6 }); break;
       case 'lift': burst('dust', e.x, e.y + 0.1, 5, { up: true }); break;
-      case 'throw': if (!e.soft) burst('dust', e.x, e.y, 3); break;
+      case 'throw': heroes[s.lead].threw = (heroes[s.lead].threw || 0) + 1; if (!e.soft) burst('dust', e.x, e.y, 3); break;
       case 'itemLand': burst('dust', e.x, e.y + 0.1, 6, { up: true }); break;
       case 'itemBreak':
         if (e.kind === 'flask') { burst('spark', e.x, e.y, 34, { color: 0xff9a3a, power: 2.2, spread: 1 }); burst('confetti', e.x, e.y, 14, { color: 0xffe08a, power: 0.9 }); burst('dust', e.x, e.y, 12, { power: 2 }); cam.shake = Math.max(cam.shake, 0.4); }
@@ -787,6 +805,8 @@ export function createView(canvas) {
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
+      case 'splash': if (e.out) { burst('drop', e.x, e.y + 0.1, 14, { up: true, spread: 0.8 }); impact(e.x, e.y + 0.1, 0xbfe8e0, 2.2); } break;
+      case 'stroke': burst('bubble', e.x, e.y, 6, { up: true, spread: 0.7 }); break;
       case 'crumbStart': burst('dust', e.x, e.y, 4, { spread: 1.5 }); break;
       case 'crumble': burst('bone', e.x, e.y - 0.2, 12, { color: 0x6b4a2b, spread: 2 }); burst('dust', e.x, e.y, 6, { spread: 2 }); break;
       case 'hop': case 'lunge': burst('dust', e.x, e.y + 0.1, 5, { up: true }); break;
@@ -951,25 +971,61 @@ export function createView(canvas) {
     const hang = 1.8;      // how far below the grip the feet hang: arms at full stretch above the head
     g.root.position.x = vine ? hang * Math.sin(th) * side : 0;
     g.root.position.y = vine ? grip - hang * Math.cos(th) : a === 'duck' && !g.has('duck') ? -0.45 : 0;
-    if (st.attack > 0) { if (!m.swinging) g.play('attack', { speed: 3.3, restart: true, fade: 0.05 }); m.swinging = true; }
-    else {
-      m.swinging = false;
+    // One-shot moves (a swing, a throw, a take-off, a landing) start past the clip's wind-up, timed so the
+    // clip's own strike falls inside the moment the rules count it, and are left to follow through.
+    const once = (clip, at, speed, hold, fade = 0.05) => { g.play(clip, { speed, restart: true, fade, at }); m.busy = hold; m.busyClip = clip; };
+    m.busy = Math.max(0, (m.busy || 0) - dt);
+    const air = a === 'jump' || a === 'fall' || a === 'swim';
+    if (st.attack > 0 && !m.swinging) {
+      m.swinging = true; m.swingN = (m.swingN || 0) + 1;
+      if (m.kind === 'knight') { if (m.swingN % 2 && g.has('attack2')) once('attack2', 0.15, 1.4, 0.42, 0.04); else once('attack', 0.24, 1.4, 0.42, 0.04); }
+      else once('attack', 0.14, 1.6, 0.36, 0.04);
+    } else if (st.attack <= 0) m.swinging = false;
+    if (st.threw && m.threwAt !== st.threw) { m.threwAt = st.threw; once('throw', 0.44, 1.35, 0.4); }
+    if (st.carry && !m.carrying) once('pickup', 0.3, 2.2, 0.2);
+    m.carrying = !!st.carry;
+    if (a === 'jump' && m.lastAnim !== 'jump' && m.lastAnim !== 'fall' && m.busy <= 0 && !st.carry) once('jumpStart', 0.5, 1.25, 0.2);
+    if (st.land > 0.9 && !air && sp < 0.35 && m.busy <= 0 && !st.carry) once('land', 0.3, 1.5, 0.26, 0.06);
+    // Anything that takes the body over cuts a one-shot short.
+    if (a === 'roll' || a === 'hurt' || vine || (air && m.busyClip === 'land') || (!air && m.busyClip === 'jumpStart') || (sp > 0.5 && m.busyClip === 'land')) m.busy = 0;
+    if (m.busy <= 0) {
       if (st.cheer > 0 || a === 'dance') g.play('cheer');
-      else if (a === 'run') g.play(st.carry ? 'walk' : 'run', { speed: Math.max(0.6, Math.min(2, sp * (st.carry ? 1.7 : 1.2))) });
+      else if (a === 'run' || (a === 'attack' && sp > 0.15 && !air)) g.play(st.carry ? 'walk' : 'run', { speed: Math.max(0.6, Math.min(2, sp * (st.carry ? 1.7 : 1.2))), fade: 0.14 });
       else if (a === 'roll') { if (m.lastAnim !== 'roll') g.play('dash', { restart: true, fade: 0.05 }); }
-      else if (vine) g.play('air', { speed: 0.35 });
-      else if (a === 'jump' || a === 'fall') g.play('air');
+      else if (vine) g.play('idle', { speed: 0.3, fade: 0.1 });
+      else if (air || (a === 'attack' && air)) g.play('air', { fade: 0.16 });
       else if (a === 'hurt') g.play('death');
-      else if (a === 'duck') g.play('duck');
+      else if (a === 'duck') g.play('duck', { fade: 0.1 });
       else if (a === 'skid') g.play('run', { speed: 0.45 });
-      else g.play(st.carry ? 'carry' : 'idle');
+      else g.play(st.carry ? 'carry' : 'idle', { fade: 0.16 });
     }
-    m.lastAnim = a;
+    m.lastAnim = a === 'attack' ? m.lastAnim : a;
     g.update(dt);
+    m.swimK = Math.max(0, Math.min(1, (m.swimK || 0) + (a === 'swim' ? dt * 5 : -dt * 7)));
+    if (m.swimK > 0 && !vine) {
+      g.root.rotation.z = -side * 1.15 * m.swimK; g.root.position.y = 0.55 * m.swimK; g.root.position.x = -side * 0.35 * m.swimK;
+      const kick = Math.sin(st.time * 11) * 0.42 * m.swimK;
+      g.turn('upperlegl', kick); g.turn('upperlegr', -kick); g.turn('head', side * 0.7 * m.swimK);
+    }
+    // Squash on landing, stretch on the way up: the rig has none of its own.
+    { const want = st.land > 0 ? 1 - 0.17 * st.land : a === 'jump' ? 1 + Math.min(0.09, Math.max(0, st.vy) * 0.007) : a === 'fall' ? 1.04 : 1;
+      m.sq = (m.sq ?? 1) + (want - (m.sq ?? 1)) * Math.min(1, dt * 22); const wide = 1 / Math.sqrt(m.sq); g.root.scale.set(wide, m.sq, wide); }
+    // Carrying: both arms straight up under the load, eased in as it comes off the ground.
+    m.carryK = Math.max(0, Math.min(1, (m.carryK || 0) + (st.carry ? dt * 7 : -dt * 9)));
+    if (m.carryK > 0 && !vine) {
+      const top = m.root.position.y + HEROES[m.kind].h + 0.1 + (m.j.bob || 0), fx = Math.cos(m.root.rotation.y) * 0.1;
+      for (const [sd, z] of [['l', 0.3], ['r', -0.3]]) g.reach(['upperarm' + sd, 'lowerarm' + sd, 'wrist' + sd], vineAim.set(m.root.position.x + fx, top, m.root.position.z + z * Math.cos(m.root.rotation.y) ), m.carryK);
+    }
     if (m.spark) m.spark.position.set(Math.cos(st.time * 2.3) * 0.55, 1.15 + Math.sin(st.time * 3.1) * 0.3, Math.sin(st.time * 2.3) * 0.55);
     if (vine) {      // both hands up on the rope, one above the other
       const at = (up) => vineAim.set(m.root.position.x - Math.sin(th) * up, m.root.position.y + grip + Math.cos(th) * up, m.root.position.z);
       g.reach(['upperarml', 'lowerarml', 'wristl'], at(0.16)); g.reach(['upperarmr', 'lowerarmr', 'wristr'], at(0));
+      // The legs are not along for the ride: they trail the swing and tuck at the top of each arc.
+      m.legLag = (m.legLag || 0) + (Math.max(-0.34, Math.min(0.34, -(st.omega || 0) * 0.22)) - (m.legLag || 0)) * Math.min(1, dt * 7);
+      const tuck = 0.1 + Math.abs(th) * 0.22;
+      g.turn('upperlegl', m.legLag + side * tuck * 0.5); g.turn('lowerlegl', -side * tuck);
+      g.turn('upperlegr', m.legLag * 0.75 - side * 0.12); g.turn('lowerlegr', -side * tuck * 0.6);
+      g.turn('head', -m.legLag * 0.35);
     }
   }
   // Victory: turn to the audience. The knight rocks side to side; the mage throws in a twirl.
@@ -989,7 +1045,7 @@ export function createView(canvas) {
     drawHero(lead, px, done ? lead.danceY : py, 0, p.face, {
       anim: done ? 'dance' : s.mode === 'dead' ? 'hurt' : p.anim, phase: p.runPhase, time, dt, vx: done ? 0 : p.vx, vy: done ? 0 : p.vy, run: HEROES[s.lead].run,
       attack: p.attackT > 0 && !done ? 1 - p.attackT / attackLen : 0, theta: p.vine >= 0 ? s.vines[p.vine].theta : 0, omega: p.vine >= 0 ? s.vines[p.vine].omega : 0,
-      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
+      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, threw: lead.threw || 0, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
@@ -1125,7 +1181,9 @@ export function createView(canvas) {
       m.root.visible = it.state !== 'gone' && s.zone === 'main';
       if (!m.root.visible) return;
       const held = it.state === 'held', fly = it.state === 'thrown';
-      m.root.position.set(held ? px : lerp(it.px, it.x, alpha), held ? py + rules.boxH(s) + 0.02 + (lead.j.bob || 0) : lerp(it.py, it.y, alpha), held ? 0 : -0.1);
+      m.liftK = held ? Math.min(1, (m.liftK || 0) + dt * 7) : 0;
+      const up = 1 - (1 - m.liftK) * (1 - m.liftK);
+      m.root.position.set(held ? px + p.face * 0.7 * (1 - up) : lerp(it.px, it.x, alpha), held ? py + (rules.boxH(s) + 0.02 + (lead.j.bob || 0)) * up : lerp(it.py, it.y, alpha), held ? 0 : -0.1);
       m.tilt.rotation.z = fly ? it.spin : 0;
       if (m.hal) m.hal.material.opacity = 0.45 + Math.sin(time * 7 + i) * 0.15;
     });
@@ -1226,9 +1284,10 @@ export function createView(canvas) {
     else {
       cam.look += (p.face * 2.6 - cam.look) * Math.min(1, dt * 2);
       cam.peek += ((p.look || 0) * 4.4 - cam.peek) * Math.min(1, dt * 3.5);
-      tx = px + cam.look; ty = py + (options.zoom === 'macro' ? 0.9 : 3.0) + cam.peek;
+      tx = px + (options.zoom === 'macro' ? 0 : cam.look); ty = py + (options.zoom === 'macro' ? 0.9 : 3.0) + cam.peek;
       if (s.boss && s.boss.active && s.boss.alive && L.boss) tx = (L.boss.x0 + L.boss.x1) / 2 + 0.4;      // hold the whole clearing in frame
-      if (!p.ground && p.vine < 0 && Math.abs(ty - cam.y) < 2.2 && !cam.snap) ty = cam.y;      // ignore ordinary jumps
+      if (p.swim) ty = py + 1.4;      // a dive is followed all the way down
+      else if (!p.ground && p.vine < 0 && Math.abs(ty - cam.y) < 2.2 && !cam.snap) ty = cam.y;      // ignore ordinary jumps
     }
     tx = Math.max(zone.x0 + halfW - 1, Math.min(zone.x1 - halfW + 1, tx));
     ty = Math.max(zone.y0 + halfH + 1.5, Math.min(zone.y1 - halfH, ty));
@@ -1260,6 +1319,13 @@ export function createView(canvas) {
       const under = py < dyn.water.y - 0.1 && topAtPlay(px) === null;
       if (under && !dyn.water.wet && dt > 0) { burst('drop', px, dyn.water.y + 0.1, 16, { up: true, spread: 0.9 }); impact(px, dyn.water.y + 0.1, 0xbfe8e0, 2.6); }
       dyn.water.wet = under;
+      for (const f of dyn.fish) {      // back and forth along their pool, turning at each end, scattering a little from a swimmer
+        const a = time * f.sp + f.ph, heading = Math.cos(a) >= 0 ? 1 : -1, fx = f.mid + Math.sin(a) * f.half, shy = Math.max(0, 1 - Math.hypot(fx - px, f.y - py - 0.8) / 2.2);
+        f.g.position.set(fx, f.y + Math.sin(time * 1.7 + f.ph) * 0.18 + shy * 0.5 * Math.sign(f.y - py - 0.8 || 1), f.z - shy * 1.5);
+        f.turn = (f.turn ?? 0) + ((heading > 0 ? 0 : Math.PI) - (f.turn ?? 0)) * Math.min(1, dt * 5); f.g.rotation.y = f.turn + Math.sin(time * 9 + f.ph) * 0.12;
+        f.tail.rotation.y = Math.sin(time * 11 + f.ph) * 0.6;
+      }
+      if (p.swim && dt > 0 && Math.random() < dt * 5) burst('bubble', px + p.face * 0.3, py + 1.2, 1, { up: true, power: 0.5 });
     }
     for (const q of rings) { if (!q.sp.visible) continue; q.t += dt / 0.2; if (q.t >= 1) { q.sp.visible = false; continue; } const e = 1 - (1 - q.t) * (1 - q.t); q.sp.scale.setScalar(q.size * (0.25 + e * 0.75)); q.sp.material.opacity = 1 - q.t * q.t; }
     if (usePost()) post.render(); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }

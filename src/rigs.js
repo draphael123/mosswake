@@ -9,6 +9,7 @@ import { clone as cloneSkinned } from '../vendor/three/examples/jsm/utils/Skelet
 const HERO_CLIPS = {
   idle: /^Idle$/, run: /^Running_A$/, walk: /^Walking_A$/, air: /^Jump_Idle$/, dash: /^Dodge_Forward$/, hit: /^Hit_A$/, death: /^Death_A$/,
   cheer: /^Cheer$/, duck: /^Sit_Floor_Idle$/, carry: /^Unarmed_Idle$/, skid: /^Dodge_Backward$/,
+  jumpStart: /^Jump_Start$/, land: /^Jump_Land$/, pickup: /^PickUp$/, throw: /^Throw$/,
 };
 
 // file; standing height in game units; the turn that makes the model face +x;
@@ -29,7 +30,7 @@ const RIGS = {
   },
   knight: {
     file: 'assets/models/knight.glb', height: 1.62, turn: Math.PI / 2, size: 2.32, base: 0,
-    clips: { ...HERO_CLIPS, attack: /^1H_Melee_Attack_Slice_Horizontal$/ },
+    clips: { ...HERO_CLIPS, attack: /^1H_Melee_Attack_Slice_Diagonal$/, attack2: /^1H_Melee_Attack_Slice_Horizontal$/ },
     hide: /^(2H_Sword|1H_Sword_Offhand|Badge_Shield|Rectangle_Shield|Spike_Shield)$/, props: { weapon: /^1H_Sword$/, shield: /^Round_Shield$/ },
   },
   mage: {
@@ -38,7 +39,7 @@ const RIGS = {
     hide: /^(1H_Wand|Spellbook|Spellbook_open)$/, props: { weapon: /^2H_Staff$/ },
   },
 };
-const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'skid', 'hop', 'jump', 'punch']);
+const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'attack2', 'skid', 'hop', 'jump', 'punch', 'jumpStart', 'land', 'pickup', 'throw']);
 
 const loaded = {};
 export const hasRig = (name) => !!loaded[name];
@@ -93,13 +94,15 @@ export function spawnRig(name, variant = {}) {
     has: (state) => !!actions[state],
     // Cross-fade to the clip for a state. One-shot states hold their last frame;
     // `restart` plays a one-shot again from the top (a second swing, a second dash).
-    play(state, { speed = 1, restart = false, fade = 0.12 } = {}) {
+    // `at` starts a clip part-way through, as a fraction of its length (past a wind-up the game has no time for).
+    play(state, { speed = 1, restart = false, fade = 0.12, at = 0 } = {}) {
       const a = actions[state] || actions.idle || actions.walk || Object.values(actions)[0];
       if (!a) return;
       a.timeScale = speed;
       if (a === cur && !(restart && curState !== state + '*')) return;
       const once = ONCE.has(state);
       a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
+      if (at) a.time = at * a.getClip().duration;
       a.fadeIn(fade).play();
       if (cur && cur !== a) cur.fadeOut(fade);
       cur = a; curState = state + (restart ? '*' : '');
@@ -116,16 +119,28 @@ export function spawnRig(name, variant = {}) {
     bonePos(bone) { const b = bones[bone]; if (!b) return null; root.updateWorldMatrix(true, true); return root.worldToLocal(b.getWorldPosition(new THREE.Vector3())); },
     tintPart(match, hex) { inner.traverse((o) => { if (o.isMesh && match.test(o.name) && o.material.color) o.material.color.setHex(hex); }); },
     // Turn a chain of bones (shoulder, elbow, wrist) so the limb points at a spot in the world. Call after update().
-    reach(names, target) {
+    reach(names, target, weight = 1) {
       for (let i = 0; i < names.length - 1; i++) {
         const b = bones[names[i]], c = bones[names[i + 1]];
         if (!b || !c) return;
         root.updateWorldMatrix(true, true);
         b.getWorldPosition(vA); c.getWorldPosition(vB); vB.sub(vA).normalize(); vC.copy(target).sub(vA).normalize();
         qA.setFromUnitVectors(vB, vC); b.getWorldQuaternion(qB); b.parent.getWorldQuaternion(qC);
-        b.quaternion.copy(qC.invert().multiply(qA).multiply(qB));
+        qC.invert().multiply(qA).multiply(qB);
+        if (weight >= 1) b.quaternion.copy(qC); else b.quaternion.slerp(qC, weight);
       }
     },
+    // Swing a bone about the axis the game is viewed along (positive is anticlockwise on screen). Call after update(), parents first.
+    turn(name, angle) {
+      const b = bones[name]; if (!b || !angle) return;
+      root.updateWorldMatrix(true, true);
+      b.getWorldQuaternion(qB); b.parent.getWorldQuaternion(qC);
+      qA.setFromAxisAngle(vA.set(0, 0, 1), angle);
+      b.quaternion.copy(qC.invert().multiply(qA).multiply(qB));
+    },
+    length: (state) => (L.clips[state] ? L.clips[state].duration : 0),
+    // Where a bone is, in the rig's own space, at a given moment of a clip. For timing clips against the rules.
+    probe(state, time, bone) { const a = actions[state]; if (!a) return null; mixer.stopAllAction(); a.reset().play(); a.time = time; mixer.update(0); cur = null; return this.bonePos(bone); },
     update(dt) { mixer.update(dt); },
   };
 }

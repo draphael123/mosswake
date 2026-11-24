@@ -6,7 +6,7 @@
 const DEEP = -14;
 
 function kit() {
-  const L = { solids: [], slopes: [], pickups: [], enemies: [], vines: [], bounces: [], brambles: [], doors: [], checkpoints: [], shrines: [], decorTrunks: [], items: [], movers: [], crumbs: [], hazards: [], winds: [] };
+  const L = { solids: [], slopes: [], pickups: [], enemies: [], vines: [], bounces: [], brambles: [], doors: [], checkpoints: [], shrines: [], decorTrunks: [], items: [], movers: [], crumbs: [], hazards: [], winds: [], pools: [] };
   const mote = (x, y) => L.pickups.push({ type: 'mote', x, y });
   return {
     L, mote,
@@ -32,6 +32,8 @@ function kit() {
     spikes: (x0, x1, y) => L.hazards.push({ kind: 'spikes', x0, x1, y0: y, y1: y + 0.7 }),
     jet: (x, y, period = 2.6, phase = 0) => L.hazards.push({ kind: 'jet', x0: x - 0.45, x1: x + 0.45, y0: y, y1: y + 3.2, period, phase, duty: 0.42 }),
     wind: (x0, x1, y0, y1, ax) => L.winds.push({ x0, x1, y0, y1, ax }),
+    // Standing water between two banks low enough to climb out onto: fall in and you swim.
+    pool: (x0, x1, y = -0.22, depth = 4.6) => L.pools.push({ x0, x1, y, depth }),
   };
 }
 
@@ -128,8 +130,10 @@ export function buildOak() {
 // -------------------------------------------------------- 4. Withered Reach
 // Wind over a dead marsh: it carries you across some gaps and fights you on others.
 export function buildReach() {
-  const k = kit(), { ground, branch, slope, line, arc, foe, vine, rune, flask, weapon, shield, stone, life, lantern, shrine, crumb, wind, mote } = k;
+  const k = kit(), { ground, branch, slope, line, arc, foe, vine, rune, flask, weapon, shield, stone, life, lantern, shrine, crumb, wind, mote, pool } = k;
   ground(-12, 0, 32);
+  pool(26, 32); pool(50, 70); pool(90, 92.5); pool(96, 98.5); pool(120, 148.8); pool(236, 250);      // every gap with low banks; the high gap at 196 is still a fall
+  line(53, 67, -2.6, 6); line(124, 145, -3, 8); line(238.5, 247.5, -2.6, 4);                          // something to swim down for
   ground(0, 26, 0); line(6, 12, 1.2, 4); foe('frog', 17, 0, 11, 24); weapon(8, 0);
   wind(23, 35, -3, 12, 3.2); arc(26, 32, 2.6, 0.9, 5);                           // a tailwind over a gap too wide to jump in still air
   ground(32, 50, 0); foe('frog', 40, 0, 34, 48); foe('footpad', 45, 0, 36, 49); shield(34.5, 0);
@@ -156,7 +160,7 @@ export function buildReach() {
     look: { sun: [12, 20, 18], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, water: -0.22, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658,
       leaves: [0x6a6644, 0x4a4a36, 0x8a8454], bark: 0xa8b0b4, bush: 0xb0a070, vine: 0x8a7a40, rock: 0x7c8488 },
     hints: [[19, 25.5, 'The wind is at your back here. Jump and let it carry you'], [84, 90, 'Now it blows against you. Take the short hops'],
-      [48, 51.5, 'Lily pads sink a moment after you land'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
+      [48, 51.5, 'Lily pads sink a moment after you land. Fall in and you swim: tap jump to stroke up, and leap out at the surface'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
   }, x1, 12);
 }
 

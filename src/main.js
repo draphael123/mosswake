@@ -343,6 +343,8 @@ function handle(e) {
     case 'step': audio.sfx('footstep', { vol: e.fast ? 0.4 : 0.28, alt: 1.6, rate: sim.lead === 'mage' ? 1.15 : 1, gap: 0.08 }); break;
     case 'roll': audio.sfx('dash', { vol: 0.8 }); break;
     case 'bounce': audio.sfx('bounce'); break;
+    case 'splash': audio.sfx('land', { rate: 0.55, vol: 0.9 }); break;
+    case 'stroke': audio.sfx('jump', { rate: 0.6, vol: 0.3 }); break;
     case 'lift': audio.sfx('lift', { alt: 0.8 }); break;
     case 'throw': audio.sfx('throw', { alt: 0.7, vol: e.soft ? 0.4 : 1 }); break;
     case 'itemLand': audio.sfx('land', { rate: 0.7 }); break;

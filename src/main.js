@@ -5,7 +5,7 @@ import { createView } from './render.js';
 import { createInput, ACTIONS, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, keyName, padName } from './input.js';
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
-import { loadRigs } from './rigs.js';
+import { loadRigs, rigInfo } from './rigs.js';
 
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 const NAMES = { knight: 'Sir Corwin', mage: 'Tansy' };
@@ -441,7 +441,7 @@ requestAnimationFrame(frame);
 
 // Hooks for testing from the console without the real-time loop.
 window.mosswake = {
-  debug, view, level,
+  debug, view, level, rigInfo,
   get sim() { return sim; }, get state() { return state; }, get progress() { return progress; },
   begin, titleMenu, resultsMenu, openMap,
   warp(x, y) { Object.assign(sim.p, { x, y, px: x, py: y, vx: 0, vy: 0, safeX: x, safeY: y, vine: -1 }); view.cam.snap = true; },

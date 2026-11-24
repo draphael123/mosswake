@@ -5,19 +5,38 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from '../vendor/three/examples/jsm/utils/SkeletonUtils.js';
 
-// file, standing height in game units, the turn that makes the model face +x,
-// and which of the file's clips serves each thing the game asks for.
+// The knight and mage share one skeleton and one set of clips.
+const HERO_CLIPS = {
+  idle: /^Idle$/, run: /^Running_A$/, walk: /^Walking_A$/, air: /^Jump_Idle$/, dash: /^Dodge_Forward$/, hit: /^Hit_A$/, death: /^Death_A$/,
+  cheer: /^Cheer$/, duck: /^Sit_Floor_Idle$/, carry: /^Unarmed_Idle$/, skid: /^Dodge_Backward$/,
+};
+
+// file; standing height in game units; the turn that makes the model face +x;
+// its height and foot level as authored (when its raw bounds cannot be trusted);
+// which of the file's clips serves each thing the game asks for; parts to hide
+// for good; and parts that show only while something is held.
 const RIGS = {
   goblin: {
-    file: 'assets/models/goblin.glb', height: 1.2, turn: Math.PI / 2,
+    file: 'assets/models/goblin.glb', height: 1.2, turn: Math.PI / 2, size: 2.95, base: 0.014,
     tint: [0.78, 1.15, 0.74], glow: 0x1c4212,     // push it greener and lift it a little so it stands out from the grass
-    size: 2.95, base: 0.014,        // its standing height and foot level as authored (its raw bounds are in a tiny pre-scale space)
     clips: { walk: /walk/i, run: /run|walk/i, idle: /idle/i, death: /death|die|dead/i, hit: /hit|hurt|react/i, attack: /attack|punch|slash|bite/i },
   },
+  knight: {
+    file: 'assets/models/knight.glb', height: 1.62, turn: Math.PI / 2, size: 2.32, base: 0,
+    clips: { ...HERO_CLIPS, attack: /^1H_Melee_Attack_Slice_Horizontal$/ },
+    hide: /^(2H_Sword|1H_Sword_Offhand|Badge_Shield|Rectangle_Shield|Spike_Shield)$/, props: { weapon: /^1H_Sword$/, shield: /^Round_Shield$/ },
+  },
+  mage: {
+    file: 'assets/models/mage.glb', height: 1.62, turn: Math.PI / 2, size: 2.2, base: 0,
+    clips: { ...HERO_CLIPS, attack: /^Spellcast_Shoot$/ },
+    hide: /^(1H_Wand|Spellbook|Spellbook_open)$/, props: { weapon: /^2H_Staff$/ },
+  },
 };
+const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'skid']);
 
 const loaded = {};
 export const hasRig = (name) => !!loaded[name];
+export const rigInfo = () => Object.fromEntries(Object.entries(loaded).map(([k, v]) => [k, { clips: Object.fromEntries(Object.entries(v.clips).map(([s, c]) => [s, c.name])), all: v.names, nodes: v.nodes }]));
 
 export function loadRigs(onReady = () => {}) {
   const loader = new GLTFLoader();
@@ -27,10 +46,18 @@ export function loadRigs(onReady = () => {}) {
       const box = new THREE.Box3().setFromObject(gltf.scene), size = box.getSize(new THREE.Vector3());
       if (cfg.size) { size.y = cfg.size; box.min.y = cfg.base || 0; }
       if (!(size.y > 0)) return;
-      gltf.scene.traverse((o) => { if (!o.isMesh || !o.material || !('metalness' in o.material)) return; o.material.metalness = 0; if (cfg.tint) o.material.color.setRGB(...cfg.tint); if (cfg.glow) { o.material.emissive.setHex(cfg.glow); o.material.emissiveIntensity = 0.9; } });   // no environment map here, so metal reads as black
+      const nodes = [];
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        nodes.push(o.name);
+        if (!o.material || !('metalness' in o.material)) return;
+        o.material.metalness = 0;                      // no environment map here, so metal reads as black
+        if (cfg.tint) o.material.color.setRGB(...cfg.tint);
+        if (cfg.glow) { o.material.emissive.setHex(cfg.glow); o.material.emissiveIntensity = 0.9; }
+      });
       const clips = {};
       for (const state in cfg.clips) { const c = gltf.animations.find((a) => cfg.clips[state].test(a.name)); if (c) clips[state] = c; }
-      loaded[name] = { cfg, scene: gltf.scene, clips, scale: cfg.height / size.y, lift: -box.min.y * (cfg.height / size.y), names: gltf.animations.map((a) => a.name) };
+      loaded[name] = { cfg, scene: gltf.scene, clips, scale: cfg.height / size.y, lift: -box.min.y * (cfg.height / size.y), names: gltf.animations.map((a) => a.name), nodes };
       onReady(name, loaded[name]);
     }, undefined, () => { /* no file, or it would not parse: the built-in models stay in use */ });
   }
@@ -38,27 +65,35 @@ export function loadRigs(onReady = () => {}) {
 
 // One independent copy with its own skeleton, materials and animation state.
 export function spawnRig(name) {
-  const L = loaded[name];
-  const inner = cloneSkinned(L.scene);
-  inner.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); } });
-  inner.scale.setScalar(L.scale); inner.position.y = L.lift; inner.rotation.y = L.cfg.turn;
+  const L = loaded[name], cfg = L.cfg;
+  const inner = cloneSkinned(L.scene), props = {};
+  inner.traverse((o) => {
+    if (cfg.hide && cfg.hide.test(o.name)) o.visible = false;
+    for (const key in cfg.props || {}) if (cfg.props[key].test(o.name)) { props[key] = o; o.visible = false; }
+    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); }
+  });
+  inner.scale.setScalar(L.scale); inner.position.y = L.lift; inner.rotation.y = cfg.turn;
   const root = new THREE.Group(); root.add(inner);
   const mixer = new THREE.AnimationMixer(inner), actions = {};
   for (const state in L.clips) actions[state] = mixer.clipAction(L.clips[state]);
-  let cur = null;
+  let cur = null, curState = '';
   return {
     root, inner,
-    // Cross-fade to the clip for a state; `once` holds its last frame.
-    play(state, { speed = 1, once = false } = {}) {
+    has: (state) => !!actions[state],
+    // Cross-fade to the clip for a state. One-shot states hold their last frame;
+    // `restart` plays a one-shot again from the top (a second swing, a second dash).
+    play(state, { speed = 1, restart = false, fade = 0.12 } = {}) {
       const a = actions[state] || actions.idle || actions.walk || Object.values(actions)[0];
       if (!a) return;
       a.timeScale = speed;
-      if (a === cur) return;
+      if (a === cur && !(restart && curState !== state + '*')) return;
+      const once = ONCE.has(state);
       a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
-      a.fadeIn(0.14).play();
-      if (cur) cur.fadeOut(0.14);
-      cur = a;
+      a.fadeIn(fade).play();
+      if (cur && cur !== a) cur.fadeOut(fade);
+      cur = a; curState = state + (restart ? '*' : '');
     },
+    hold(key, on) { if (props[key]) props[key].visible = !!on; },
     update(dt) { mixer.update(dt); },
   };
 }

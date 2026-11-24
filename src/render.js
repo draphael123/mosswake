@@ -222,6 +222,16 @@ export function createView(canvas) {
     if (world) { scene.remove(world); world.traverse((o) => { if (o.geometry && !Object.values(M.geo).includes(o.geometry)) o.geometry.dispose(); }); }
     level = L; world = new THREE.Group(); scene.add(world);
     const r = rng(20261123);
+    const flareB = new Batch(world, M.geo.cone, mats.bark, 600), rootB = new Batch(world, M.geo.cone, mats.bark, 4200), mossB = new Batch(world, M.geo.ico, mats.leafDark, 2400), mossL = new Batch(world, M.geo.ico, mats.leafLight, 1200);
+    const rootsAt = (x, base, z, rad) => {
+      flareB.add(x, base + 3.4, z, rad * 1.42, 6.8, rad * 1.42);
+      const n = 5 + Math.floor(r() * 3);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283 + r() * 0.7, len = rad * (1.7 + r() * 1.4), tilt = Math.PI - (1.0 + r() * 0.28), reach = rad * 0.55 + len * 0.36;
+        rootB.add(x + Math.cos(a) * reach, base + len * 0.2, z + Math.sin(a) * reach, rad * (0.26 + r() * 0.12), len, rad * (0.26 + r() * 0.12), Math.sin(a) * tilt, 0, -Math.cos(a) * tilt);
+      }
+      for (let i = 0; i < 6; i++) { const a = r() * 6.283, d = rad * (1.0 + r() * 1.3), s = 0.28 + r() * 0.5; (r() < 0.65 ? mossB : mossL).add(x + Math.cos(a) * d, base + s * 0.22, z + Math.sin(a) * d, s * 1.4, s * 0.55, s * 1.2, 0, r() * 3, 0); }
+    };
     const grounds = L.solids.filter((q) => q.kind === 'ground');
     const zoneOf = (x) => Object.values(L.zones).find((z) => x >= z.x0 - 30 && x <= z.x1 + 30) || L.zones.main;
     for (const g of grounds) g.wall = g.y1 - zoneOf((g.x0 + g.x1) / 2).y0 > 28;
@@ -266,7 +276,7 @@ export function createView(canvas) {
     const trunkGeo = new THREE.CylinderGeometry(1, 1.15, 1, 14);
     const standTrunk = (x, z, rad, base, top) => {
       const t = new THREE.Mesh(trunkGeo, mats.bark); t.scale.set(rad, top - base, rad); t.position.set(x, (top + base) / 2, z); t.receiveShadow = true; world.add(t);
-      const flare = new THREE.Mesh(M.geo.cone, mats.bark); flare.scale.set(rad * 1.9, 3, rad * 1.9); flare.position.set(x, base + 1.5, z); world.add(flare);
+      rootsAt(x, base, z, rad);
     };
     for (const d of L.decorTrunks) standTrunk(d.x, -2.9, 1.15, floorAt(d.x), d.top);
 
@@ -415,7 +425,7 @@ export function createView(canvas) {
     for (const z of zones) {
       for (let x = z.x0 - 34; x < z.x1 + 34; x += 7 + r() * 9) {
         const zz = -9 - r() * 7, rad = 1.3 + r() * 1.3, base = floorAt(x);
-        tNear.add(x, base + 45, zz, rad, 90, rad, 0, r() * 6, (r() - 0.5) * 0.05); flare.add(x, base + 2, zz, rad * 2.1, 4, rad * 2.1);
+        tNear.add(x, base + 45, zz, rad, 90, rad, 0, r() * 6, (r() - 0.5) * 0.05); rootsAt(x, base, zz, rad);
       }
       for (let x = z.x0 - 50; x < z.x1 + 50; x += 5 + r() * 7) { const rad = 2.2 + r() * 2.4; tFar.add(x, floorAt(x) + 45, -22 - r() * 14, rad, 90, rad); }
       for (let x = z.x0 - 70; x < z.x1 + 70; x += 6 + r() * 8) { const rad = 3.5 + r() * 4; tFar.add(x, floorAt(x) + 45, -44 - r() * 20, rad, 90, rad); }
@@ -583,6 +593,32 @@ export function createView(canvas) {
     m.facing = face >= 0 ? 1 : -1;
     m.root.position.set(x, y, z); m.root.rotation.y = m.rotY + extra;
     M.poseHero(m, st);
+    // An authored rig, when there is one, replaces the built body; the slash arc and ward stay.
+    const useRig = options.rigs && hasRig(m.kind);
+    if (useRig && !m.authored) { m.authored = spawnRig(m.kind); m.root.add(m.authored.root); }      // (m.rig is already the built model's own inner group)
+    m.spin.visible = !useRig; if (m.authored) m.authored.root.visible = useRig;
+    if (useRig) rigHero(m, st, dt);
+  }
+  // Pick the clip for what the hero is doing and show only what they hold.
+  function rigHero(m, st, dt) {
+    const g = m.authored, sp = Math.abs(st.vx || 0) / (st.run || 7), a = st.anim;
+    g.hold('weapon', st.weapon > 0); g.hold('shield', st.shield > 0);
+    g.root.rotation.z = a === 'vine' ? (st.theta || 0) * 0.8 : 0;
+    g.root.position.y = a === 'duck' && !g.has('duck') ? -0.45 : 0;
+    if (st.attack > 0) { if (!m.swinging) g.play('attack', { speed: 3.3, restart: true, fade: 0.05 }); m.swinging = true; }
+    else {
+      m.swinging = false;
+      if (st.cheer > 0 || a === 'dance') g.play('cheer');
+      else if (a === 'run') g.play(st.carry ? 'walk' : 'run', { speed: Math.max(0.6, Math.min(2, sp * (st.carry ? 1.7 : 1.2))) });
+      else if (a === 'roll') { if (m.lastAnim !== 'roll') g.play('dash', { restart: true, fade: 0.05 }); }
+      else if (a === 'jump' || a === 'fall' || a === 'vine') g.play('air');
+      else if (a === 'hurt') g.play('death');
+      else if (a === 'duck') g.play('duck');
+      else if (a === 'skid') g.play('run', { speed: 0.45 });
+      else g.play(st.carry ? 'carry' : 'idle');
+    }
+    m.lastAnim = a;
+    g.update(dt);
   }
   // Victory: turn to the audience. The knight rocks side to side; the mage throws in a twirl.
   const danceTurn = (m, time) => (m.kind === 'knight' ? [-Math.PI / 2 + Math.sin(time * 3.6) * 0.55, 0] : [-Math.PI / 2, time % 3.4 < 0.8 ? ((time % 3.4) / 0.8) * Math.PI * 2 : 0]);

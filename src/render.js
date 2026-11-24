@@ -599,19 +599,25 @@ export function createView(canvas) {
     m.spin.visible = !useRig; if (m.authored) m.authored.root.visible = useRig;
     if (useRig) rigHero(m, st, dt);
   }
+  const vineAim = new THREE.Vector3();
   // Pick the clip for what the hero is doing and show only what they hold.
   function rigHero(m, st, dt) {
     const g = m.authored, sp = Math.abs(st.vx || 0) / (st.run || 7), a = st.anim;
     g.hold('weapon', st.weapon > 0); g.hold('shield', st.shield > 0);
-    g.root.rotation.z = a === 'vine' ? (st.theta || 0) * 0.8 : 0;
-    g.root.position.y = a === 'duck' && !g.has('duck') ? -0.45 : 0;
+    // On a vine the body hangs from the hands: swing it about the grip, not the feet.
+    const vine = a === 'vine', th = st.theta || 0, grip = HEROES[m.kind].h * 0.9, side = Math.cos(m.root.rotation.y) >= 0 ? 1 : -1;
+    g.root.rotation.z = vine ? th * side : 0;
+    const hang = 1.8;      // how far below the grip the feet hang: arms at full stretch above the head
+    g.root.position.x = vine ? hang * Math.sin(th) * side : 0;
+    g.root.position.y = vine ? grip - hang * Math.cos(th) : a === 'duck' && !g.has('duck') ? -0.45 : 0;
     if (st.attack > 0) { if (!m.swinging) g.play('attack', { speed: 3.3, restart: true, fade: 0.05 }); m.swinging = true; }
     else {
       m.swinging = false;
       if (st.cheer > 0 || a === 'dance') g.play('cheer');
       else if (a === 'run') g.play(st.carry ? 'walk' : 'run', { speed: Math.max(0.6, Math.min(2, sp * (st.carry ? 1.7 : 1.2))) });
       else if (a === 'roll') { if (m.lastAnim !== 'roll') g.play('dash', { restart: true, fade: 0.05 }); }
-      else if (a === 'jump' || a === 'fall' || a === 'vine') g.play('air');
+      else if (vine) g.play('air', { speed: 0.35 });
+      else if (a === 'jump' || a === 'fall') g.play('air');
       else if (a === 'hurt') g.play('death');
       else if (a === 'duck') g.play('duck');
       else if (a === 'skid') g.play('run', { speed: 0.45 });
@@ -619,6 +625,10 @@ export function createView(canvas) {
     }
     m.lastAnim = a;
     g.update(dt);
+    if (vine) {      // both hands up on the rope, one above the other
+      const at = (up) => vineAim.set(m.root.position.x - Math.sin(th) * up, m.root.position.y + grip + Math.cos(th) * up, m.root.position.z);
+      g.reach(['upperarml', 'lowerarml', 'wristl'], at(0.16)); g.reach(['upperarmr', 'lowerarmr', 'wristr'], at(0));
+    }
   }
   // Victory: turn to the audience. The knight rocks side to side; the mage throws in a twirl.
   const danceTurn = (m, time) => (m.kind === 'knight' ? [-Math.PI / 2 + Math.sin(time * 3.6) * 0.55, 0] : [-Math.PI / 2, time % 3.4 < 0.8 ? ((time % 3.4) / 0.8) * Math.PI * 2 : 0]);

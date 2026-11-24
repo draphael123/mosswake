@@ -77,6 +77,8 @@ export function spawnRig(name) {
   const mixer = new THREE.AnimationMixer(inner), actions = {};
   for (const state in L.clips) actions[state] = mixer.clipAction(L.clips[state]);
   let cur = null, curState = '';
+  const bones = {}; inner.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qC = new THREE.Quaternion();
   return {
     root, inner,
     has: (state) => !!actions[state],
@@ -94,6 +96,17 @@ export function spawnRig(name) {
       cur = a; curState = state + (restart ? '*' : '');
     },
     hold(key, on) { if (props[key]) props[key].visible = !!on; },
+    // Turn a chain of bones (shoulder, elbow, wrist) so the limb points at a spot in the world. Call after update().
+    reach(names, target) {
+      for (let i = 0; i < names.length - 1; i++) {
+        const b = bones[names[i]], c = bones[names[i + 1]];
+        if (!b || !c) return;
+        root.updateWorldMatrix(true, true);
+        b.getWorldPosition(vA); c.getWorldPosition(vB); vB.sub(vA).normalize(); vC.copy(target).sub(vA).normalize();
+        qA.setFromUnitVectors(vB, vC); b.getWorldQuaternion(qB); b.parent.getWorldQuaternion(qC);
+        b.quaternion.copy(qC.invert().multiply(qA).multiply(qB));
+      }
+    },
     update(dt) { mixer.update(dt); },
   };
 }

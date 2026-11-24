@@ -67,18 +67,37 @@ function tiledBox(w, h, d, tile) {
   return g;
 }
 
+// Many copies of one shape. The copies are gathered while a level is built and
+// then cut into stretches along the road (CELL wide), each its own instanced mesh
+// with real bounds, so whatever is off screen is skipped in the view and in the shadow pass.
+const CELL = 28;
 class Batch {
-  constructor(scene, geo, material, max, shadow = false) {
-    this.mesh = new THREE.InstancedMesh(geo, material, max); this.mesh.count = 0; this.max = max;
-    this.mesh.castShadow = shadow; this.mesh.receiveShadow = false; this.mesh.frustumCulled = false;
-    this.o = new THREE.Object3D(); scene.add(this.mesh);
+  constructor(scene, geo, material, max, shadow = false, receive = false) {
+    Object.assign(this, { scene, geo, material, max, shadow, receive, n: 0, cells: new Map(), o: new THREE.Object3D() });
+    Batch.open.push(this);
   }
   add(x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
-    if (this.mesh.count >= this.max) return;
     const o = this.o; o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); o.updateMatrix();
-    this.mesh.setMatrixAt(this.mesh.count++, o.matrix);
+    this.push(x, o.matrix);
   }
+  push(x, matrix) {
+    if (this.n >= this.max) return;
+    this.n++;
+    const key = Math.floor(x / CELL); let list = this.cells.get(key);
+    if (!list) this.cells.set(key, list = []);
+    for (let i = 0; i < 16; i++) list.push(matrix.elements[i]);
+  }
+  build() {
+    for (const list of this.cells.values()) {
+      const im = new THREE.InstancedMesh(this.geo, this.material, list.length / 16);
+      im.instanceMatrix.array.set(list); im.castShadow = this.shadow; im.receiveShadow = this.receive;
+      im.computeBoundingSphere(); im.matrixAutoUpdate = false; this.scene.add(im);
+    }
+    this.cells.clear();
+  }
+  static finish() { for (const b of Batch.open) b.build(); Batch.open.length = 0; }
 }
+Batch.open = [];
 
 export function createView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -91,7 +110,23 @@ export function createView(canvas) {
   scene.fog = new THREE.Fog(FOG, 30, 105);
   scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 400);
-  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true };
+  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true };
+  // Steady frame rate: when frames are being missed the picture is drawn a little smaller and scaled up,
+  // and it is tried at full size again later. A missed frame is one that took half as long again as the
+  // quickest recent one, so this works whatever the display's refresh rate is.
+  const res = { scale: 1, last: 0, base: 16.7, miss: 0, t: 0, since: 0, retry: 20000, grace: 2000 };
+  function steadyRate() {
+    const now = performance.now(), gap = now - res.last; res.last = now;
+    if (!options.steady) { if (res.scale !== 1) { res.scale = 1; resize(); } return; }
+    if (gap > 120 || gap < 2) return;                     // a load, a hidden tab, or a test stepping frames by hand
+    if (res.grace > 0) { res.grace -= gap; return; }
+    res.base = Math.min(res.base * 1.002, gap); res.miss += ((gap > res.base * 1.45 ? 1 : 0) - res.miss) * 0.02;
+    res.t += gap; res.since += gap;
+    if (res.t < 1200) return;
+    res.t = 0;
+    if (res.miss > 0.08 && res.scale > 0.61) { res.scale = Math.max(0.6, res.scale - 0.14); res.retry = Math.min(180000, res.retry * 2); res.since = 0; res.miss = 0; res.grace = 600; resize(); }
+    else if (res.miss < 0.01 && res.scale < 1 && res.since > res.retry) { res.scale = Math.min(1, res.scale + 0.14); res.since = 0; res.grace = 600; resize(); }
+  }
 
   // Glow: the scene is drawn to a float buffer, its brightest parts are blurred
   // at two sizes and added back, then graded and tone-mapped in one last pass.
@@ -169,6 +204,7 @@ export function createView(canvas) {
   // Wind: leaves, grass and blossom lean together in slow waves.
   const wind = { value: 0 };
   function sway(material, amp, speed = 1.6) {
+    material.userData.sway = amp + '/' + speed;
     material.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = wind;
       sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <project_vertex>', [
@@ -254,7 +290,8 @@ export function createView(canvas) {
 
   // ---------------------------------------------------------------- world
   function setLevel(L) {
-    if (world) { scene.remove(world); world.traverse((o) => { if (o.geometry && !Object.values(M.geo).includes(o.geometry)) o.geometry.dispose(); }); }
+    if (world) { scene.remove(world); world.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !Object.values(M.geo).includes(o.geometry)) o.geometry.dispose(); }); }
+    Batch.open.length = 0;
     level = L; world = new THREE.Group(); scene.add(world);
     const r = rng(20261123), look = L.look || {}, dens = look.trunks ?? 1;
     // Modelled scenery, drawn with instancing: put(category, x, groundY, z, height, turn).
@@ -264,9 +301,9 @@ export function createView(canvas) {
       const list = P && P[cat]; if (!list || !list.length || y === null || y === undefined) return false;
       const e = list[Math.floor(r() * list.length) % list.length], sc = height / e.h;
       let set = sets.get(e);
-      if (!set) { set = e.meshes.map((m) => { const im = new THREE.InstancedMesh(m.geometry, m.material, 320); im.count = 0; im.frustumCulled = false; im.castShadow = cat === 'tree' || cat === 'pine' || cat === 'tent' || cat === 'pillar'; im.receiveShadow = true; world.add(im); return { im, local: m.matrix }; }); sets.set(e, set); }
+      if (!set) { const casts = cat === 'tree' || cat === 'pine' || cat === 'tent' || cat === 'pillar' || cat === 'deadTree'; set = e.meshes.map((m) => ({ batch: new Batch(world, m.geometry, m.material, 320, casts, true), local: m.matrix })); sets.set(e, set); }
       m4.compose(v4.set(x, y - e.minY * sc, z), q4.setFromEuler(e4.set(0, turn, 0)), v5.set(sc, sc, sc));
-      for (const m of set) if (m.im.count < 320) { m.im.setMatrixAt(m.im.count++, m5.multiplyMatrices(m4, m.local)); m.im.instanceMatrix.needsUpdate = true; }
+      for (const m of set) m.batch.push(x, m5.multiplyMatrices(m4, m.local));
       return true;
     };
     mats.moss.color.setHex(look.moss ?? 0xffffff); mats.earth.color.setHex(look.earth ?? 0xffffff);
@@ -404,7 +441,12 @@ export function createView(canvas) {
 
     // Dress each stretch of the road in its own things.
     dyn.falls = [];
-    const prop = (geo, material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, shadow = true) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = shadow; m.receiveShadow = true; world.add(m); return m; };
+    const propMesh = (geo, material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, shadow = true) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = shadow; m.receiveShadow = true; world.add(m); return m; };
+    // Dressing is placed piece by piece but drawn in batches: pieces that share a shape and a look
+    // (two materials that would draw the same count as one) become one instanced mesh per stretch.
+    const looks = new Map(), propBatches = new Map();
+    const sameLook = (m) => { const k = [m.type, m.color && m.color.getHex(), m.emissive && m.emissive.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.side, m.transparent, m.opacity, m.blending, m.depthWrite, m.fog, m.map && m.map.uuid, m.userData.sway].join('|'); if (!looks.has(k)) looks.set(k, m); return looks.get(k); };
+    const prop = (geo, material, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, shadow = true) => { const m = sameLook(material), k = geo.uuid + m.uuid + shadow; let b = propBatches.get(k); if (!b) propBatches.set(k, b = new Batch(world, geo, m, 1e9, shadow, true)); b.add(x, y, z, sx, sy, sz, rx, ry, rz); };
     const stone = M.material(0x7d8479, { roughness: 1 }), stoneDark = M.material(0x5c6259, { roughness: 1 }), canvas = M.material(0xb9a67c, { roughness: 1 }), red = M.material(0x8a2a22, { side: THREE.DoubleSide }), wood = M.material(0x5a3d26, { roughness: 1 });
     const autumnA = new Batch(world, M.geo.ico, new THREE.MeshStandardMaterial({ color: 0xb8621c, roughness: 0.9, emissive: 0x3a1804, emissiveIntensity: 0.5 }), 260), autumnB = new Batch(world, M.geo.ico, new THREE.MeshStandardMaterial({ color: 0xd9962a, roughness: 0.9 }), 200);
     const litter = new Batch(world, M.geo.low, M.material(0xc9742a), 500);
@@ -491,7 +533,7 @@ export function createView(canvas) {
         }
         for (let x = reg.x0 + 9; x < reg.x1 - 4; x += 17 + r() * 6) {
           const w = 4 + r() * 4, z = -13 - r() * 6, base = reg.kind ? L.zones.main.y0 - 6 : 0;
-          const f = prop(new THREE.PlaneGeometry(w, 70), new THREE.MeshBasicMaterial({ map: dyn.fallTex, color: 0xcfe8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }), x, base + 35, z, 1, 1, 1, 0, 0, 0, false);
+          const f = propMesh(new THREE.PlaneGeometry(w, 70), new THREE.MeshBasicMaterial({ map: dyn.fallTex, color: 0xcfe8ff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }), x, base + 35, z, 1, 1, 1, 0, 0, 0, false);
           f.receiveShadow = false; dyn.falls.push(f);
           prop(M.geo.box, stoneDark, x, base + 36, z - 1.2, w + 5, 72, 2);
           for (let i = 0; i < 4; i++) M.halo(world, 0xdcefff, 9, 0.2, [x + (r() - 0.5) * w, base + 6 + r() * 3, z + 1.5]);
@@ -664,6 +706,11 @@ export function createView(canvas) {
       m.userData.halo = M.halo(m, 0x7fe9ff, 6, 0.6);
       const arrow = M.makeArrow(); arrow.visible = false; world.add(arrow); m.userData.arrow = arrow; dyn.shots.push(m);
     }
+    Batch.finish(); res.grace = 2500;
+    // Scenery never moves: work out where each piece sits once, not every frame.
+    const moving = new Set([dyn.sky, ...dyn.shots, ...dyn.jets.map((j) => j.flame), ...dyn.pots.map((q) => q.mark)]);
+    for (const o of world.children) if (o.isMesh && !o.isInstancedMesh && !moving.has(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+    world.updateMatrixWorld(true);
     cam.snap = true;
   }
 
@@ -757,7 +804,7 @@ export function createView(canvas) {
   }
   // ------------------------------------------------ our own touches on the rigs
   // Every goblin wears the gang's red mask; every lantern-lighter carries a little lantern.
-  const bit = (geo, material, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, material); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = true; return m; };
+  const bit = (geo, material, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, material); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); return m; };      // too small to be worth a place in the shadow pass
   const RED = M.material(0xb8281e, { roughness: 0.9 }), IRON = M.material(0x8a929c, { metalness: 0.6, roughness: 0.4 }), BONE = M.material(0xe9dfc0, { roughness: 0.6 });
   function dressGoblin(rig, type, built, H) {
     if (type === 'frog') return;
@@ -960,6 +1007,10 @@ export function createView(canvas) {
     s.enemies.forEach((e, i) => {
       const m = dyn.enemies[i], d = dyn.dying[i], vr = RIG_FOR[e.type];
       if (!m.rig && options.rigs && vr && hasRig(vr.rig)) { m.rig = spawnRig(vr.rig, vr); dressGoblin(m.rig, e.type, m, vr.height); m.rig.root.visible = false; world.add(m.rig.root); }
+      // Anyone far off down the road is taken out of the scene altogether: no animation, no bones, no draw.
+      const away = Math.abs(e.x - cam.x) > 34 && !d;
+      for (const b of [m.root, m.rig && m.rig.root]) if (b && !!b.parent === away) { if (away) world.remove(b); else world.add(b); }
+      if (away) return;
       const useRig = !!m.rig && options.rigs, body = useRig ? m.rig.root : m.root;
       (useRig ? m.root : m.rig ? m.rig.root : body).visible = useRig ? false : m.rig ? false : body.visible;
       if (!e.alive) {
@@ -1168,6 +1219,7 @@ export function createView(canvas) {
     if (dyn.fallTex) dyn.fallTex.offset.y += dt * 0.55;
     for (const q of rings) { if (!q.sp.visible) continue; q.t += dt / 0.2; if (q.t >= 1) { q.sp.visible = false; continue; } const e = 1 - (1 - q.t) * (1 - q.t); q.sp.scale.setScalar(q.size * (0.25 + e * 0.75)); q.sp.material.opacity = 1 - q.t * q.t; }
     if (usePost()) post.render(); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+    steadyRate();
   }
 
   const usePost = () => options.glow && options.quality !== 'low';
@@ -1181,7 +1233,7 @@ export function createView(canvas) {
   }
   function resize() {
     const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, options.quality === 'high' ? 1.5 : options.quality === 'medium' ? 1.25 : 1));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, options.quality === 'high' ? 1.5 : options.quality === 'medium' ? 1.25 : 1) * res.scale);
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const buf = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(buf.x, buf.y);
   }
@@ -1189,5 +1241,5 @@ export function createView(canvas) {
   const spot = new THREE.Vector3();
   // Where a point on the play plane sits on screen, as fractions of width and height.
   const toScreen = (x, y) => { spot.set(x, y, 0).project(camera); return [(spot.x + 1) / 2, (1 - spot.y) / 2]; };
-  return { setLevel, draw, onEvent, resize, setOptions, burst, impact, toScreen, renderer, scene, camera, cam, options };
+  return { setLevel, draw, onEvent, resize, setOptions, burst, impact, toScreen, renderer, scene, camera, cam, options, res };
 }

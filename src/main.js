@@ -25,7 +25,7 @@ const STOPS = [
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
-  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
+  hints: true, timer: false, lives: 3, rumble: true, intro: true, rigs: true, openAll: false, vivid: 'vivid', brightness: 2, flashes: true, autoRun: false, hud: 'normal', particles: 'normal', steady: true, keys: clone(DEFAULT_KEYS), pad: { ...DEFAULT_PAD },
 });
 function loadSettings() {
   const d = defaults();
@@ -51,7 +51,7 @@ const audio = createAudio(settings);
 const ui = createUI(document.getElementById('ui'), (n) => audio.sfx(n));
 view.setLevel(level);
 const applyDisplay = () => {
-  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs,
+  view.setOptions({ quality: settings.quality, glow: settings.glow, shake: settings.shake, zoom: settings.zoom, flashes: settings.flashes, rigs: settings.rigs, steady: settings.steady,
     sat: { soft: 1.08, vivid: 1.3, storybook: 1.55 }[settings.vivid] || 1.3, exposure: 0.9 + settings.brightness * 0.125, particles: { few: 0.45, normal: 1, lots: 1.6 }[settings.particles] || 1 });
   document.getElementById('ui').style.fontSize = { small: '1.8cqh', normal: '2.1cqh', large: '2.5cqh' }[settings.hud] || '2.1cqh';
 };
@@ -114,6 +114,7 @@ function settingsMenu(back, start = 0) {
     { label: 'Display', act: () => ui.menu({ title: 'Display', back: here(1), foot: footNav(), items: [
       { label: 'Fullscreen', value: () => (document.fullscreenElement ? 'On' : 'Off'), act: () => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch?.(() => {}); setTimeout(() => ui.refresh(), 300); } },
       option('Graphics quality', 'quality', ['low', 'medium', 'high'], ['Low', 'Medium', 'High'], applyDisplay),
+      toggle('Steady frame rate', 'steady', applyDisplay),
       toggle('Glow', 'glow', applyDisplay),
       option('Camera distance', 'zoom', ['close', 'normal', 'far'], ['Close', 'Normal', 'Far'], applyDisplay),
       toggle('Screen shake', 'shake', applyDisplay),

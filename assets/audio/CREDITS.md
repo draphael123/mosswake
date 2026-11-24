@@ -111,14 +111,19 @@ The licence of each item was read on its source page on 2026-11-23. No CC-BY or 
 | sfx/wipe2.ogg | cloth3.ogg | RPG Audio | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | sfx/map_move1.ogg | bookFlip2.ogg | RPG Audio | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | sfx/map_move2.ogg | bookFlip3.ogg | RPG Audio | Kenney (kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
+| music/minstrel_dance.ogg | Loop_Minstrel_Dance_0.wav (encoded to OGG) | Medieval: Minstrel Dance | RandomMind | https://opengameart.org/content/medieval-minstrel-dance | CC0 1.0 |
+| music/crystal_cave.mp3 | song18_0.mp3 | Crystal Cave (song18) | cynicmusic | https://opengameart.org/content/crystal-cave-song18 | CC0 1.0 |
+| music/village_ruins.ogg | Village Ruins - isaiah658.ogg | Village Ruins | isaiah658 | https://opengameart.org/content/village-ruins | CC0 1.0 |
+| music/fantasy_orchestral_theme.mp3 | FantasyOrchestralTheme_1.mp3 | Fantasy Orchestral Theme | Joth | https://opengameart.org/content/fantasy-orchestral-theme | CC0 1.0 |
 
 ## Attribution
 
 None of these licences requires attribution. The authors ask for (optional) credit, which we give gladly:
 
 - Music by Cleyton Kauffman - https://soundcloud.com/cleytonkauffman
-- "Town Theme RPG" by cynicmusic - cynicmusic.com / pixelsphere.org
+- "Town Theme RPG" and "Crystal Cave (song18)" by cynicmusic - cynicmusic.com / pixelsphere.org / The Cynic Project
 - Music by TAD ("Once Upon a Time"), Tarush Singhal ("Lush, Mossy Grotto") and Emma_MA ("Determined Pursuit"), via OpenGameArt.org
+- Music by RandomMind ("Medieval: Minstrel Dance"), isaiah658 ("Village Ruins") and Joth ("Fantasy Orchestral Theme"), via OpenGameArt.org
 - Jingle by MintoDog (opengameart.org/users/mintodog)
 - Sound effects by Kenney (www.kenney.nl), rubberduck, artisticdude, JaggedStone, Bobjt, Aeva, EZduzziteh and trazzz123, via OpenGameArt.org
 

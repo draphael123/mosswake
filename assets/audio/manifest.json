@@ -7,7 +7,11 @@
     "boss": "music/determined_pursuit.ogg",
     "bonus": "music/childrens_march.ogg",
     "complete": "music/cozy_puzzle_clear.mp3",
-    "gameover": "music/no_hope.mp3"
+    "gameover": "music/no_hope.mp3",
+    "camp": "music/minstrel_dance.ogg",
+    "oak": "music/crystal_cave.mp3",
+    "reach": "music/village_ruins.ogg",
+    "keep": "music/fantasy_orchestral_theme.mp3"
   },
   "sfx": {
     "jump": ["sfx/jump1.ogg", "sfx/jump2.ogg"],

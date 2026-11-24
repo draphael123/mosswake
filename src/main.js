@@ -12,6 +12,11 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['24 November, late', [
+    'The Lantern-Keeper\u2019s Stall on the map: motes from finished levels fill a purse, and buy spare hearts, a packed blade or shield, and three things kept for good',
+    'A new map: each stop is a picture of the place, and the road ahead stays dark until you light it',
+    'A button for camera distance (B, or Select on a pad): close, normal, far',
+  ]],
   ['24 November, night', [
     'Jumps hang a moment at the top and come down quicker; the knight skids when he turns',
     'The camera leads where you are going, holds steady on vines and in boss fights. New setting: Camera lead',
@@ -37,12 +42,25 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // The road through the forest. Only stops with a `build` exist yet; the rest
 // are drawn on the map as dark lanterns so the shape of the journey shows.
 const STOPS = [
-  { id: 'forest', name: 'The Lantern Road', x: 250, y: 640, build: buildForest },
-  { id: 'camp', name: 'Bandit Camp', x: 560, y: 500, build: buildCamp },
-  { id: 'oak', name: 'The Hollow Oak', x: 850, y: 640, build: buildOak },
-  { id: 'reach', name: 'Withered Reach', x: 1130, y: 420, build: buildReach },
-  { id: 'keep', name: 'Lantern Keep', x: 1390, y: 270, build: buildKeep },
+  { id: 'forest', name: 'The Lantern Road', x: 230, y: 560, build: buildForest },
+  { id: 'stall', name: 'The Lantern-Keeper\u2019s Stall', x: 440, y: 610, stall: true },
+  { id: 'camp', name: 'Bandit Camp', x: 650, y: 440, build: buildCamp },
+  { id: 'oak', name: 'The Hollow Oak', x: 900, y: 570, build: buildOak },
+  { id: 'reach', name: 'Withered Reach', x: 1140, y: 400, build: buildReach },
+  { id: 'keep', name: 'Lantern Keep', x: 1380, y: 270, build: buildKeep },
 ];
+// The stall: motes brought home from finished levels are the purse. Some things are used up by the next
+// level you enter (`once`, and you can carry up to `max`); the rest are kept for good.
+const WARES = [
+  { id: 'heart', name: 'Spare heart', cost: 40, once: true, max: 3, what: 'One more life for the next level' },
+  { id: 'blade', name: 'Packed blade', cost: 30, once: true, max: 1, what: 'Start the next level with a sword or staff' },
+  { id: 'guard', name: 'Packed shield', cost: 30, once: true, max: 1, what: 'Start the next level with a shield or ward' },
+  { id: 'whet', name: 'Whetstone', cost: 150, what: 'For good: swords and staffs last three blows, not two' },
+  { id: 'strap', name: 'Stout strap', cost: 150, what: 'For good: shields and wards soak three hits, not two' },
+  { id: 'lode', name: 'Lodestone charm', cost: 200, what: 'For good: motes leap to you from further off' },
+];
+const owned = (id) => (progress.wares && progress.wares[id]) || 0;
+const purse = () => progress.purse || 0;
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
@@ -82,7 +100,7 @@ loadProps(() => view.setLevel(level));       // rebuild the scenery once the mod
 
 // A run starts knowing which moonstones were already found on earlier runs.
 function newSim() {
-  const s = createSim(level, { lives: settings.lives || Infinity });
+  const s = createSim(level, { lives: settings.lives || Infinity, weaponUses: owned('whet') ? 3 : 2, shieldHits: owned('strap') ? 3 : 2, moteReach: owned('lode') ? 1.6 : 0 });
   const found = progress[level.id]?.stones || [];
   level.pickups.forEach((k, i) => { if (k.type === 'moonstone' && found[k.id]) { s.stones[k.id] = true; s.taken[i] = true; } });
   return s;
@@ -92,6 +110,7 @@ let sim = newSim();
 let state = 'title';            // title | starting | map | play | paused | results
 let time = 0, acc = 0, slowT = 0, resultsT = -1, moteStreak = 0, moteAt = 0, mapAt = 0;
 const blocked = new Set();
+let viewHeld = false;
 const debug = { freeze: false };
 
 // ------------------------------------------------------------------ menus
@@ -205,7 +224,7 @@ function resultsMenu() {
   ui.menu({
     title: won ? 'The lantern burns again' : 'The forest goes dark', clear: won, top: won,
     body: won
-      ? `Time <b>${ui.clock(sim.time)}</b>${best !== undefined && Math.floor(best) === Math.floor(sim.time) ? ' (best)' : ''} &nbsp;·&nbsp; Motes <b>${sim.motes} / ${sim.motesTotal}</b><br>Moonstones <b>${stones} / ${level.stones}</b> &nbsp;·&nbsp; Falls <b>${sim.deaths}</b>`
+      ? `<b>${sim.motes}</b> motes for the purse (now <b>${purse()}</b>)<br>Time <b>${ui.clock(sim.time)}</b>${best !== undefined && Math.floor(best) === Math.floor(sim.time) ? ' (best)' : ''} &nbsp;·&nbsp; Motes <b>${sim.motes} / ${sim.motesTotal}</b><br>Moonstones <b>${stones} / ${level.stones}</b> &nbsp;·&nbsp; Falls <b>${sim.deaths}</b>`
       : 'Corwin and Tansy are lost among the trees.',
     foot: footNav(),
     items: won ? [{ label: 'Onward', act: openMap }, { label: 'Play again', act: () => begin() }] : [{ label: 'Try again', act: () => begin() }, { label: 'Back to the map', act: openMap }],
@@ -213,9 +232,12 @@ function resultsMenu() {
 }
 
 // -------------------------------------------------------------- world map
-const stopState = (i) => (progress[STOPS[i].id]?.done ? 'lit' : i === 0 || settings.openAll || progress[STOPS[i - 1].id]?.done ? 'open' : 'locked');
+// A level opens when the level before it is lit; the stall opens with the first lantern.
+const levelBefore = (i) => { for (let j = i - 1; j >= 0; j--) if (STOPS[j].build) return STOPS[j]; return null; };
+const stopState = (i) => { const st = STOPS[i], prev = levelBefore(i); return st.stall ? (settings.openAll || progress[prev.id]?.done ? 'open' : 'locked') : progress[st.id]?.done ? 'lit' : !prev || settings.openAll || progress[prev.id]?.done ? 'open' : 'locked'; };
 function stopInfo(i) {
   const st = STOPS[i], rec = progress[st.id], state = stopState(i);
+  if (st.stall) return state === 'locked' ? 'The keeper sets out his stall once the first lantern is lit.' : `Spend the motes you bring home. In your purse: <b>${purse()}</b>`;
   if (!st.build) return state === 'locked' ? 'The road ahead is dark. Light the lantern before it first.' : 'This stretch of the road has not been built yet.';
   if (!rec) return 'Not yet travelled.';
   const stones = (rec.stones || []).filter(Boolean).length;
@@ -229,8 +251,8 @@ function percent() {
 }
 function drawMapScreen() {
   ui.map({
-    at: mapAt, percent: percent(),
-    nodes: STOPS.map((s, i) => ({ name: s.name, x: s.x, y: s.y, state: stopState(i), info: stopInfo(i) })),
+    at: mapAt, percent: percent(), purse: purse(),
+    nodes: STOPS.map((s, i) => ({ id: s.id, name: s.name, x: s.x, y: s.y, state: stopState(i), info: stopInfo(i) })),
     foot: `${input.device === 'gamepad' ? 'D-pad' : '← →'} travel · ${input.name('jump')} enter · ${input.name('roll')} title`,
   }, (i) => { if (i === mapAt) enterStop(); else { mapAt = i; audio.sfx('menu_move'); drawMapScreen(); } });
 }
@@ -243,10 +265,33 @@ function openMap() {
 function enterStop() {
   const st = STOPS[mapAt], s = stopState(mapAt);
   if (s === 'locked') { audio.sfx('menu_back'); ui.toast('The road there is still dark', 1.8); return; }
+  if (st.stall) { audio.sfx('menu_select'); stallMenu(); return; }
   if (!st.build) { audio.sfx('menu_back'); ui.toast('That stretch of the road is not built yet', 2.2); return; }
   audio.sfx('menu_select'); stop = st;
   ui.iris(false, st.x / 1600, st.y / 900); audio.sfx('wipe'); state = 'starting';
-  setTimeout(() => { ui.map(null); begin(); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 80); }, 520);
+  setTimeout(() => { ui.map(null); begin(); unpack(); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 80); }, 520);
+}
+function stallMenu(start = 0) {
+  const leave = () => { ui.closeMenu(); drawMapScreen(); };
+  ui.menu({ title: 'The Lantern-Keeper\u2019s Stall', sub: `In your purse: ${purse()} motes. Motes from every level you finish are added to it.`, back: leave, start, foot: footNav(),
+    items: [...WARES.map((w, i) => {
+      const have = owned(w.id), full = have >= (w.max || 1);
+      return { label: `${w.name} <small style="opacity:.65">${w.what}</small>`, value: () => (full ? (w.once ? `packed ${have}` : 'yours') : `${w.cost} motes${have ? ` · packed ${have}` : ''}`),
+        act: () => {
+          if (full) { ui.toast(w.once ? 'You can carry no more of those' : 'Already yours', 1.6); audio.sfx('menu_back'); return; }
+          if (purse() < w.cost) { ui.toast(`${w.cost - purse()} motes short`, 1.6); audio.sfx('menu_back'); return; }
+          progress.purse = purse() - w.cost; (progress.wares = progress.wares || {})[w.id] = have + 1; saveProgress();
+          audio.sfx('pickup_weapon'); ui.toast(`${w.name} bought`, 1.6); sim = newSim(); stallMenu(i);
+        } };
+    }), { label: 'Back to the road', act: leave }] });
+}
+// Whatever is packed is used by the level you walk into.
+function unpack() {
+  const w = progress.wares || {};
+  if (w.heart) { sim.lives += w.heart; w.heart = 0; }
+  if (w.blade) { sim.weapon = sim.uses; w.blade = 0; }
+  if (w.guard) { sim.shield = sim.soak; w.guard = 0; }
+  saveProgress();
 }
 function updateMap(p) {
   if (p.right || p.up) { if (mapAt < STOPS.length - 1) { mapAt++; audio.sfx('map_move'); drawMapScreen(); } }
@@ -269,6 +314,7 @@ function recordWin() {
   r.done = true;
   r.best = r.best === undefined ? sim.time : Math.min(r.best, sim.time);
   r.motes = Math.max(r.motes || 0, sim.motes);
+  progress.purse = purse() + sim.motes;      // what you carried to the lantern goes in the purse
   saveProgress();
 }
 function recordStones() {
@@ -457,6 +503,9 @@ function frame(now) {
   else if (state === 'play') {
     if (p.pause && sim.mode === 'play') pauseMenu();
     else if (!debug.freeze) {
+      // One button steps the camera in and out without opening the menu.
+      if (st.view && !viewHeld) { const zs = ['close', 'normal', 'far']; settings.zoom = zs[(zs.indexOf(settings.zoom) + 1) % 3]; save(); applyDisplay(); ui.toast('Camera: ' + settings.zoom, 1.2); audio.sfx('menu_move'); }
+      viewHeld = !!st.view;
       const gi = gameInput(st);
       slowT = Math.max(0, slowT - dt);
       acc += dt * (slowT > 0 ? 0.3 : 1);

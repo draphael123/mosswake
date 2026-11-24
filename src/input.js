@@ -1,12 +1,12 @@
 // Keyboard and gamepad, both remappable. The game asks for actions, never keys.
 
-export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'roll', 'attack', 'swap', 'pause'];
-export const ACTION_LABELS = { left: 'Move left', right: 'Move right', up: 'Up / enter door', down: 'Down / drop', jump: 'Jump', roll: 'Run / dash / lift', attack: 'Attack', swap: 'Swap hero', pause: 'Pause' };
+export const ACTIONS = ['left', 'right', 'up', 'down', 'jump', 'roll', 'attack', 'swap', 'view', 'pause'];
+export const ACTION_LABELS = { left: 'Move left', right: 'Move right', up: 'Up / enter door', down: 'Down / drop', jump: 'Jump', roll: 'Run / dash / lift', attack: 'Attack', swap: 'Swap hero', view: 'Camera distance', pause: 'Pause' };
 export const DEFAULT_KEYS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  jump: ['Space', 'KeyZ'], roll: ['ShiftLeft', 'KeyX'], attack: ['KeyC', 'KeyJ'], swap: ['KeyV', 'KeyK'], pause: ['Escape', 'KeyP'],
+  jump: ['Space', 'KeyZ'], roll: ['ShiftLeft', 'KeyX'], attack: ['KeyC', 'KeyJ'], swap: ['KeyV', 'KeyK'], view: ['KeyB', 'KeyQ'], pause: ['Escape', 'KeyP'],
 };
-export const DEFAULT_PAD = { left: 14, right: 15, up: 12, down: 13, jump: 0, roll: 2, attack: 1, swap: 3, pause: 9 };
+export const DEFAULT_PAD = { left: 14, right: 15, up: 12, down: 13, jump: 0, roll: 2, attack: 1, swap: 3, view: 8, pause: 9 };
 const PAD_NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-stick', 'R-stick', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Home'];
 const KEY_NAMES = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', Escape: 'Esc', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab' };
 

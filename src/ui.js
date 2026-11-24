@@ -43,8 +43,8 @@ export function createUI(root, onSound) {
     for (const who of ['knight', 'mage']) {
       const c = k(who); c.classList.toggle('lead', s.lead === who); c.classList.toggle('lost', s.lead !== who && !s.partner);
     }
-    k('weapon').innerHTML = s.weapon ? `${s.lead === 'knight' ? 'Sword' : 'Staff'} ${pips(s.weapon, 2)}` : '';
-    k('shield').innerHTML = s.shield ? `${s.lead === 'knight' ? 'Shield' : 'Ward'} ${pips(s.shield, 2)}` : '';
+    k('weapon').innerHTML = s.weapon ? `${s.lead === 'knight' ? 'Sword' : 'Staff'} ${pips(s.weapon, s.uses || 2)}` : '';
+    k('shield').innerHTML = s.shield ? `${s.lead === 'knight' ? 'Shield' : 'Ward'} ${pips(s.shield, s.soak || 2)}` : '';
     k('stones').innerHTML = s.stones.map((on) => `<span class="${on ? 'on' : ''}">☾</span>`).join('');
     bump(k('motes'), s.motes); bump(k('lives'), Number.isFinite(s.lives) ? s.lives : '∞');
     k('time').textContent = secs < 0 ? '' : clock(secs);
@@ -79,59 +79,84 @@ export function createUI(root, onSound) {
   // An inked map: a road of lanterns through the trees. Lit lanterns are levels
   // finished; the party stands at the selected one.
   let mapDef = null, mapClick = null;
-  // The map is drawn as an inked chart on old paper: each stop has its own little picture.
-  const ICONS = [
-    '<path d="M0 -22 L14 2 H5 L16 16 H-16 L-5 2 H-14 Z M-3 16 h6 v8 h-6 z"/>',                                   // forest: a fir
-    '<path d="M0 -20 L20 18 H6 L0 2 L-6 18 H-20 Z M0 -20 v-8 h9 l-3 4 l3 4 h-9"/>',                              // camp: a tent with a pennant
-    '<path d="M-7 22 V2 C-22 2 -24 -18 -8 -20 C-4 -30 12 -28 12 -18 C26 -16 22 2 7 2 V22 Z"/><circle cx="0" cy="12" r="4" fill="#2a1c10"/>',   // the hollow oak
-    '<path d="M-16 20 C-14 -6 -12 -14 -10 -22 M-4 20 C-3 0 -1 -14 2 -24 M8 20 C9 2 12 -8 15 -18" fill="none" stroke-width="4" stroke-linecap="round"/><ellipse cx="-10" cy="-20" rx="3" ry="6"/><ellipse cx="2" cy="-22" rx="3" ry="6"/><ellipse cx="15" cy="-16" rx="3" ry="6"/>',  // reeds
-    '<path d="M-14 22 V-10 h-4 v-10 h6 v5 h5 v-5 h6 v5 h5 v-5 h6 v10 h-4 V22 Z"/><path d="M-4 22 v-10 a4 4 0 0 1 8 0 v10 z" fill="#2a1c10"/>',  // the keep
-  ];
+  // The map is one painted journey rather than five badges on a scatter of trees: each stop is a picture of
+  // the place, the country around it is that place's own (broadleaf wood, pine and tents, marsh, bare crag),
+  // and whatever lies past the last lit lantern is still in the dark.
+  const INK = '#3a2a18';
+  const o = (d, fill, w = 3) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const blob = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`;
+  const PLACES = {
+    forest: () => o('M-30 22 v-30 h8 v30 z M18 26 v-26 h8 v26 z', '#7a5632') + blob(-26, -30, 26, '#5f8a3c') + blob(22, -18, 22, '#6f9a48') + blob(-2, -44, 20, '#4f7a34') + o('M-6 30 v-22 h4 v22 z', '#4a3a2a') + o('M-12 -8 h16 v-12 h-16 z', '#ffd76a', 2.5),
+    stall: () => o('M-30 26 v-30 h60 v30 z', '#b98a52') + o('M-38 -4 L-30 -30 H30 L38 -4 Z', '#c8452f') + o('M-22 -4 L-18 -30 h12 L-8 -4 z M8 -4 L6 -30 h12 L22 -4 z', '#f1e4bf', 2) + o('M-20 26 v-18 h40 v18', 'none', 2.5) + `<circle cx="0" cy="-42" r="8" fill="#ffd76a" stroke="${INK}" stroke-width="2.5"/>` + o('M0 -34 v4', 'none', 2.5),
+    camp: () => o('M-46 26 L-22 -22 L2 26 Z', '#d8a050') + o('M-22 -22 L-22 26', 'none', 2) + o('M-28 26 L-22 6 L-16 26 Z', '#3a2a18', 1) + o('M4 26 L26 -12 L48 26 Z', '#c8452f') + o('M20 26 L26 12 L32 26 Z', '#3a2a18', 1) + o('M-22 -22 v-20 h16 l-5 6 l5 6 h-16', '#c8452f', 2.5) + o('M-4 30 q4 -14 0 -22 q10 6 8 22 z', '#ffb040', 2),
+    oak: () => o('M-22 34 C-16 10 -18 -6 -26 -20 H26 C18 -6 16 10 22 34 Z', '#8a6238') + `<ellipse cx="0" cy="14" rx="9" ry="14" fill="#2a1c10" stroke="${INK}" stroke-width="2.5"/><circle cx="0" cy="12" r="4" fill="#ffc46a"/>` + blob(-36, -36, 30, '#6a8f3c') + blob(36, -34, 30, '#5a7f34') + blob(0, -62, 36, '#7a9f48') + blob(-12, -30, 22, '#5f8a3c') + blob(16, -28, 20, '#6f9a48'),
+    reach: () => `<ellipse cx="0" cy="18" rx="62" ry="20" fill="#7fa6a8" stroke="${INK}" stroke-width="3"/><ellipse cx="-22" cy="16" rx="14" ry="5" fill="#6f9a48" stroke="${INK}" stroke-width="2"/><ellipse cx="26" cy="22" rx="11" ry="4" fill="#6f9a48" stroke="${INK}" stroke-width="2"/>` + o('M2 14 C0 -10 4 -30 0 -52 M0 -30 L-18 -46 M2 -22 L22 -40 M-18 -46 l-8 -2 M22 -40 l4 -10', 'none', 5) + o('M-48 12 v-26 M-42 12 v-20 M44 10 v-28 M50 10 v-18', 'none', 3) + `<ellipse cx="-48" cy="-18" rx="3" ry="7" fill="#6b4a2b"/><ellipse cx="44" cy="-22" rx="3" ry="7" fill="#6b4a2b"/>`,
+    keep: () => o('M-58 34 L-34 6 L-10 16 L14 -2 L40 14 L60 34 Z', '#9a968c') + o('M-18 16 V-52 h-6 v-14 h9 v7 h8 v-7 h9 v7 h8 v-7 h9 v14 h-6 V16 Z', '#b8b2a6') + o('M-5 16 v-16 a5 5 0 0 1 10 0 v16 z', '#2a1c10', 2) + `<rect x="-9" y="-40" width="6" height="10" fill="#ffd76a" stroke="${INK}" stroke-width="2"/><rect x="4" y="-26" width="6" height="10" fill="#ffd76a" stroke="${INK}" stroke-width="2"/>` + o('M0 -66 v-22 h18 l-5 6 l5 6 h-18', '#c8452f', 2.5),
+  };
+  // What grows round each place.
+  const GLYPH = {
+    forest: (r) => o('M-2 14 v-10 h4 v10 z', '#7a5632', 1.6) + `<circle cy="-6" r="12" fill="${r() < 0.5 ? '#5f8a3c' : '#6f9a48'}" stroke="${INK}" stroke-width="2"/>`,
+    stall: (r) => GLYPH.forest(r),
+    camp: (r) => o('M0 -18 L11 0 H5 L13 14 H-13 L-5 0 H-11 Z', r() < 0.5 ? '#c9742a' : '#7a8f48', 1.8) + o('M-2 14 v6 h4 v-6', '#7a5632', 1.4),
+    oak: (r) => o('M-3 14 v-12 h6 v12 z', '#7a5632', 1.6) + `<circle cx="-6" cy="-6" r="10" fill="#6a8f3c" stroke="${INK}" stroke-width="2"/><circle cx="6" cy="-10" r="11" fill="#7a9f48" stroke="${INK}" stroke-width="2"/>`,
+    reach: (r) => r() < 0.45 ? `<ellipse rx="${16 + r() * 16}" ry="6" fill="#8fb0b0" stroke="${INK}" stroke-width="1.6"/>` : r() < 0.6 ? o('M0 14 C-1 0 1 -10 0 -22 M0 -8 L-9 -16 M0 -2 L9 -12', 'none', 2.6) : o('M-5 12 v-16 M0 12 v-22 M5 12 v-14', 'none', 2),
+    keep: (r) => r() < 0.6 ? o('M-14 12 L-4 -8 L4 0 L12 -10 L18 12 Z', '#aaa69a', 1.8) : o('M0 -18 L10 0 H4 L12 14 H-12 L-4 0 H-10 Z', '#5a6a5a', 1.8),
+  };
   function drawMap() {
-    const d = mapDef, r = rng(77), W = 1600, H = 900;
-    const pts = d.nodes.map((n) => [n.x, n.y]);
-    let road = `M ${pts[0][0] - 190} ${pts[0][1] + 60} Q ${pts[0][0] - 80} ${pts[0][1] + 40} ${pts[0][0]} ${pts[0][1]}`;
-    for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; road += ` C ${ax + 110} ${ay - 70}, ${bx - 120} ${by + 80}, ${bx} ${by}`; }
-    const nearRoad = (x, y) => pts.some(([px, py], i) => { const q = pts[i + 1] || [px, py]; for (let k = 0; k <= 1; k += 0.2) if (Math.hypot(x - (px + (q[0] - px) * k), y - (py + (q[1] - py) * k)) < 95) return true; return false; });
-    let trees = '', hills = '';
-    for (let i = 0; i < 230; i++) {
-      const x = 40 + r() * (W - 80), y = 90 + r() * (H - 150), s = 9 + r() * 12;
-      if (nearRoad(x, y) || (x < 460 && y < 150)) continue;
-      trees += `<path transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(s / 14).toFixed(2)})" d="M0 -16 L10 2 H4 L12 14 H-12 L-4 2 H-10 Z" fill="${r() < 0.5 ? '#5f7a3c' : '#7a8f48'}" stroke="#3a2a18" stroke-width="1.6" opacity="${(0.55 + r() * 0.4).toFixed(2)}"/>`;
+    const d = mapDef, r = rng(77), W = 1600, H = 900, N = d.nodes, pts = N.map((n) => [n.x, n.y]);
+    // The road, and points along it for keeping the country clear of it.
+    const segs = []; let road = `M ${pts[0][0] - 210} ${pts[0][1] + 70} Q ${pts[0][0] - 90} ${pts[0][1] + 50} ${pts[0][0]} ${pts[0][1] + 30}`;
+    for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], c1 = [ax + (bx - ax) * 0.4, ay + 30 - 46], c2 = [bx - (bx - ax) * 0.4, by + 30 + 52]; road += ` C ${c1[0]} ${c1[1]}, ${c2[0]} ${c2[1]}, ${bx} ${by + 30}`; segs.push([[ax, ay + 30], c1, c2, [bx, by + 30]]); }
+    const along = []; for (const [p0, p1, p2, p3] of segs) for (let t = 0; t <= 1.001; t += 0.1) { const u = 1 - t; along.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]); }
+    const fromRoad = (x, y) => { let m = 1e9; for (const [px, py] of along) m = Math.min(m, Math.hypot(x - px, y - py)); return m; };
+    const land = [];
+    for (let i = 0; i < 520; i++) {
+      const x = 40 + r() * (W - 80), y = 110 + r() * (H - 190), dr = fromRoad(x, y);
+      let near = 0, nd = 1e9; N.forEach((n, j) => { const q = Math.hypot(x - n.x, (y - n.y) * 1.2); if (q < nd) { nd = q; near = j; } });
+      if (dr < 48 || nd < 96 || (x < 520 && y < 190) || r() < Math.min(0.92, Math.max(0, (dr - 150) / 330))) continue;      // thick by the road, thinning into bare paper
+      land.push([y, `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(0.75 + r() * 0.6).toFixed(2)})">${(GLYPH[N[near].id] || GLYPH.forest)(r)}</g>`]);
     }
-    for (let i = 0; i < 9; i++) { const x = 1050 + r() * 480, y = 80 + r() * 150, s = 40 + r() * 50; hills += `<path d="M${x - s} ${y + s * 0.6} L${x} ${y - s * 0.5} L${x + s} ${y + s * 0.6}" fill="#c9b384" stroke="#3a2a18" stroke-width="3" stroke-linejoin="round"/><path d="M${x - s * 0.25} ${y - s * 0.22} L${x} ${y - s * 0.5} L${x + s * 0.2} ${y - s * 0.2} L${x} ${y - s * 0.3} Z" fill="#f4ecd4"/>`; }
-    const nodes = d.nodes.map((n, i) => {
-      const lit = n.state === 'lit', open = n.state === 'open';
-      return `<g class="node ${n.state}${i === d.at ? ' at' : ''}" data-i="${i}" transform="translate(${n.x} ${n.y})">
-        ${lit ? '<circle r="78" fill="url(#lamp)"/>' : ''}
-        <circle r="40" fill="${lit ? '#ffd76a' : open ? '#f1e4bf' : '#b9a57a'}" stroke="#3a2a18" stroke-width="5"/>
-        <circle r="33" fill="none" stroke="#3a2a18" stroke-width="1.5" stroke-dasharray="3 5"/>
-        <g fill="${lit ? '#6a3d0c' : open ? '#3a2a18' : '#7d6c4c'}" stroke="${lit ? '#6a3d0c' : open ? '#3a2a18' : '#7d6c4c'}" stroke-width="0" transform="scale(0.95)">${ICONS[i % ICONS.length]}</g>
-        <text y="78" text-anchor="middle">${n.name}</text>
+    land.sort((p, q) => p[0] - q[0]);
+    let hills = '';
+    for (let i = 0; i < 7; i++) { const x = 1080 + r() * 460, y = 70 + r() * 90, s = 44 + r() * 50; hills += `<path d="M${x - s} ${y + s * 0.6} L${x} ${y - s * 0.5} L${x + s} ${y + s * 0.6}" fill="#c9b384" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M${x - s * 0.25} ${y - s * 0.22} L${x} ${y - s * 0.5} L${x + s * 0.2} ${y - s * 0.2} L${x} ${y - s * 0.3} Z" fill="#f4ecd4"/>`; }
+    const nodes = N.map((n, i) => {
+      const lit = n.state === 'lit', at = i === d.at, post = n.id !== 'stall';
+      return `<g class="node ${n.state}${at ? ' at' : ''}" data-i="${i}" transform="translate(${n.x} ${n.y})">
+        <circle r="84" cy="-8" fill="rgba(255,240,200,${at ? 0.28 : 0})" stroke="${at ? '#9a2a1a' : 'none'}" stroke-width="4" stroke-dasharray="10 9"/>
+        ${lit ? '<circle r="120" cy="-10" fill="url(#lamp)"/>' : ''}
+        <g transform="scale(${n.id === 'oak' || n.id === 'keep' ? 1.25 : 1.08})" opacity="${n.state === 'locked' ? 0.62 : 1}">${(PLACES[n.id] || PLACES.forest)()}</g>
+        ${post ? `<g transform="translate(64 6)"><path d="M0 28 v-44 h14" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><rect x="8" y="-16" width="12" height="16" rx="3" fill="${lit ? '#ffd76a' : '#6f6a5c'}" stroke="${INK}" stroke-width="2.5"/>${lit ? '<circle cx="14" cy="-8" r="22" fill="url(#lamp)"/>' : ''}</g>` : ''}
+        <text y="72" text-anchor="middle" transform="rotate(${((i % 2) * 2 - 1) * 1.5})">${n.name}</text>
       </g>`;
     }).join('');
-    const at = d.nodes[d.at];
+    // The dark: everything beyond the lanterns that are lit or within reach.
+    const holes = N.map((n) => n.state === 'lit' ? `<circle cx="${n.x}" cy="${n.y}" r="330" fill="url(#hole)"/>` : n.state === 'open' ? `<circle cx="${n.x}" cy="${n.y}" r="210" fill="url(#hole)"/>` : '').join('');
+    const at = N[d.at];
     el.map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
       <defs>
         <radialGradient id="paper" cx="50%" cy="48%" r="75%"><stop offset="0" stop-color="#f1e3bb"/><stop offset="0.62" stop-color="#dcc592"/><stop offset="1" stop-color="#8a6a3a"/></radialGradient>
-        <radialGradient id="lamp"><stop offset="0" stop-color="rgba(255,196,80,0.85)"/><stop offset="1" stop-color="rgba(255,196,80,0)"/></radialGradient>
+        <radialGradient id="lamp"><stop offset="0" stop-color="rgba(255,196,80,0.8)"/><stop offset="1" stop-color="rgba(255,196,80,0)"/></radialGradient>
+        <radialGradient id="hole"><stop offset="0" stop-color="#000"/><stop offset="0.55" stop-color="#000"/><stop offset="1" stop-color="rgba(0,0,0,0)"/></radialGradient>
+        <mask id="dark"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="${pts[0][0] - 120}" cy="${pts[0][1] + 40}" r="260" fill="url(#hole)"/>${holes}</mask>
         <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.12  0 0 0 0.22 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
       </defs>
       <rect width="${W}" height="${H}" fill="url(#paper)"/>
       <rect width="${W}" height="${H}" filter="url(#rough)"/>
-      <rect x="22" y="22" width="${W - 44}" height="${H - 44}" fill="none" stroke="#3a2a18" stroke-width="5"/><rect x="34" y="34" width="${W - 68}" height="${H - 68}" fill="none" stroke="#3a2a18" stroke-width="1.5"/>
-      <path d="M -20 250 C 300 330, 420 120, 760 210 S 1250 520, 1640 430" fill="none" stroke="#6f9aa0" stroke-width="24" opacity="0.7" stroke-linecap="round"/>
-      <path d="M -20 250 C 300 330, 420 120, 760 210 S 1250 520, 1640 430" fill="none" stroke="#3a2a18" stroke-width="1.5" opacity="0.5" stroke-dasharray="26 34"/>
-      ${hills}${trees}
-      <path d="${road}" fill="none" stroke="#3a2a18" stroke-width="7" stroke-linecap="round" stroke-dasharray="3 17"/>
+      <path d="M -20 300 C 260 360, 420 150, 700 230 S 980 330, 1130 440 S 1420 600, 1640 560" fill="none" stroke="#7fa6a8" stroke-width="26" opacity="0.75" stroke-linecap="round"/>
+      <path d="M -20 300 C 260 360, 420 150, 700 230 S 980 330, 1130 440 S 1420 600, 1640 560" fill="none" stroke="${INK}" stroke-width="1.5" opacity="0.45" stroke-dasharray="26 34"/>
+      ${hills}
+      <path d="${road}" fill="none" stroke="${INK}" stroke-width="25" stroke-linecap="round"/><path d="${road}" fill="none" stroke="#ead9aa" stroke-width="19" stroke-linecap="round"/><path d="${road}" fill="none" stroke="#b89a62" stroke-width="2" stroke-dasharray="2 16" stroke-linecap="round"/>
+      ${land.map((q) => q[1]).join('')}
       ${nodes}
-      <g transform="translate(1490 760)" fill="none" stroke="#3a2a18" stroke-width="3"><circle r="46"/><circle r="38" stroke-width="1"/><path d="M0 -58 L10 0 L0 58 L-10 0 Z" fill="#b8402f"/><path d="M-58 0 L0 -9 L58 0 L0 9 Z" fill="#f1e4bf"/><text y="-64" text-anchor="middle" font-size="26" fill="#3a2a18" stroke="none" font-family="Georgia, serif">N</text></g>
-      <g class="party" transform="translate(${at.x} ${at.y - 56})">
+      <rect width="${W}" height="${H}" fill="#161226" opacity="0.6" mask="url(#dark)" pointer-events="none"/>
+      <rect x="22" y="22" width="${W - 44}" height="${H - 44}" fill="none" stroke="${INK}" stroke-width="5"/><rect x="34" y="34" width="${W - 68}" height="${H - 68}" fill="none" stroke="${INK}" stroke-width="1.5"/>
+      <g transform="translate(1490 770)" fill="none" stroke="${INK}" stroke-width="3"><circle r="46" fill="#f1e4bf"/><circle r="38" stroke-width="1"/><path d="M0 -58 L10 0 L0 58 L-10 0 Z" fill="#b8402f"/><path d="M-58 0 L0 -9 L58 0 L0 9 Z" fill="#f1e4bf"/><text y="-64" text-anchor="middle" font-size="26" fill="${INK}" stroke="none" font-family="Georgia, serif">N</text></g>
+      <g class="party" transform="translate(${at.x - 70} ${at.y + 34})">
         <g class="bobA"><circle cx="-14" cy="-10" r="13" fill="#b9c5d6" stroke="#2a2a30" stroke-width="3"/><rect x="-24" y="-13" width="16" height="5" fill="#14171d"/><path d="M -14 -23 l -12 -12 l 14 4 z" fill="#c8452f"/></g>
         <g class="bobB"><circle cx="15" cy="-8" r="11" fill="#f0c9a0" stroke="#2a2a30" stroke-width="2"/><path d="M 0 -14 h 30 l -8 -4 l -4 -24 l -10 22 z" fill="#333789" stroke="#e3bb4e" stroke-width="2"/></g>
       </g>
     </svg>
-    <div class="maphead"><b>The Mosswake</b><span>${d.percent}% of the forest relit</span></div>
+    <div class="maphead"><b>The Mosswake</b><span>${d.percent}% of the forest relit${d.purse !== undefined ? ` &nbsp;·&nbsp; purse ${d.purse} motes` : ''}</span></div>
     <div class="mapinfo"><h3>${at.name}</h3><p>${at.info}</p><p class="keys">${d.foot}</p></div>`;
   }
   el.map.addEventListener('click', (e) => { const n = e.target.closest('.node'); if (n && mapClick) mapClick(+n.dataset.i); });

@@ -48,6 +48,8 @@ export function createSim(level, opts = {}) {
     lit: level.checkpoints.map(() => false),
     enemies: [], shots: [], vines: [], items: [], held: -1, trail: [], events: [], prev: { ...NO_INPUT },
     p: null, chain: 0, hitstop: 0,
+    // What the lantern-keeper's stall can change: how long a blade and a shield last, and how far motes come to you.
+    uses: opts.weaponUses ?? WEAPON_USES, soak: opts.shieldHits ?? SHIELD_HITS, reach: opts.moteReach ?? 0,
   };
   s.motesTotal = level.pickups.filter((k) => k.type === 'mote' && (k.zone ?? 'main') === 'main').length;
   resetActors(s);
@@ -1012,9 +1014,10 @@ function touchThings(s, pressed) {
     const k = L.pickups[i];
     if (s.taken[i] || (k.zone ?? 'main') !== s.zone) continue;
     if (k.hidden && !(s.bonus && s.bonus.clear)) continue;
-    if (!near(k.x, k.y, 0.45, 0.45)) continue;
-    if (k.type === 'weapon') { if (s.weapon >= WEAPON_USES) continue; s.weapon = WEAPON_USES; }
-    else if (k.type === 'shield') { if (s.shield >= SHIELD_HITS) continue; s.shield = SHIELD_HITS; }
+    const far = k.type === 'mote' ? 0.45 + s.reach : 0.45;
+    if (!near(k.x, k.y, far, far)) continue;
+    if (k.type === 'weapon') { if (s.weapon >= s.uses) continue; s.weapon = s.uses; }
+    else if (k.type === 'shield') { if (s.shield >= s.soak) continue; s.shield = s.soak; }
     else if (k.type === 'mote') {
       if (s.bonus) s.bonus.got++; else if (++s.motes % 100 === 0) { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     } else if (k.type === 'moonstone') s.stones[k.id] = true;

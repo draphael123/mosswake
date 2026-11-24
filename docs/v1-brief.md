@@ -197,3 +197,9 @@ Judged in the forest, verified by stepping the rules (numbers below) and by both
 - **Camera.** Lead follows motion, not facing, so turning on the spot no longer swings the view; Display > Camera lead sets Off / Normal / Far. On a vine the view rides the anchor and stays level. In a boss fight the height is fixed on the clearing.
 - **Tag swap.** The two heroes leapfrog into each other's place over about 0.18 s, the one coming forward over the top, instead of blinking there.
 - Left as they were after looking: pickup cheer and sparks, throw arc and speeds, enemy death arcs, flash length, partner following distance.
+
+### Store, map and a camera button (same day, late; Daniel said "Yes, both" to my suggestions, and asked for the button)
+
+- **The Lantern-Keeper's Stall** is a stop on the map between the first two levels, open once the first lantern is lit. Motes carried to a level's lantern go into a purse (`progress.purse`); replaying a level adds to it again. `WARES` in `src/main.js`: spare heart 40 (carry up to 3), packed blade 30, packed shield 30, all used up by the next level entered from the map; whetstone 150 (blades last three blows), stout strap 150 (shields soak three), lodestone charm 200 (motes come from 1.6 further), all kept for good. Prices are my guess against roughly 100 motes a level and have not been played.
+- **Map** redrawn (he called the old one "AI-ish"): each stop is a drawing of the place, the country round it is that place's own, the road is one inked path, and everything past the lit and open lanterns lies under a dark wash that lifts as you progress.
+- **Camera distance button** (asked): B or Q, Select on a pad, remappable; steps close, normal, far.

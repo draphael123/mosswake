@@ -1,0 +1,491 @@
+{
+ "tree": [
+  {
+   "file": "quaternius/autumn_tree.glb",
+   "w": 1.663,
+   "h": 3.123,
+   "d": 2.541,
+   "minY": -0.054
+  },
+  {
+   "file": "quaternius/tree_b.glb",
+   "w": 1.889,
+   "h": 2.481,
+   "d": 2.773,
+   "minY": -0.042
+  },
+  {
+   "file": "quaternius/tree_c.glb",
+   "w": 3.728,
+   "h": 5.568,
+   "d": 2.264,
+   "minY": 0.002
+  },
+  {
+   "file": "quaternius/tree_d.glb",
+   "w": 4.266,
+   "h": 5.589,
+   "d": 2.64,
+   "minY": 0
+  },
+  {
+   "file": "hexagon/trees_a_large.gltf",
+   "w": 1.945,
+   "h": 0.926,
+   "d": 1.967,
+   "minY": -0.013
+  },
+  {
+   "file": "hexagon/tree_single_a.gltf",
+   "w": 0.574,
+   "h": 1.196,
+   "d": 0.547,
+   "minY": -0.103
+  },
+  {
+   "file": "hexagon/tree_single_b.gltf",
+   "w": 0.685,
+   "h": 1.213,
+   "d": 0.72,
+   "minY": -0.1
+  }
+ ],
+ "deadTree": [
+  {
+   "file": "halloween/tree_dead_large.gltf",
+   "w": 2.302,
+   "h": 5.066,
+   "d": 1.377,
+   "minY": -0.272
+  },
+  {
+   "file": "halloween/tree_dead_medium.gltf",
+   "w": 1.809,
+   "h": 4.189,
+   "d": 0.467,
+   "minY": -0.3
+  },
+  {
+   "file": "halloween/tree_dead_small.gltf",
+   "w": 1.409,
+   "h": 2.986,
+   "d": 1.015,
+   "minY": -0.297
+  }
+ ],
+ "pine": [
+  {
+   "file": "halloween/tree_pine_orange_large.gltf",
+   "w": 4.759,
+   "h": 7.475,
+   "d": 4.155,
+   "minY": -0.555
+  },
+  {
+   "file": "halloween/tree_pine_yellow_medium.gltf",
+   "w": 3.33,
+   "h": 5.872,
+   "d": 3.12,
+   "minY": -0.48
+  }
+ ],
+ "rock": [
+  {
+   "file": "hexagon/rock_single_a.gltf",
+   "w": 0.298,
+   "h": 0.069,
+   "d": 0.284,
+   "minY": 0
+  },
+  {
+   "file": "hexagon/rock_single_b.gltf",
+   "w": 0.287,
+   "h": 0.135,
+   "d": 0.25,
+   "minY": 0
+  },
+  {
+   "file": "hexagon/rock_single_c.gltf",
+   "w": 0.344,
+   "h": 0.195,
+   "d": 0.344,
+   "minY": 0
+  },
+  {
+   "file": "hexagon/rock_single_d.gltf",
+   "w": 0.287,
+   "h": 0.163,
+   "d": 0.25,
+   "minY": 0
+  },
+  {
+   "file": "hexagon/rock_single_e.gltf",
+   "w": 0.488,
+   "h": 0.195,
+   "d": 0.348,
+   "minY": 0
+  }
+ ],
+ "bush": [
+  {
+   "file": "quaternius/bush_a.glb",
+   "w": 2.069,
+   "h": 1.188,
+   "d": 2.065,
+   "minY": -0.289
+  },
+  {
+   "file": "quaternius/bush_b.glb",
+   "w": 1.915,
+   "h": 1.582,
+   "d": 1.965,
+   "minY": -0.235
+  },
+  {
+   "file": "quaternius/bush_berries.glb",
+   "w": 1.339,
+   "h": 1.13,
+   "d": 1.334,
+   "minY": -0.058
+  },
+  {
+   "file": "quaternius/bush_c.glb",
+   "w": 1.328,
+   "h": 1.242,
+   "d": 1.69,
+   "minY": -0.036
+  }
+ ],
+ "grass": [
+  {
+   "file": "quaternius/flowers_b.glb",
+   "w": 0.489,
+   "h": 0.829,
+   "d": 0.614,
+   "minY": -0.009
+  },
+  {
+   "file": "quaternius/grass_c.glb",
+   "w": 1.703,
+   "h": 1.403,
+   "d": 1.171,
+   "minY": -0.021
+  },
+  {
+   "file": "quaternius/grass_tall.glb",
+   "w": 0.895,
+   "h": 1.873,
+   "d": 0.993,
+   "minY": -0.031
+  },
+  {
+   "file": "quaternius/grass_wispy.glb",
+   "w": 1.322,
+   "h": 1.072,
+   "d": 1.21,
+   "minY": -0.086
+  }
+ ],
+ "mushroom": [
+  {
+   "file": "quaternius/mushroom_a.glb",
+   "w": 0.706,
+   "h": 0.701,
+   "d": 0.688,
+   "minY": -0.013
+  },
+  {
+   "file": "quaternius/mushroom_c.glb",
+   "w": 1.805,
+   "h": 1.135,
+   "d": 1.62,
+   "minY": -0.004
+  }
+ ],
+ "log": [
+  {
+   "file": "quaternius/log_a.glb",
+   "w": 4.641,
+   "h": 1.094,
+   "d": 4.57,
+   "minY": -0.019
+  },
+  {
+   "file": "quaternius/log_moss.glb",
+   "w": 0.897,
+   "h": 0.688,
+   "d": 2.67,
+   "minY": -0.001
+  },
+  {
+   "file": "quaternius/stump_moss.glb",
+   "w": 1.36,
+   "h": 0.622,
+   "d": 1.031,
+   "minY": -0.006
+  }
+ ],
+ "tent": [
+  {
+   "file": "hexagon/tent.gltf",
+   "w": 0.516,
+   "h": 0.516,
+   "d": 0.516,
+   "minY": 0
+  }
+ ],
+ "crate": [
+  {
+   "file": "hexagon/crate_a_big.gltf",
+   "w": 0.21,
+   "h": 0.21,
+   "d": 0.21,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/box_large.glb",
+   "w": 1.5,
+   "h": 1.5,
+   "d": 1.5,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/crates_stacked.glb",
+   "w": 2.089,
+   "h": 2.142,
+   "d": 2.249,
+   "minY": 0
+  }
+ ],
+ "barrel": [
+  {
+   "file": "dungeon/barrel_large.glb",
+   "w": 1.8,
+   "h": 2,
+   "d": 1.8,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/barrel_small_stack.glb",
+   "w": 1.85,
+   "h": 1.77,
+   "d": 1,
+   "minY": 0
+  }
+ ],
+ "torch": [
+  {
+   "file": "halloween/lantern_standing.gltf",
+   "w": 0.64,
+   "h": 0.925,
+   "d": 0.64,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/torch_lit.glb",
+   "w": 0.55,
+   "h": 1.126,
+   "d": 0.55,
+   "minY": -0.395
+  }
+ ],
+ "banner": [
+  {
+   "file": "hexagon/flag_green.gltf",
+   "w": 0.055,
+   "h": 0.277,
+   "d": 0.264,
+   "minY": 0
+  },
+  {
+   "file": "hexagon/flag_red.gltf",
+   "w": 0.055,
+   "h": 0.277,
+   "d": 0.264,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/banner_green.glb",
+   "w": 1.5,
+   "h": 3.196,
+   "d": 0.312,
+   "minY": 0.531
+  },
+  {
+   "file": "dungeon/banner_patterna_red.glb",
+   "w": 1.5,
+   "h": 3.196,
+   "d": 0.312,
+   "minY": 0.531
+  }
+ ],
+ "fence": [
+  {
+   "file": "hexagon/fence_wood_straight.gltf",
+   "w": 0.1,
+   "h": 0.55,
+   "d": 1.155,
+   "minY": -0.05
+  },
+  {
+   "file": "halloween/fence.gltf",
+   "w": 4,
+   "h": 2.2,
+   "d": 0.5,
+   "minY": 0
+  }
+ ],
+ "campfire": [
+  {
+   "file": "quaternius/bonfire_a.glb",
+   "w": 0.407,
+   "h": 0.112,
+   "d": 0.362,
+   "minY": -0.033
+  }
+ ],
+ "cart": [
+  {
+   "file": "quaternius/cart.glb",
+   "w": 0.462,
+   "h": 0.796,
+   "d": 0.927,
+   "minY": -0.001
+  },
+  {
+   "file": "hexagon/wheelbarrow.gltf",
+   "w": 0.238,
+   "h": 0.188,
+   "d": 0.506,
+   "minY": 0
+  }
+ ],
+ "table": [
+  {
+   "file": "dungeon/table_long_broken.glb",
+   "w": 2.409,
+   "h": 1.266,
+   "d": 4.405,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/table_medium.glb",
+   "w": 2,
+   "h": 1,
+   "d": 2,
+   "minY": 0
+  }
+ ],
+ "wall": [
+  {
+   "file": "dungeon/wall.glb",
+   "w": 4,
+   "h": 4,
+   "d": 1,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/wall_broken.glb",
+   "w": 4,
+   "h": 4,
+   "d": 1,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/wall_half.glb",
+   "w": 2,
+   "h": 4,
+   "d": 1,
+   "minY": 0
+  }
+ ],
+ "pillar": [
+  {
+   "file": "halloween/pillar.gltf",
+   "w": 1,
+   "h": 4.4,
+   "d": 1,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/column.glb",
+   "w": 0.7,
+   "h": 1.4,
+   "d": 0.7,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/pillar.glb",
+   "w": 1.5,
+   "h": 4,
+   "d": 1.5,
+   "minY": 0
+  }
+ ],
+ "arch": [
+  {
+   "file": "halloween/arch.gltf",
+   "w": 4.218,
+   "h": 4.414,
+   "d": 0.77,
+   "minY": 0
+  }
+ ],
+ "rubble": [
+  {
+   "file": "dungeon/rubble_half.glb",
+   "w": 4,
+   "h": 3.5,
+   "d": 3,
+   "minY": 0
+  },
+  {
+   "file": "dungeon/rubble_large.glb",
+   "w": 8.129,
+   "h": 3.496,
+   "d": 3.183,
+   "minY": 0
+  }
+ ],
+ "tower": [
+  {
+   "file": "hexagon/building_tower_a_blue.gltf",
+   "w": 0.993,
+   "h": 2.192,
+   "d": 1.153,
+   "minY": 0
+  }
+ ],
+ "gravestone": [
+  {
+   "file": "halloween/gravestone.gltf",
+   "w": 1.4,
+   "h": 1.6,
+   "d": 0.4,
+   "minY": 0
+  },
+  {
+   "file": "halloween/shrine.gltf",
+   "w": 1.099,
+   "h": 2.4,
+   "d": 1.099,
+   "minY": 0
+  }
+ ],
+ "plank": [
+  {
+   "file": "dungeon/floor_wood_large.glb",
+   "w": 4,
+   "h": 0.15,
+   "d": 4,
+   "minY": -0.1
+  },
+  {
+   "file": "dungeon/floor_wood_small.glb",
+   "w": 2,
+   "h": 0.15,
+   "d": 2,
+   "minY": -0.1
+  }
+ ]
+}

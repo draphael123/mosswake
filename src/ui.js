@@ -12,8 +12,8 @@ export function createUI(root, onSound) {
       <div class="spacer"></div>
       <div class="stat" data-k="time"></div>
       <div class="stat stones" data-k="stones"></div>
-      <div class="stat">✦ <b data-k="motes">0</b></div>
-      <div class="stat">♥ <b data-k="lives">3</b></div>
+      <div class="stat"><i class="ic mote"></i><b data-k="motes">0</b></div>
+      <div class="stat"><i class="ic heart"></i><b data-k="lives">3</b></div>
     </div>
     <div id="bonus" class="hidden"></div>
     <div id="boss" class="hidden"></div>
@@ -79,44 +79,56 @@ export function createUI(root, onSound) {
   // An inked map: a road of lanterns through the trees. Lit lanterns are levels
   // finished; the party stands at the selected one.
   let mapDef = null, mapClick = null;
+  // The map is drawn as an inked chart on old paper: each stop has its own little picture.
+  const ICONS = [
+    '<path d="M0 -22 L14 2 H5 L16 16 H-16 L-5 2 H-14 Z M-3 16 h6 v8 h-6 z"/>',                                   // forest: a fir
+    '<path d="M0 -20 L20 18 H6 L0 2 L-6 18 H-20 Z M0 -20 v-8 h9 l-3 4 l3 4 h-9"/>',                              // camp: a tent with a pennant
+    '<path d="M-7 22 V2 C-22 2 -24 -18 -8 -20 C-4 -30 12 -28 12 -18 C26 -16 22 2 7 2 V22 Z"/><circle cx="0" cy="12" r="4" fill="#2a1c10"/>',   // the hollow oak
+    '<path d="M-16 20 C-14 -6 -12 -14 -10 -22 M-4 20 C-3 0 -1 -14 2 -24 M8 20 C9 2 12 -8 15 -18" fill="none" stroke-width="4" stroke-linecap="round"/><ellipse cx="-10" cy="-20" rx="3" ry="6"/><ellipse cx="2" cy="-22" rx="3" ry="6"/><ellipse cx="15" cy="-16" rx="3" ry="6"/>',  // reeds
+    '<path d="M-14 22 V-10 h-4 v-10 h6 v5 h5 v-5 h6 v5 h5 v-5 h6 v10 h-4 V22 Z"/><path d="M-4 22 v-10 a4 4 0 0 1 8 0 v10 z" fill="#2a1c10"/>',  // the keep
+  ];
   function drawMap() {
     const d = mapDef, r = rng(77), W = 1600, H = 900;
     const pts = d.nodes.map((n) => [n.x, n.y]);
     let road = `M ${pts[0][0] - 190} ${pts[0][1] + 60} Q ${pts[0][0] - 80} ${pts[0][1] + 40} ${pts[0][0]} ${pts[0][1]}`;
     for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; road += ` C ${ax + 110} ${ay - 70}, ${bx - 120} ${by + 80}, ${bx} ${by}`; }
-    const nearRoad = (x, y) => pts.some(([px, py], i) => { const q = pts[i + 1] || [px, py]; for (let t = 0; t <= 1; t += 0.2) if (Math.hypot(x - (px + (q[0] - px) * t), y - (py + (q[1] - py) * t)) < 85) return true; return false; });
-    let trees = '';
-    for (let i = 0; i < 260; i++) {
-      const x = r() * W, y = 70 + r() * (H - 110), s = 14 + r() * 22;
-      if (nearRoad(x, y)) continue;
-      const g = 40 + Math.floor(r() * 50);
-      trees += `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)})" opacity="${(0.5 + (y / H) * 0.5).toFixed(2)}"><rect x="-2" y="${(s * 0.3).toFixed(0)}" width="4" height="${(s * 0.7).toFixed(0)}" fill="#2a1d14"/><circle r="${s.toFixed(0)}" fill="rgb(${Math.floor(g * 0.45)},${g + 50},${Math.floor(g * 0.7)})"/><circle cx="${(-s * 0.3).toFixed(0)}" cy="${(-s * 0.3).toFixed(0)}" r="${(s * 0.5).toFixed(0)}" fill="rgba(190,230,150,0.18)"/></g>`;
+    const nearRoad = (x, y) => pts.some(([px, py], i) => { const q = pts[i + 1] || [px, py]; for (let k = 0; k <= 1; k += 0.2) if (Math.hypot(x - (px + (q[0] - px) * k), y - (py + (q[1] - py) * k)) < 95) return true; return false; });
+    let trees = '', hills = '';
+    for (let i = 0; i < 230; i++) {
+      const x = 40 + r() * (W - 80), y = 90 + r() * (H - 150), s = 9 + r() * 12;
+      if (nearRoad(x, y) || (x < 460 && y < 150)) continue;
+      trees += `<path transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(s / 14).toFixed(2)})" d="M0 -16 L10 2 H4 L12 14 H-12 L-4 2 H-10 Z" fill="${r() < 0.5 ? '#5f7a3c' : '#7a8f48'}" stroke="#3a2a18" stroke-width="1.6" opacity="${(0.55 + r() * 0.4).toFixed(2)}"/>`;
     }
+    for (let i = 0; i < 9; i++) { const x = 1050 + r() * 480, y = 80 + r() * 150, s = 40 + r() * 50; hills += `<path d="M${x - s} ${y + s * 0.6} L${x} ${y - s * 0.5} L${x + s} ${y + s * 0.6}" fill="#c9b384" stroke="#3a2a18" stroke-width="3" stroke-linejoin="round"/><path d="M${x - s * 0.25} ${y - s * 0.22} L${x} ${y - s * 0.5} L${x + s * 0.2} ${y - s * 0.2} L${x} ${y - s * 0.3} Z" fill="#f4ecd4"/>`; }
     const nodes = d.nodes.map((n, i) => {
       const lit = n.state === 'lit', open = n.state === 'open';
       return `<g class="node ${n.state}${i === d.at ? ' at' : ''}" data-i="${i}" transform="translate(${n.x} ${n.y})">
-        ${lit ? '<circle r="70" fill="url(#lamp)"/>' : ''}
-        <circle r="30" fill="${lit ? '#ffd76a' : open ? '#24443a' : '#18241f'}" stroke="${lit ? '#fff3c4' : open ? '#e2c26a' : '#4a5a52'}" stroke-width="5"/>
-        <path d="M -9 -12 h 18 l 4 22 h -26 z M -5 -18 h 10 v 6 h -10 z" fill="${lit ? '#7a4a10' : open ? '#e2c26a' : '#4a5a52'}"/>
-        <text y="66" text-anchor="middle">${n.name}</text>
+        ${lit ? '<circle r="78" fill="url(#lamp)"/>' : ''}
+        <circle r="40" fill="${lit ? '#ffd76a' : open ? '#f1e4bf' : '#b9a57a'}" stroke="#3a2a18" stroke-width="5"/>
+        <circle r="33" fill="none" stroke="#3a2a18" stroke-width="1.5" stroke-dasharray="3 5"/>
+        <g fill="${lit ? '#6a3d0c' : open ? '#3a2a18' : '#7d6c4c'}" stroke="${lit ? '#6a3d0c' : open ? '#3a2a18' : '#7d6c4c'}" stroke-width="0" transform="scale(0.95)">${ICONS[i % ICONS.length]}</g>
+        <text y="78" text-anchor="middle">${n.name}</text>
       </g>`;
     }).join('');
     const at = d.nodes[d.at];
     el.map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
       <defs>
-        <radialGradient id="land" cx="45%" cy="55%" r="75%"><stop offset="0" stop-color="#2f5a47"/><stop offset="0.6" stop-color="#17352b"/><stop offset="1" stop-color="#08130f"/></radialGradient>
-        <radialGradient id="lamp"><stop offset="0" stop-color="rgba(255,215,106,0.75)"/><stop offset="1" stop-color="rgba(255,215,106,0)"/></radialGradient>
+        <radialGradient id="paper" cx="50%" cy="48%" r="75%"><stop offset="0" stop-color="#f1e3bb"/><stop offset="0.62" stop-color="#dcc592"/><stop offset="1" stop-color="#8a6a3a"/></radialGradient>
+        <radialGradient id="lamp"><stop offset="0" stop-color="rgba(255,196,80,0.85)"/><stop offset="1" stop-color="rgba(255,196,80,0)"/></radialGradient>
+        <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.12  0 0 0 0.22 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
       </defs>
-      <rect width="${W}" height="${H}" fill="url(#land)"/>
-      <path d="M -20 250 C 300 330, 420 120, 760 210 S 1250 520, 1640 430" fill="none" stroke="#3f8f95" stroke-width="26" opacity="0.45" stroke-linecap="round"/>
-      <path d="M -20 250 C 300 330, 420 120, 760 210 S 1250 520, 1640 430" fill="none" stroke="#a8e6e0" stroke-width="3" opacity="0.35" stroke-dasharray="30 40"/>
-      ${trees}
-      <path d="${road}" fill="none" stroke="#0a1511" stroke-width="20" stroke-linecap="round" opacity="0.6"/>
-      <path d="${road}" fill="none" stroke="#c9a868" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 22"/>
+      <rect width="${W}" height="${H}" fill="url(#paper)"/>
+      <rect width="${W}" height="${H}" filter="url(#rough)"/>
+      <rect x="22" y="22" width="${W - 44}" height="${H - 44}" fill="none" stroke="#3a2a18" stroke-width="5"/><rect x="34" y="34" width="${W - 68}" height="${H - 68}" fill="none" stroke="#3a2a18" stroke-width="1.5"/>
+      <path d="M -20 250 C 300 330, 420 120, 760 210 S 1250 520, 1640 430" fill="none" stroke="#6f9aa0" stroke-width="24" opacity="0.7" stroke-linecap="round"/>
+      <path d="M -20 250 C 300 330, 420 120, 760 210 S 1250 520, 1640 430" fill="none" stroke="#3a2a18" stroke-width="1.5" opacity="0.5" stroke-dasharray="26 34"/>
+      ${hills}${trees}
+      <path d="${road}" fill="none" stroke="#3a2a18" stroke-width="7" stroke-linecap="round" stroke-dasharray="3 17"/>
       ${nodes}
-      <g class="party" transform="translate(${at.x} ${at.y - 44})">
-        <g class="bobA"><circle cx="-14" cy="-10" r="13" fill="#b9c5d6" stroke="#3c4657" stroke-width="3"/><rect x="-24" y="-13" width="16" height="5" fill="#14171d"/><path d="M -14 -23 l -12 -12 l 14 4 z" fill="#c8452f"/></g>
-        <g class="bobB"><circle cx="15" cy="-8" r="11" fill="#f0c9a0"/><path d="M 0 -14 h 30 l -8 -4 l -4 -24 l -10 22 z" fill="#333789" stroke="#e3bb4e" stroke-width="2"/></g>
+      <g transform="translate(1490 760)" fill="none" stroke="#3a2a18" stroke-width="3"><circle r="46"/><circle r="38" stroke-width="1"/><path d="M0 -58 L10 0 L0 58 L-10 0 Z" fill="#b8402f"/><path d="M-58 0 L0 -9 L58 0 L0 9 Z" fill="#f1e4bf"/><text y="-64" text-anchor="middle" font-size="26" fill="#3a2a18" stroke="none" font-family="Georgia, serif">N</text></g>
+      <g class="party" transform="translate(${at.x} ${at.y - 56})">
+        <g class="bobA"><circle cx="-14" cy="-10" r="13" fill="#b9c5d6" stroke="#2a2a30" stroke-width="3"/><rect x="-24" y="-13" width="16" height="5" fill="#14171d"/><path d="M -14 -23 l -12 -12 l 14 4 z" fill="#c8452f"/></g>
+        <g class="bobB"><circle cx="15" cy="-8" r="11" fill="#f0c9a0" stroke="#2a2a30" stroke-width="2"/><path d="M 0 -14 h 30 l -8 -4 l -4 -24 l -10 22 z" fill="#333789" stroke="#e3bb4e" stroke-width="2"/></g>
       </g>
     </svg>
     <div class="maphead"><b>The Mosswake</b><span>${d.percent}% of the forest relit</span></div>

@@ -7,6 +7,7 @@ import { createInput, ACTIONS, ACTION_LABELS, DEFAULT_KEYS, DEFAULT_PAD, keyName
 import { createAudio } from './audio.js';
 import { createUI } from './ui.js';
 import { loadRigs, rigInfo } from './rigs.js';
+import { loadProps } from './props.js';
 
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 const NAMES = { knight: 'Sir Corwin', mage: 'Tansy' };
@@ -56,6 +57,7 @@ const applyDisplay = () => {
 };
 applyDisplay();
 loadRigs();
+loadProps(() => view.setLevel(level));       // rebuild the scenery once the models are in
 
 // A run starts knowing which moonstones were already found on earlier runs.
 function newSim() {

@@ -86,7 +86,7 @@ export function buildCamp() {
     id: 'camp', name: 'Bandit Camp', music: 'camp',
     regions: [{ x0: -20, x1: 130, kind: 'dusk' }, { x0: 130, x1: 400, kind: 'ember' }],
     dress: [{ x0: -20, x1: 300, kind: 'camp' }, { x0: 178, x1: 236, kind: 'hills' }],
-    look: { canopy: false, trunks: 0.3, shafts: false, sky: ['#ffd9a0', '#e8824a', '#6a3a58', '#1c1630'], moss: 0xc2b674, earth: 0xb09070 },
+    look: { sun: [-24, 11, 14], treeModel: 'pine', treeStep: 12, treeH: 8, canopy: false, trunks: 0.3, shafts: false, sky: ['#ffd9a0', '#e8824a', '#6a3a58', '#1c1630'], moss: 0xc2b674, earth: 0xb09070 },
     hints: [[0, 11, 'The camp is lit and watched. Mind the spikes'], [39, 47, 'Goblin rogues crouch, then spring. Jump as they come'], [56.5, 60, 'Wait for the hoist, then step on'],
       [97, 100, 'This hoist goes up. Ride it to the top'], [205, 209, 'Cook-fires flare on a beat. Cross between flares']],
   }, x1, 12);
@@ -120,7 +120,7 @@ export function buildOak() {
     id: 'oak', name: 'The Hollow Oak', music: 'oak',
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
     dress: [{ x0: -20, x1: 320, kind: 'grove' }],
-    look: { canopy: true, trunks: 1.7, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
+    look: { sun: [-5, 30, 12], treeStep: 8, treeH: 5, canopy: true, trunks: 1.7, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
     hints: [[43, 47.5, 'Old bark gives way a moment after you land. Keep moving'], [70, 75, 'Spiders drop on a thread. Slip under as they climb, or bounce on their backs']],
   }, x1, 30);
 }
@@ -153,7 +153,7 @@ export function buildReach() {
     id: 'reach', name: 'Withered Reach', music: 'reach',
     regions: [{ x0: -20, x1: 150, kind: 'marsh' }, { x0: 150, x1: 400, kind: 'mire' }],
     dress: [{ x0: -20, x1: 330, kind: 'marsh' }],
-    look: { canopy: false, trunks: 0.25, shafts: false, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658 },
+    look: { sun: [12, 20, 18], treeModel: null, canopy: false, trunks: 0.25, shafts: false, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658 },
     hints: [[19, 25.5, 'The wind is at your back here. Jump and let it carry you'], [84, 90, 'Now it blows against you. Take the short hops'],
       [48, 51.5, 'Lily pads sink a moment after you land'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
   }, x1, 12);
@@ -186,7 +186,7 @@ export function buildKeep() {
     id: 'keep', name: 'Lantern Keep', music: 'keep',
     regions: [{ x0: -20, x1: 130, kind: 'keep' }, { x0: 130, x1: 400, kind: 'keepDeep' }],
     dress: [{ x0: -20, x1: 320, kind: 'ruins' }, { x0: -20, x1: 320, kind: 'keep' }],
-    look: { canopy: false, trunks: 0.2, shafts: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a94a0, earth: 0x70727c },
+    look: { sun: [16, 22, 9], treeModel: 'pine', treeStep: 18, treeH: 9, canopy: false, trunks: 0.2, shafts: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a94a0, earth: 0x70727c },
     hints: [[25, 30, 'A goblin knight\'s shield stops everything from the front. Land on his helm, or get behind him'], [37, 41, 'The keep\'s fires flare on a beat']],
   }, x1, 16);
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as M from './models.js';
 import { view as rules, HEROES } from './sim.js';
 import { hasRig, spawnRig } from './rigs.js';
+import { propsReady, propCats } from './props.js';
 
 // Which enemies have an authored, rigged model to use in place of the built-in one.
 const RIG_FOR = {
@@ -135,12 +136,33 @@ export function createView(canvas) {
     };
   })();
 
-  const hemi = new THREE.HemisphereLight(0xb4ead6, 0x3a2e1e, 1.7); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0xb4ead6, 0x3a2e1e, 1.25); scene.add(hemi);
+  // Light from the sky itself: every surface picks up the level's sky colours, so shade is never flat.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let envRT = null;
+  function setEnvironment(sk) {
+    const sc = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 24, 16), pos = geo.attributes.position, col = [];
+    const top = new THREE.Color(sk[0]), mid = new THREE.Color(sk[1]), low = new THREE.Color(sk[3]), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / 10; c.copy(mid).lerp(y > 0 ? top : low, Math.min(1, Math.abs(y) * 1.4)); col.push(c.r, c.g, c.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    sc.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    if (envRT) envRT.dispose();
+    envRT = pmrem.fromScene(sc, 0.04); scene.environment = envRT.texture; scene.environmentIntensity = 0.7;
+    geo.dispose();
+  }
+  // A soft light from the lens side so faces are never in full shadow.
+  const fill = new THREE.DirectionalLight(0xffeedd, 0.55); fill.position.set(3, 5, 20); scene.add(fill);
+  // Soft dark pools under everything that stands on the ground.
+  const blobs = [];
+  for (let i = 0; i < 44; i++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: M.haloTexture(), color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false })); q.rotation.x = -Math.PI / 2; q.visible = false; q.renderOrder = 2; scene.add(q); blobs.push(q); }
+  const shadeC = document.createElement('canvas'); shadeC.width = 4; shadeC.height = 128;
+  { const x = shadeC.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.12, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.72)'); x.fillStyle = g; x.fillRect(0, 0, 4, 128); }
+  const shadeMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadeC), transparent: true, depthWrite: false });
   const sun = new THREE.DirectionalLight(0xffe2ac, 3.3);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 1, far: 90 });
   scene.add(sun, sun.target);
-  const rim = new THREE.DirectionalLight(0x8fdcff, 1.5); rim.position.set(6, 5, -10); scene.add(rim);
+  const rim = new THREE.DirectionalLight(0x8fdcff, 2.3); rim.position.set(6, 5, -10); scene.add(rim);
   // A soft warm pool that travels with the heroes so they never sink into the gloom.
   const heroLight = new THREE.PointLight(0xffe6bf, 7, 9, 1.7); scene.add(heroLight);
 
@@ -235,6 +257,18 @@ export function createView(canvas) {
     if (world) { scene.remove(world); world.traverse((o) => { if (o.geometry && !Object.values(M.geo).includes(o.geometry)) o.geometry.dispose(); }); }
     level = L; world = new THREE.Group(); scene.add(world);
     const r = rng(20261123), look = L.look || {}, dens = look.trunks ?? 1;
+    // Modelled scenery, drawn with instancing: put(category, x, groundY, z, height, turn).
+    const P = options.rigs && propsReady() ? propCats() : null, sets = new Map();
+    const m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3();
+    const put = (cat, x, y, z, height, turn = r() * 6.283) => {
+      const list = P && P[cat]; if (!list || !list.length || y === null || y === undefined) return false;
+      const e = list[Math.floor(r() * list.length) % list.length], sc = height / e.h;
+      let set = sets.get(e);
+      if (!set) { set = e.meshes.map((m) => { const im = new THREE.InstancedMesh(m.geometry, m.material, 320); im.count = 0; im.frustumCulled = false; im.castShadow = cat === 'tree' || cat === 'pine' || cat === 'tent' || cat === 'pillar'; im.receiveShadow = true; world.add(im); return { im, local: m.matrix }; }); sets.set(e, set); }
+      m4.compose(v4.set(x, y - e.minY * sc, z), q4.setFromEuler(e4.set(0, turn, 0)), v5.set(sc, sc, sc));
+      for (const m of set) if (m.im.count < 320) { m.im.setMatrixAt(m.im.count++, m5.multiplyMatrices(m4, m.local)); m.im.instanceMatrix.needsUpdate = true; }
+      return true;
+    };
     mats.moss.color.setHex(look.moss ?? 0xffffff); mats.earth.color.setHex(look.earth ?? 0xffffff);
     const flareB = new Batch(world, M.geo.cone, mats.bark, 600), rootB = new Batch(world, M.geo.cone, mats.bark, 4200), mossB = new Batch(world, M.geo.ico, mats.leafDark, 2400), mossL = new Batch(world, M.geo.ico, mats.leafLight, 1200);
     const rootsAt = (x, base, z, rad) => {
@@ -272,6 +306,9 @@ export function createView(canvas) {
       const body = new THREE.Mesh(tiledBox(w, h, 74, 5), wall ? mats.bark : mats.earth);
       body.position.set(g.x0 + w / 2, g.y0 + h / 2, -33); body.receiveShadow = true; world.add(body);
       if (wall) continue;
+      const lip = new THREE.Mesh(M.geo.cyl, mats.moss); lip.scale.set(0.3, w + 0.3, 0.3); lip.rotation.z = Math.PI / 2; lip.position.set(g.x0 + w / 2, g.y1 - 0.3, 4.15); lip.receiveShadow = true; world.add(lip);
+      for (const ex of [g.x0 - 0.12, g.x1 + 0.12]) { const side = new THREE.Mesh(M.geo.cyl, mats.moss); side.scale.set(0.3, 74.2, 0.3); side.rotation.x = Math.PI / 2; side.position.set(ex, g.y1 - 0.3, -33); side.receiveShadow = true; world.add(side); }
+      { const sh = Math.min(h, 18), shade = new THREE.Mesh(new THREE.PlaneGeometry(w, sh), shadeMat); shade.position.set(g.x0 + w / 2, g.y1 - sh / 2, 4.012); world.add(shade); }
       const cap = new THREE.Mesh(tiledBox(w + 0.36, 0.55, 74.4, 4), mats.moss);
       cap.position.set(g.x0 + w / 2, g.y1 - 0.26, -33); cap.receiveShadow = true; world.add(cap);
     }
@@ -318,6 +355,7 @@ export function createView(canvas) {
     const capA = new Batch(world, M.geo.dome, M.glowing(0x58e0c0, 0.9), 110), capB = new Batch(world, M.geo.dome, M.glowing(0xffa64a, 0.8), 110);
     for (const g of grounds) {
       const w = g.x1 - g.x0; if (g.wall || w < 2) continue;
+      if (P && P.rock) rock.add = (x, y, z, sx) => put('rock', x, y - sx * 0.3, z, sx * 1.7);
       for (let i = 0, n = Math.round(w * 5.5); i < n; i++) {
         const x = g.x0 + 0.3 + r() * (w - 0.6), front = r() < 0.2, z = front ? 1.5 + r() * 2.2 : -1.3 - Math.pow(r(), 1.6) * 20, k = r();
         if (k < 0.62) { const h = (front ? 0.2 : 0.3) + r() * 0.45; grass.add(x, g.y1 + h / 2, z, 0.05, h, 0.05, (r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5); }
@@ -329,8 +367,12 @@ export function createView(canvas) {
 
     // The cut face of the ground toward the lens: stones and roots, so it is not a plain brown band.
     const faceRock = new Batch(world, M.geo.ico, mats.rock, 900), faceRoot = new Batch(world, M.geo.cyl, mats.bark, 500);
+    const droopMat = sway(new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6fae4a).multiply(new THREE.Color(look.moss ?? 0xffffff)), roughness: 0.9 }), 0.05);
+    const droop = new Batch(world, M.geo.cone, droopMat, 6000), drip = new Batch(world, M.geo.ico, mats.moss, 1800);
     for (const g of grounds) {
       if (g.wall) continue;
+      for (let x = g.x0; x < g.x1; x += 0.34 + r() * 0.3) droop.add(x, g.y1 - 0.28 - r() * 0.25, 4.42 + r() * 0.08, 0.05, 0.4 + r() * 0.6, 0.05, Math.PI - 0.2, 0, (r() - 0.5) * 0.5);
+      for (let x = g.x0 + 0.4; x < g.x1 - 0.2; x += 0.6 + r() * 0.9) { const s = 0.28 + r() * 0.5; drip.add(x, g.y1 - 0.42 - s * 0.45, 4.1, s, s * (0.7 + r() * 0.9), 0.14); }
       for (let x = g.x0 + 0.3; x < g.x1 - 0.3; x += 0.5 + r() * 0.9) {
         const y = g.y1 - 0.9 - Math.pow(r(), 1.5) * 6, s = 0.12 + r() * 0.3;
         if (y < g.y0 + 0.3) continue;
@@ -342,6 +384,7 @@ export function createView(canvas) {
     const hang = new Batch(world, M.geo.cone, mats.leafDark, 500);
     for (const g of grounds) {
       const w = g.x1 - g.x0; if (g.wall || w < 2) continue;
+      if (P && P.bush) bush.add = bushB.add = (x, y, z, sx) => put('bush', x, y - (sx / 1.25) * 0.38, z, (sx / 1.25) * 2.1);
       for (let i = 0, n = Math.round(w * 1.1); i < n; i++) {
         const x = g.x0 + 0.4 + r() * (w - 0.8), k = r();
         if (k < 0.4) { const z = -4.5 - Math.pow(r(), 1.4) * 16, s = 0.45 + r() * 0.75; (r() < 0.6 ? bush : bushB).add(x, g.y1 + s * 0.38, z, s * 1.25, s * 0.75, s, r() * 3, r() * 3, 0); }
@@ -365,6 +408,46 @@ export function createView(canvas) {
     const stone = M.material(0x7d8479, { roughness: 1 }), stoneDark = M.material(0x5c6259, { roughness: 1 }), canvas = M.material(0xb9a67c, { roughness: 1 }), red = M.material(0x8a2a22, { side: THREE.DoubleSide }), wood = M.material(0x5a3d26, { roughness: 1 });
     const autumnA = new Batch(world, M.geo.ico, new THREE.MeshStandardMaterial({ color: 0xb8621c, roughness: 0.9, emissive: 0x3a1804, emissiveIntensity: 0.5 }), 260), autumnB = new Batch(world, M.geo.ico, new THREE.MeshStandardMaterial({ color: 0xd9962a, roughness: 0.9 }), 200);
     const litter = new Batch(world, M.geo.low, M.material(0xc9742a), 500);
+    const glowAt = (x, y, z, c, size) => M.halo(world, c, size, 0.5, [x, y, z]);
+    // Where a stretch can be dressed with models it is, and the built-in shapes are skipped.
+    const dressModels = (reg, spots) => {
+      const k = reg.kind;
+      if (k === 'camp') {
+        spots(7.5, (x, y) => { const z = -4.5 - r() * 5; put('tent', x, y, z, 3 + r() * 0.8, (r() - 0.5) * 0.8); put('banner', x + 2.6, y, z + 0.8, 3.2, 0); });
+        spots(3.2, (x, y) => put(r() < 0.5 ? 'crate' : 'barrel', x, y, -2.6 - r() * 4, 0.75 + r() * 0.35));
+        spots(7, (x, y) => { const z = -2.5 - r() * 1.5; put('torch', x, y, z, 2.1, 0); glowAt(x, y + 2.0, z + 0.3, 0xff9a3a, 3.4); });
+        spots(11, (x, y) => put('fence', x, y, -7.6, 1.7, 0));
+        spots(36, (x, y) => { put('cart', x, y, -6, 1.9); put('table', x + 5, y, -4.6, 1.1); });
+        spots(24, (x, y) => { put('campfire', x + 3, y, -3.6, 0.8); glowAt(x + 3, y + 0.7, -3.3, 0xff8a3a, 4.5); });
+        return true;
+      }
+      if (k === 'ruins') {
+        spots(6, (x, y) => put('pillar', x, y, -3 - r() * 6, 3 + r() * 3.5));
+        spots(24, (x, y) => put('arch', x, y, -6.5, 5.5, 0));
+        spots(15, (x, y) => put('wall', x, y, -9, 5, 0));
+        spots(3.5, (x, y) => put('rubble', x, y, -1.8 - r() * 7, 0.5 + r() * 0.5));
+        spots(11, (x, y) => put('gravestone', x, y, -2.6 - r() * 3, 1.2 + r() * 0.5, (r() - 0.5) * 0.6));
+        return true;
+      }
+      if (k === 'keep') {
+        for (let x = reg.x0; x < reg.x1; x += 9) { const y = topAt(x + 4.5) ?? topAt(x); if (y === null || y === undefined) continue; put('wall', x + 4.5, y - 1, -8.6, 9.4, 0); if (r() < 0.6) put('banner', x + 4.5, y + 3.2, -7.2, 3.4, 0); }
+        spots(46, (x, y) => put('tower', x + 8, y - 1, -13, 17, 0));
+        spots(8, (x, y) => { const z = -2.6 - r() * 2; put('torch', x, y, z, 2.2, 0); glowAt(x, y + 2.1, z + 0.3, 0xff9a3a, 3.6); });
+        spots(9, (x, y) => put(r() < 0.5 ? 'barrel' : 'crate', x, y, -3 - r() * 3, 0.8 + r() * 0.3));
+        return true;
+      }
+      if (k === 'marsh') {
+        spots(5, (x, y) => put('deadTree', x, y - 0.2, -3 - r() * 13, 5 + r() * 6));
+        spots(1.6, (x, y) => put('grass', x, y, r() < 0.2 ? 1.6 + r() * 2 : -1.4 - r() * 8, 0.7 + r() * 0.9));
+        spots(13, (x, y) => put('gravestone', x, y, -2.6 - r() * 4, 1.1 + r() * 0.4, (r() - 0.5)));
+        const pool = new THREE.MeshBasicMaterial({ color: 0x6fd8c0, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+        spots(9, (x, y) => { const z = -3 - r() * 8, s = 1.5 + r() * 2.5; prop(M.geo.cyl, pool, x, y + 0.04, z, s, 0.02, s * 0.6, 0, 0, 0, false); M.halo(world, 0x6fd8c0, s * 3, 0.16, [x, y + 0.6, z]); });
+        return true;
+      }
+      if (k === 'hills') { spots(3.4, (x, y) => put('rock', x, y, -2.8 - r() * 12, 0.8 + r() * 2)); spots(14, (x, y) => put('log', x, y, -3 - r() * 4, 0.7)); return true; }
+      if (k === 'grove' || k === 'glade' || k === 'autumn') { spots(17, (x, y) => put('log', x, y, -3 - r() * 5, 0.75)); spots(5, (x, y) => put('mushroom', x, y, r() < 0.2 ? 1.6 + r() * 2 : -1.6 - r() * 6, 0.45 + r() * 0.6)); }
+      return false;
+    };
     for (const reg of L.dress || L.regions || []) {
       const spots = (step, fn) => { for (let x = reg.x0 + 1; x < reg.x1 - 1; x += step * (0.7 + r() * 0.6)) { const y = topAt(x); if (y !== null) fn(x, y); } };
       if (reg.kind === 'glade' || reg.kind === 'hills' || reg.kind === 'autumn') {   // tall glowing blooms and coloured toadstools
@@ -382,6 +465,7 @@ export function createView(canvas) {
           }
         });
       }
+      if (P && dressModels(reg, spots)) continue;
       if (reg.kind === 'grove') {        // giant lantern-capped mushrooms
         spots(4.2, (x, y) => {
           const h = 2 + r() * 5, rad = 1 + r() * 1.7, z = -3.2 - r() * 9, hue = look.hues ? look.hues[Math.floor(r() * look.hues.length)] : r() < 0.6 ? 0x4fe3d0 : 0xa88bff;
@@ -446,6 +530,12 @@ export function createView(canvas) {
       }
     }
 
+    // Modelled trees stand between the path and the giants behind it.
+    if (P) {
+      const kind = look.treeModel === undefined ? (look.canopy === false ? null : 'tree') : look.treeModel;
+      if (kind) for (const z of Object.values(L.zones)) for (let x = z.x0 - 4; x < z.x1 + 10; x += (look.treeStep || 6.5) * (0.7 + r() * 0.6)) put(kind, x, topAt(x), -3.6 - r() * 9, (look.treeH || 6.5) * (0.75 + r() * 0.6));
+    }
+
     // The forest itself: three depths of giant trunks under a closed canopy.
     const zones = Object.values(L.zones);
     const tNear = new Batch(world, trunkGeo, mats.bark, 200), tFar = new Batch(world, trunkGeo, mats.barkFar, 300);
@@ -474,6 +564,7 @@ export function createView(canvas) {
     const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256;
     const sx = skyC.getContext('2d'), sg = sx.createLinearGradient(0, 0, 0, 256);
     const sk = look.sky || ['#f4f1bd', '#8fc7a0', '#2c6557', '#0c1f1c'];
+    setEnvironment(sk);
     sg.addColorStop(0, sk[0]); sg.addColorStop(0.3, sk[1]); sg.addColorStop(0.62, sk[2]); sg.addColorStop(1, sk[3]);
     sx.fillStyle = sg; sx.fillRect(0, 0, 4, 256);
     const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
@@ -689,17 +780,21 @@ export function createView(canvas) {
   }
   // The five chiefs: the same goblin grown large, each with his own colour, headgear and weapon.
   const CHIEFS = {
-    toll: { H: 2.45, wide: 1.05, tint: [0.78, 1.15, 0.74], glow: 0x1c4212 },
-    skrag: { H: 2.4, wide: 1.28, tint: [1.05, 1.0, 0.5], glow: 0x33300c },
-    grub: { H: 2.75, wide: 0.86, tint: [0.45, 0.85, 0.5], glow: 0x0c2a14 },
-    mire: { H: 2.4, wide: 0.95, tint: [0.72, 0.7, 1.15], glow: 0x1a1640 },
-    king: { H: 3.0, wide: 1.1, tint: [1.15, 0.78, 0.55], glow: 0x3a1608 },
+    toll: { H: 2.45, wide: 1.05, tint: [0.78, 1.15, 0.74], glow: 0x1c4212, mul: [1, 1, 1], club: 0x8a929c },
+    skrag: { H: 2.4, wide: 1.28, tint: [1.05, 1.0, 0.5], glow: 0x33300c, mul: [1.35, 1.15, 0.55], club: 0xd8dde4 },
+    grub: { H: 2.75, wide: 0.86, tint: [0.45, 0.85, 0.5], glow: 0x0c2a14, mul: [0.55, 0.85, 0.75], club: 0x5a3b22 },
+    mire: { H: 2.4, wide: 0.95, tint: [0.72, 0.7, 1.15], glow: 0x1a1640, mul: [0.8, 0.72, 1.4], club: 0xb07aff },
+    king: { H: 3.0, wide: 1.1, tint: [1.15, 0.78, 0.55], glow: 0x3a1608, mul: [1.4, 0.75, 0.65], club: 0xe3bb4e },
   };
   function makeBossRig(look) {
-    const c = CHIEFS[look] || CHIEFS.toll, H = c.H, rig = spawnRig('goblin', { height: H, tint: c.tint, glow: c.glow });
+    const c = CHIEFS[look] || CHIEFS.toll, orc = hasRig('chief'), H = orc ? c.H * 1.08 : c.H;
+    const rig = orc ? spawnRig('chief', { height: H, mul: c.mul }) : spawnRig('goblin', { height: H, tint: c.tint, glow: c.glow });
+    if (orc) rig.tintPart(/Weapon/, c.club);
     const gold = M.material(0xe3bb4e, { metalness: 0.8, roughness: 0.3 }), wood = M.material(0x5a3b22, { roughness: 1 });
-    const on = (bone, mesh, x, y, z) => rig.attach(bone, mesh, [x * H, y * H, z * H]);
-    dressGoblin(rig, 'chief', {}, H);
+    // Headgear was sized for the goblin's head; on the orc it is fitted to where his head bone is.
+    const hp = orc ? rig.bonePos('Head') : null, lift = hp ? hp.y / H + 0.1 - 0.77 : 0, big = orc ? 1.25 : 1;
+    const on = (bone, mesh, x, y, z) => { if (bone === 'Head') mesh.scale.multiplyScalar(big); return rig.attach(orc && bone === 'Body' ? 'Torso' : bone, mesh, [x * H * (bone === 'Head' ? big : 1), (y + (bone === 'Head' ? lift + (y - 0.77) * (big - 1) : 0)) * H, z * H * (bone === 'Head' ? big : 1)]); };
+    if (!orc) dressGoblin(rig, 'chief', {}, H);
     const weapon = new THREE.Group(), w = (mesh, x, y, z) => { mesh.position.set(x * H, y * H, z * H); weapon.add(mesh); return mesh; };
     w(bit(M.geo.cyl, wood, 0.022 * H, (look === 'mire' ? 0.82 : 0.62) * H, 0.022 * H), 0, look === 'mire' ? 0.36 : 0.28, 0);
     if (look === 'skrag') {                 // a cooking pot for a helm, an apron, a cleaver
@@ -724,17 +819,19 @@ export function createView(canvas) {
       w(bit(M.geo.box, metal, (king ? 0.3 : 0.26) * H, (king ? 0.2 : 0.17) * H, (king ? 0.2 : 0.17) * H), 0, 0.6, 0);
       for (const z of [0.09, -0.09]) w(bit(M.geo.box, M.glowing(king ? 0xff3a3a : 0xff8a3a, 2.2), 0.11 * H, 0.04 * H, 0.008 * H), 0, 0.6, king ? z * 1.15 : z);
     }
-    weapon.position.set(0.12 * H, 0.5 * H, 0.2 * H); rig.root.add(weapon);
+    weapon.position.set(0.12 * H, 0.5 * H, 0.2 * H); if (!orc) rig.root.add(weapon);
     rig.root.scale.set(c.wide, 1, c.wide);
-    return { rig, weapon, ang: 0.5, lean: 0, last: '' };
+    return { rig, weapon, orc, ang: 0.5, lean: 0, last: '' };
   }
   const CHIEF_CLIP = { wait: 'idle', roar: 'attack', stalk: 'walk', windup: 'idle', slam: 'attack', lobUp: 'idle', lob: 'attack', chargeUp: 'idle', charge: 'run', leapUp: 'idle', leap: 'jump', summon: 'attack', dazed: 'dizzy', reel: 'hit', dying: 'death' };
   const CHIEF_ARM = { wait: 0.5, stalk: 0.5, roar: 0.1, summon: 0.1, windup: 1.15, slam: -1.75, lobUp: 0.7, lob: 0.5, chargeUp: -0.9, charge: -1.2, leapUp: 0.9, leap: 1.0, dazed: -2.3, reel: 0.9, dying: -2.4 };
   const CHIEF_LEAN = { windup: 0.22, slam: -0.28, chargeUp: -0.18, charge: -0.32, leapUp: -0.15, reel: 0.3, roar: 0.15 };
   function poseBossRig(q, b, time, dt) {
     const k = Math.min(1, dt * (b.state === 'slam' ? 26 : 10)), fresh = q.last !== b.state;
-    q.rig.play(CHIEF_CLIP[b.state] || 'idle', { speed: b.state === 'charge' ? 1.7 : b.state === 'stalk' ? 1.3 : b.state === 'leap' ? 0.4 : 1, restart: fresh });
+    const ORC = { roar: 'roar', windup: 'duck', lobUp: 'wave', lob: 'punch', chargeUp: 'duck', leapUp: 'duck', summon: 'wave' };
+    q.rig.play((q.orc && ORC[b.state]) || CHIEF_CLIP[b.state] || 'idle', { speed: b.state === 'charge' ? 1.7 : b.state === 'stalk' ? 1.3 : b.state === 'leap' ? 0.4 : 1, restart: fresh });
     q.last = b.state; q.rig.update(dt);
+    if (q.orc) { q.lean += (((b.state === 'charge' ? -0.2 : 0)) - q.lean) * k; q.rig.root.rotation.z = q.lean; return; }
     q.ang += ((CHIEF_ARM[b.state] ?? 0.5) - q.ang) * k; q.weapon.rotation.z = q.ang + (b.state === 'stalk' ? Math.sin(time * 6.5) * 0.08 : 0);
     q.lean += (((CHIEF_LEAN[b.state] || 0) + (b.state === 'dazed' ? Math.sin(time * 5) * 0.16 : 0)) - q.lean) * k; q.rig.root.rotation.z = q.lean;
     const crouch = b.state === 'chargeUp' || b.state === 'leapUp' || b.state === 'windup' ? 0.88 : 1;
@@ -1020,6 +1117,15 @@ export function createView(canvas) {
       q.sp.scale.set(0.34 * (0.25 + flap * 0.75), 0.26, 1); q.sp.material.rotation = Math.sin(time * 0.7 + q.ph) * 0.4;
     }
     updateParticles(dt);
+    { let bi = 0;
+      const blob = (x, y, rad, a) => { const q = blobs[bi++]; if (!q) return; q.visible = true; q.position.set(x, y + 0.04, 0.1); q.scale.set(rad, rad * 0.6, 1); q.material.opacity = a; };
+      if (s.mode !== 'dead') { if (p.ground) cam.gy = py; const gy = Math.min(cam.gy ?? py, py); blob(px, gy, 0.8, 0.5 * Math.max(0.2, 1 - (py - gy) / 6)); }
+      if (s.partner && follow.root.visible && s.mode !== 'dead') blob(follow.root.position.x, s.f.ground ? follow.root.position.y : Math.min(cam.gy ?? s.f.y, follow.root.position.y), 0.7, 0.4);
+      for (const e of s.enemies) if (e.alive && e.type !== 'glider' && e.type !== 'spider') blob(e.x, e.type === 'frog' ? e.baseY : e.y, e.w * 0.75, 0.42);
+      if (s.boss && s.boss.alive && s.zone === 'main') blob(s.boss.x, L.boss.y, 1.6, 0.5);
+      for (const it of s.items) if (it.state === 'rest') blob(it.x, it.y, 0.6, 0.4);
+      for (; bi < blobs.length; bi++) blobs[bi].visible = false;
+    }
 
     // Camera: lead the hero a little, stay inside the zone, never jerk. Push in for the dance.
     const fight = s.boss && s.boss.active && s.boss.alive;
@@ -1043,7 +1149,8 @@ export function createView(canvas) {
     const sh = options.shake ? cam.shake * cam.shake * 4 : 0, shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
     camera.position.set(cam.x + shx, cam.y + 0.35 + shy, cam.z);
     camera.lookAt(cam.x + shx, cam.y + shy, 0);
-    sun.position.set(cam.x - 12, cam.y + 26, 18); sun.target.position.set(cam.x, cam.y, 0);
+    const so = (L.look && L.look.sun) || [-12, 26, 18];
+    sun.position.set(cam.x + so[0], cam.y + so[1], so[2]); sun.target.position.set(cam.x, cam.y, 0);
     heroLight.position.set(px, (done ? L.goal.y : py) + 1.8, 2.8);
     dyn.sky.position.set(cam.x, cam.y + 10, -120);
     if (dt > 0 && Math.random() < dt * 3) burst('drift', cam.x + (Math.random() - 0.5) * halfW * 2.4, cam.y + halfH * (0.2 + Math.random()), 1, { spread: 1, color: mood.drift.getHex() });

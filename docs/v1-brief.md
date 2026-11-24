@@ -146,3 +146,11 @@ Each level has one mechanic of its own, its own look and light, a new enemy, and
 - One palette: gold for rewards (motes are now gold), blue for magic, orange for danger. Menus use one storybook typeface.
 - **Follow-up fixes (11-24):** each boss now has his own build, headgear and weapon (Skrag: pot helm, apron, cleaver; Grubnash: leaf hood, thorned club; Mirefang: tall hood, bone charms, witch-light staff; the Bandit King: larger, jewelled crown, gilded hammer). Spiders and frogs use rigged Quaternius models (CC0); the drifter uses the rigged goblin under his canopy. `tools/level-test.mjs` also fights every boss (all fall to stomps; every attack state is reached). A careless-run probe led to two softenings: one crossbow goblin removed beside the Bandit Camp hoists, and the first goblin knight in Lantern Keep moved back from the top of the step.
 - **Rigged chiefs (11-24):** all five bosses are now the rigged goblin grown large, each with his own colour, proportions, headgear and weapon (`CHIEFS` and `makeBossRig` in `src/render.js`); the weapon is swung by code, the body uses the goblin's clips. Display > Characters > Simple still shows the hand-built bosses. A `macro` camera zoom exists for inspecting models: `mosswake.view.setOptions({ zoom: 'macro' })`.
+
+## De-prototyping pass (2026-11-24)
+
+- **Modelled scenery:** 63 CC0 props (KayKit and Quaternius) in `assets/models/props/`, listed by category in `props.json`, loaded by `src/props.js` and placed with instancing by `put()` in `src/render.js`: trees, rocks, bushes, tents, crates, torches, banners, walls, pillars, arches, towers, gravestones. Display > Characters > Simple falls back to the built-in shapes.
+- **Bosses** use a rigged orc (`assets/models/chief.glb`, Quaternius, CC0) tinted per chief, with each chief's headgear fitted to its head bone; the goblin-based chief remains the fallback.
+- **Lighting:** sky-coloured image-based light per level, a lens-side fill light, a stronger rim, a per-level sun direction, and soft contact shadows under every character and throwable.
+- **Ground:** rounded mossy lips, a shade gradient down each cut face, hanging grass and moss clumps along every edge.
+- **Interface:** framed double-rule panels, hero portrait icons, mote and heart icons, and a parchment world map with a picture per stop, mountains, a river and a compass.

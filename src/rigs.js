@@ -23,6 +23,10 @@ const RIGS = {
   },
   spider: { file: 'assets/models/spider.glb', height: 0.5, turn: Math.PI / 2, size: 2.0, base: 0, clips: { walk: /Walk/, idle: /Idle/, death: /Death/, attack: /Attack/ } },
   frog: { file: 'assets/models/frog.glb', height: 0.5, turn: Math.PI / 2, size: 1.43, base: -0.033, clips: { idle: /Idle/, hop: /Jump/, death: /Death/ } },
+  chief: {     // a heavy orc with a spiked club: the body of every mini-boss
+    file: 'assets/models/chief.glb', height: 3.0, turn: Math.PI / 2, size: 3.06, base: -0.01,
+    clips: { idle: /\|Idle$/, walk: /Walk$/, run: /Run$/, attack: /Weapon$/, punch: /Punch$/, hit: /HitReact$/, dizzy: /\|No$/, death: /Death$/, jump: /\|Jump$/, duck: /Duck$/, wave: /Wave$/, roar: /Yes$/ },
+  },
   knight: {
     file: 'assets/models/knight.glb', height: 1.62, turn: Math.PI / 2, size: 2.32, base: 0,
     clips: { ...HERO_CLIPS, attack: /^1H_Melee_Attack_Slice_Horizontal$/ },
@@ -34,7 +38,7 @@ const RIGS = {
     hide: /^(1H_Wand|Spellbook|Spellbook_open)$/, props: { weapon: /^2H_Staff$/ },
   },
 };
-const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'skid', 'hop', 'jump']);
+const ONCE = new Set(['dash', 'hit', 'death', 'attack', 'skid', 'hop', 'jump', 'punch']);
 
 const loaded = {};
 export const hasRig = (name) => !!loaded[name];
@@ -76,6 +80,7 @@ export function spawnRig(name, variant = {}) {
   });
   const size = (variant.height || cfg.height) / cfg.height;
   inner.scale.setScalar(L.scale * size); inner.position.y = L.lift * size; inner.rotation.y = cfg.turn;
+  if (variant.mul) inner.traverse((o) => { if (o.isMesh && o.material.color) o.material.color.multiply(new THREE.Color(...variant.mul)); });
   if (variant.tint) inner.traverse((o) => { if (o.isMesh && o.material.color) { o.material.color.setRGB(...variant.tint); if (variant.glow !== undefined) o.material.emissive.setHex(variant.glow); } });
   const root = new THREE.Group(); root.add(inner);
   const mixer = new THREE.AnimationMixer(inner), actions = {};
@@ -108,6 +113,7 @@ export function spawnRig(name, variant = {}) {
       root.updateWorldMatrix(true, true); bones[bone].attach(obj);
       return obj;
     },
+    bonePos(bone) { const b = bones[bone]; if (!b) return null; root.updateWorldMatrix(true, true); return root.worldToLocal(b.getWorldPosition(new THREE.Vector3())); },
     tintPart(match, hex) { inner.traverse((o) => { if (o.isMesh && match.test(o.name) && o.material.color) o.material.color.setHex(hex); }); },
     // Turn a chain of bones (shoulder, elbow, wrist) so the limb points at a spot in the world. Call after update().
     reach(names, target) {

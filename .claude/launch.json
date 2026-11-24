@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "mosswake", "runtimeExecutable": "node", "runtimeArgs": ["serve.mjs"], "env": { "PORT": "5980" }, "port": 5980 }
+  ]
+}

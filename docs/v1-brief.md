@@ -1,0 +1,67 @@
+# Mosswake v1 brief
+
+Agreed with Daniel in the setup interview on 2026-11-23. Items marked *assumed* were not asked and are open to change.
+
+## What it is
+
+A side-scrolling platformer in a conventional fantasy setting. The feel to aim for is the weighty, momentum-carrying, secret-filled platforming of the mid-90s pre-rendered jungle platformers: rolling off ledges into jumps, bouncing along chains of enemies, one clear idea per level that escalates. That is a reference for feel and technique only. Characters, art, music, level layouts and names are all original.
+
+## Heroes
+
+Two heroes travel together and can both finish all the same content.
+
+| | Knight (main character) | Mage |
+|---|---|---|
+| Weight | Heavy, fast on the ground, shorter jump | Light and floaty, higher and slower jump |
+| Default | Bare-handed | Bare-handed |
+| Weapon pickup | Sword: breaks after two strikes | Staff: fires two ranged bolts, then burns out |
+| Defence pickup | Shield: soaks two hits, then breaks | Ward bubble: soaks two hits, then breaks |
+
+- Unarmed, both can stomp enemies and roll. *Assumed.*
+- A pickup turns into the active hero's version (sword or staff, shield or ward). *Assumed.*
+
+## Tag team
+
+- Both heroes are on screen; the partner follows the lead.
+- A button swaps which hero leads.
+- A hit with no shield or ward loses the lead hero, and the partner takes over.
+- A hit with no partner left costs a life and returns you to the last checkpoint. *Assumed.*
+- The lost hero is freed from a cage or shrine later in the level.
+
+## Scope
+
+One complete, polished level plus everything around it:
+
+- **Level:** enchanted forest. Giant trees, canopy platforms, vines to swing on, light shafts and fog. One central idea introduced, escalated and twisted; at least two hidden bonus rooms. *Bonus room count assumed.*
+- **Intro:** a short opening that sets up the knight, the mage and the forest.
+- **Main menu:** start, settings, quit to title.
+- **Settings:** music and effects volume, keyboard and gamepad remapping, fullscreen.
+- **Pause menu.** *Assumed.*
+- **Audio:** music and sound effects throughout.
+
+Not in v1: a world map, a boss, mounts, more levels, saves beyond settings, touch controls.
+
+## Look
+
+- Real 3D models and lighting on a 2D gameplay plane, viewed side-on with a narrow field of view so depth layers give real parallax.
+- Tone is moody storybook: rich, atmospheric, a little melancholy, with expressive, slightly comic characters.
+
+## Sound
+
+- Ambient, melodic music to match the tone.
+- Professional royalty-free or CC0 audio downloaded from the web is approved by Daniel. Every file's source and licence is recorded in `assets/audio/CREDITS.md` before it is committed, and nothing is used whose licence forbids it.
+
+## Controls
+
+Keyboard and gamepad from the start, both remappable. No touch in v1.
+
+## Technical setup
+
+- Plain static site, no build step, three.js r170 vendored in `vendor/`.
+- Local: `node serve.mjs`, port 5980, preview name `mosswake`.
+- Game rules live in `src/sim.js`: fixed-step, seeded, no DOM, separate from drawing, so movement and feel can be tested by stepping the sim. Same convention as Goldhollow and Lastlight.
+- Repo: private `draphael123/mosswake`, branch `main`.
+
+## Done means
+
+Daniel can open the live URL, watch the intro, start from the menu, play the forest level from start to finish as either hero with a pad or keyboard, swap heroes, use every pickup, find the bonus rooms, change settings, and hear music and effects the whole way.

@@ -140,7 +140,7 @@ export function createView(canvas) {
   scene.fog = new THREE.Fog(FOG, 30, 105);
   scene.background = new THREE.Color(FOG);
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 1, 400);
-  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true, lead: 2.6, aura: true };
+  const options = { quality: 'high', glow: true, shake: true, zoom: 'normal', sat: 1.3, exposure: 1.15, particles: 1, flashes: true, rigs: true, steady: true, lead: 2.6, aura: true, skins: {} };
   // Steady frame rate: when frames are being missed the picture is drawn a little smaller and scaled up,
   // and it is tried at full size again later. A missed frame is one that took half as long again as the
   // quickest recent one, so this works whatever the display's refresh rate is.
@@ -363,10 +363,12 @@ export function createView(canvas) {
     // How far each kind of piece reaches either side of where it stands. Nothing is set down unless the
     // ground runs level under all of it, so tables and tents never hang over a gap or straddle a step.
     const HALF = { tent: 1.9, cart: 1.3, table: 1.5, wall: 2.3, arch: 2.5, tower: 2.4, log: 1.7, rubble: 1.6, fence: 1.3, crate: 0.7, barrel: 0.7, campfire: 0.6, pillar: 0.7, gravestone: 0.6, torch: 0.3, banner: 0.4, tree: 0.7, autumnTree: 0.7, conifer: 0.8, pine: 1.0, deadTree: 0.5, bush: 0.6, mushroom: 0.3, rock: 0.3, grass: 0.2 };
+    const BUILT = new Set(['tent', 'cart', 'table', 'wall', 'arch', 'tower', 'log', 'rubble', 'fence', 'crate', 'barrel', 'pillar', 'gravestone', 'campfire', 'banner']);
     const put = (cat, x, y, z, height, turn = r() * 6.283, o = {}) => {
       const list = P && P[cat]; if (!list || !list.length || y === null || y === undefined) return false;
-      if (!o.loose) { const half = HALF[cat] ?? 0.6, g = topAt(x), a = topAt(x - half), b = topAt(x + half); if (g === null || a === null || b === null || Math.abs(a - g) > 0.7 || Math.abs(b - g) > 0.7) return false; }
       const e = list[Math.floor(r() * list.length) % list.length], sc = height / (o.wide ? Math.max(e.w, e.d, e.h) : e.h), key = o.tint === undefined ? e : e.file + o.tint;
+      // Built things are checked against the size of the very model chosen (one fence is four across, another barely one); growing things by their trunk.
+      if (!o.loose) { const half = BUILT.has(cat) ? Math.max(HALF[cat] ?? 0.6, Math.max(e.w, e.d) * sc * 0.55) : HALF[cat] ?? 0.6, g = topAt(x), a = topAt(x - half), b = topAt(x + half); if (g === null || a === null || b === null || Math.abs(a - g) > 0.7 || Math.abs(b - g) > 0.7) return false; }
       let set = sets.get(key);
       if (!set) { set = e.meshes.map((m) => ({ batch: new Batch(world, m.geometry, o.tint === undefined ? m.material : tintOf(m.material, o.tint), 320, CASTS.has(cat), true), local: m.matrix })); sets.set(key, set); }
       m4.compose(v4.set(x, y - e.minY * sc, z), q4.setFromEuler(e4.set(0, turn, 0)), v5.set(sc, sc, sc));
@@ -821,9 +823,11 @@ export function createView(canvas) {
       const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
       const g = x.createRadialGradient(54, 50, 6, 64, 64, 60); g.addColorStop(0, '#fff3c0'); g.addColorStop(0.6, '#ffc94a'); g.addColorStop(1, '#b8741a');
       x.fillStyle = g; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.lineWidth = 7; x.strokeStyle = '#6a3d0c'; x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(64, 64, 47, 0, 7); x.stroke();
-      x.fillStyle = '#5a2c08'; x.font = 'bold 84px Georgia, "Palatino Linotype", serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MOSS'[id], 64, 70);
+      x.fillStyle = '#5a2c08'; x.font = 'bold 84px Georgia, "Palatino Linotype", serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      if (id >= 0) x.fillText('MOSS'[id], 64, 70);
+      else { x.beginPath(); x.moveTo(64, 26); x.lineTo(84, 52); x.lineTo(84, 92); x.lineTo(44, 92); x.lineTo(44, 52); x.closePath(); x.fill(); x.fillStyle = '#ffe9a0'; x.fillRect(54, 58, 20, 24); x.fillStyle = '#5a2c08'; x.fillRect(58, 16, 12, 12); }      // a coin: a little lantern struck into it
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      const root = new THREE.Group(), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.setScalar(1.05); root.add(sp);
+      const root = new THREE.Group(), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); sp.scale.setScalar(id >= 0 ? 1.05 : 0.72); root.add(sp);
       M.halo(root, 0xffd76a, 2.6, 0.45, [0, 0, -0.2]);
       const ring = new THREE.Object3D(); root.add(ring);
       return { root, ring };
@@ -832,7 +836,7 @@ export function createView(canvas) {
     const moteList = [];
     L.pickups.forEach((k, i) => {
       if (k.type === 'mote') { moteList.push(i); return; }
-      const m = k.type === 'weapon' ? M.makeWeaponPickup() : k.type === 'shield' ? M.makeShieldPickup() : k.type === 'life' ? M.makeLifeCharm() : k.type === 'letter' ? makeLetter(k.id) : M.makeMoonstone();
+      const m = k.type === 'weapon' ? M.makeWeaponPickup() : k.type === 'shield' ? M.makeShieldPickup() : k.type === 'life' ? M.makeLifeCharm() : k.type === 'letter' ? makeLetter(k.id) : k.type === 'coin' ? makeLetter(-1) : M.makeMoonstone();
       m.root.position.set(k.x, k.y, 0); world.add(m.root); dyn.pickups.push({ i, k, m });
     });
     dyn.moteList = moteList;
@@ -959,6 +963,9 @@ export function createView(canvas) {
         else burst(e.kind === 'moonstone' ? 'soul' : 'spark', e.x, e.y, e.kind === 'moonstone' ? 26 : 14, { color: e.kind === 'shield' ? 0x9fe8ff : undefined });
         break;
       case 'thud': burst('dust', e.x + 0.6, e.y, 5); break;
+      case 'draught': impact(e.x, e.y + 0.8, 0xffb060, 3.2); burst('spark', e.x, e.y + 0.8, 16, { color: 0xffb060, power: 1.3 }); cam.shake = Math.max(cam.shake, 0.2); break;
+      case 'feather': burst('magic', e.x, e.y + 0.8, 22, { color: 0xdff6ff, power: 1.3 }); impact(e.x, e.y + 0.8, 0xdff6ff, 3.4); break;
+      case 'whistle': burst('magic', e.x, e.y + 1, 18, { color: 0xffe2a0 }); break;
       case 'mount': burst('dust', e.x, e.y + 0.1, 8, { up: true, spread: 1 }); burst('spark', e.x, e.y + 1.2, 10, { color: 0xffd98a }); cam.ky = -0.16; heroes[s.lead].cheer = 0.5; break;
       case 'mountLost': impact(e.x, e.y + 1, 0xff9a6a, 3); burst('dust', e.x, e.y + 0.2, 10, { up: true }); cam.shake = Math.max(cam.shake, 0.3); break;
       case 'cannonIn': if (dyn.cannons[e.id]) dyn.cannons[e.id].kick = 0.6; burst('magic', e.x, e.y + 0.75, 12, { color: 0xbfa8ff, spread: 1.2 }); impact(e.x, e.y + 0.75, 0xbfa8ff, 2.6); break;
@@ -1021,7 +1028,7 @@ export function createView(canvas) {
     M.poseHero(m, st);
     // An authored rig, when there is one, replaces the built body; the slash arc and ward stay.
     const useRig = options.rigs && hasRig(m.kind);
-    if (useRig && !m.authored) { m.authored = spawnRig(m.kind); dressHero(m); m.root.add(m.authored.root); }      // (m.rig is already the built model's own inner group)
+    if (useRig && !m.authored) { const sk = options.skins[m.kind]; m.authored = spawnRig(m.kind, sk ? { mul: sk.mul } : {}); dressHero(m); m.root.add(m.authored.root); }      // (m.rig is already the built model's own inner group)
     m.spin.visible = !useRig; if (m.authored) m.authored.root.visible = useRig;
     if (useRig) rigHero(m, st, dt);
   }
@@ -1129,12 +1136,13 @@ export function createView(canvas) {
     const foot = bit(M.geo.cyl, M.material(0x2a2d33, { metalness: 0.6 }), 0.06, 0.02, 0.06); foot.position.y = -0.07; lamp.add(foot);
     M.halo(lamp, 0xffc46a, 0.9, 0.55);
     rig.attach('hips', lamp, [0.1, 0.56, 0.24]);
+    const sk = options.skins[m.kind];      // a bought set of colours: the cloak's own, and a cast over the rest
     if (m.kind === 'knight') {
-      rig.tintPart(/Cape/, 0xd0402c);
-      rig.attach('head', bit(M.geo.cone, M.material(0xd0402c), 0.07, 0.42, 0.05, 0, 0, 0.9), [-0.2, 1.7, 0]);
+      rig.tintPart(/Cape/, sk ? sk.cape : 0xd0402c);
+      rig.attach('head', bit(M.geo.cone, M.material(sk ? sk.cape : 0xd0402c), 0.07, 0.42, 0.05, 0, 0, 0.9), [-0.2, 1.7, 0]);
       rig.attach('chest', bit(M.geo.octa, M.material(0xe3bb4e, { metalness: 0.6, roughness: 0.35 }), 0.02, 0.09, 0.09), [0.27, 0.98, 0]);      // a gold lantern badge
     } else {
-      rig.tintPart(/Cape/, 0x2aa198);
+      rig.tintPart(/Cape/, sk ? sk.cape : 0x2aa198);
       m.spark = new THREE.Group(); m.spark.add(bit(M.geo.sphere, M.glowing(0x9fefff, 3), 0.045, 0.045, 0.045)); M.halo(m.spark, 0x7fe9ff, 0.8, 0.6); rig.root.add(m.spark);   // her familiar spark
     }
   }
@@ -1187,9 +1195,22 @@ export function createView(canvas) {
     if (a === 'skid') g.root.rotation.z = side * 0.26;      // heels dug in against the old direction
     m.swimK = Math.max(0, Math.min(1, (m.swimK || 0) + (a === 'swim' ? dt * 5 : -dt * 7)));
     if (m.swimK > 0 && !vine) {
-      g.root.rotation.z = -side * 1.15 * m.swimK; g.root.position.y = 0.55 * m.swimK; g.root.position.x = -side * 0.35 * m.swimK;
-      const kick = Math.sin(st.time * 11) * 0.42 * m.swimK;
-      g.turn('upperlegl', kick); g.turn('upperlegr', -kick); g.turn('head', side * 0.7 * m.swimK);
+      // Swimming: laid out along the way you are going when you move, upright and treading when you hang still,
+      // angled up or down with a climb or a dive. Arms pull in a breaststroke, legs kick like a frog's.
+      const going = Math.min(1, Math.abs(st.vx || 0) / 3), climb = Math.max(-1, Math.min(1, (st.vy || 0) / 5));
+      const lie = (0.3 + going * 0.95) * (1 - Math.abs(climb) * 0.5) - (climb < 0 ? climb * 0.5 : 0);
+      m.lie = (m.lie ?? lie) + (lie - (m.lie ?? lie)) * Math.min(1, dt * 6);
+      g.root.rotation.z = -side * m.lie * m.swimK; g.root.position.y = 0.5 * m.swimK * Math.min(1, m.lie); g.root.position.x = -side * 0.3 * m.swimK * Math.min(1, m.lie);
+      m.strokeP = (m.strokeP || 0) + dt * (2.2 + going * 5 + (st.stroke > 0 ? 9 : 0));
+      const ph = m.strokeP, pull = 0.5 - 0.5 * Math.cos(ph);      // 0 = arms out ahead, 1 = swept back to the hips
+      const ca = Math.cos(g.root.rotation.z), sa = Math.sin(g.root.rotation.z), bx = m.root.position.x + g.root.position.x, by = m.root.position.y + g.root.position.y;
+      for (const [sd, z] of [['l', 1], ['r', -1]]) {
+        const up = 1.55 - pull * 1.0, out = 0.25 + Math.sin(pull * Math.PI) * 0.75;      // along the body, and out to the side at mid-pull
+        g.reach(['upperarm' + sd, 'lowerarm' + sd, 'wrist' + sd], vineAim.set(bx - sa * up, by + ca * up, m.root.position.z + z * out * side), m.swimK);
+      }
+      const kick = Math.sin(ph + 1.2) * 0.5 * m.swimK;
+      g.turn('upperlegl', kick * 0.6 + 0.15); g.turn('upperlegr', -kick * 0.6 - 0.15); g.turn('lowerlegl', -side * Math.max(0, kick) * 0.9); g.turn('lowerlegr', -side * Math.max(0, -kick) * 0.9);
+      g.turn('head', side * Math.min(0.75, m.lie * 0.6) * m.swimK);      // chin up, eyes ahead
     }
     // Squash on landing, stretch on the way up: the rig has none of its own.
     { const want = st.land > 0 ? 1 - 0.17 * st.land : a === 'jump' ? 1 + Math.min(0.09, Math.max(0, st.vy) * 0.007) : a === 'fall' ? 1.04 : 1;
@@ -1229,7 +1250,7 @@ export function createView(canvas) {
     drawHero(lead, px, (done ? lead.danceY : py) + (s.riding && !done ? 0.92 : 0), 0, p.face, {
       anim: done ? 'dance' : s.mode === 'dead' ? 'hurt' : s.riding && p.anim !== 'attack' ? 'duck' : p.anim, phase: p.runPhase, time, dt, vx: done ? 0 : p.vx, vy: done ? 0 : p.vy, run: HEROES[s.lead].run,
       attack: p.attackT > 0 && !done ? 1 - p.attackT / attackLen : 0, theta: p.vine >= 0 ? s.vines[p.vine].theta : 0, omega: p.vine >= 0 ? s.vines[p.vine].omega : 0,
-      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, threw: lead.threw || 0, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
+      weapon: s.held >= 0 ? 0 : s.weapon, shield: s.shield, land: done ? 0 : p.landT / 0.14, threw: lead.threw || 0, stroke: p.strokeT || 0, pop: lead.pop, carry: s.held >= 0 && !done, sprint: p.sprint, look: done ? 0 : p.look, cheer: done ? 0 : lead.cheer,
     }, dt, lt[0], lt[1]);
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     // In a portal, and carried between portals, there is no body to see: only a light with a tail.
@@ -1540,6 +1561,8 @@ export function createView(canvas) {
     const so = (L.look && L.look.sun) || [-12, 26, 18];
     sun.position.set(cam.x + so[0], cam.y + so[1], so[2]); sun.target.position.set(cam.x, cam.y, 0);
     heroLight.position.set(px, (done ? L.goal.y : py) + 1.8, 2.8);
+    heroLight.color.setHex(s.draught > 0 ? 0xff9a50 : 0xffe6bf); heroLight.intensity = s.draught > 0 ? 11 + Math.sin(time * 9) * 2 : 7;      // the draught burns in you while it lasts
+    if (s.draught > 0 && dt > 0 && Math.random() < dt * 14) burst('ember', px + (Math.random() - 0.5) * 0.6, py + 0.4 + Math.random(), 1, { color: 0xffa040 });
     dyn.sky.position.set(cam.x, cam.y + 10, -120);
     for (const m of dyn.ridges || []) m.position.y = cam.y * m.userData.k + m.userData.lift;
     { const amb = (L.look && L.look.ambient) || (L.id === 'forest' ? 'fall' : null), reg = (L.regions || []).find((q) => cam.x >= q.x0 && cam.x < q.x1);
@@ -1586,7 +1609,9 @@ export function createView(canvas) {
 
   const usePost = () => options.glow && options.quality !== 'low';
   function setOptions(o) {
+    const worn = JSON.stringify(options.skins);
     Object.assign(options, o);
+    if (JSON.stringify(options.skins) !== worn) for (const k in heroes) { const m = heroes[k]; if (m.authored) { m.root.remove(m.authored.root); m.authored = null; m.spark = null; } }      // re-dress the heroes
     renderer.toneMappingExposure = options.exposure;
     sun.castShadow = options.quality !== 'low';
     sun.shadow.mapSize.set(options.quality === 'high' ? 2048 : 1024, options.quality === 'high' ? 2048 : 1024);

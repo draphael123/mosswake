@@ -12,6 +12,14 @@ import { loadProps } from './props.js';
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
 // What's new, newest first. Shown from the title screen. Add to the top with each deploy.
 const CHANGES = [
+  ['25 November, night', [
+    'Swimming: hold up or down to rise or dive, jump for a quick stroke. The heroes now pull a proper stroke, kick, and tread water when still',
+    'You walk into the stall now: Old Wick is behind the counter with a word about everything he sells',
+    'Colours to buy for both heroes: three cloaks for Corwin, three sets of robes for Tansy. Bought once, worn or not as you like',
+    'The stall now takes lantern coins: rarer than motes, found in every level, and yours the moment you pick one up. Chiefs, hollows and M-O-S-S pay extra',
+    'Everything it sells is used up: life charms, an oak heart, a packed blade, a feather charm that lifts you out of a pit, a whistle that calls a lost companion back, a finder wisp, an ember draught',
+    'Before each level you choose up to three things from your pack to carry in',
+  ]],
   ['25 November, evening', [
     'A toad to ride, in the forest, the camp and the marsh. Land on its back: it leaps far higher and flattens even spiked brutes. A hit frightens it off instead of costing you a hero',
     'A hidden hollow in every level, each with a life charm for clearing it. One is behind thorns to the left of a start, one is up where only Tansy can jump, one is on the bed of a pool',
@@ -65,18 +73,25 @@ const STOPS = [
   { id: 'reach', name: 'Withered Reach', x: 1140, y: 400, build: buildReach },
   { id: 'keep', name: 'Lantern Keep', x: 1380, y: 270, build: buildKeep },
 ];
-// The stall: motes brought home from finished levels are the purse. Some things are used up by the next
-// level you enter (`once`, and you can carry up to `max`); the rest are kept for good.
+// The stall, after the shops of the later games it is modelled on: everything it sells is used up, it is
+// paid for in lantern coins (rarer than motes, found in levels and banked the moment you pick them up), and
+// before each level you choose up to three things from your pack to carry in.
 const WARES = [
-  { id: 'heart', name: 'Spare heart', cost: 40, once: true, max: 3, what: 'One more life for the next level' },
-  { id: 'blade', name: 'Packed blade', cost: 30, once: true, max: 1, what: 'Start the next level with a sword or staff' },
-  { id: 'guard', name: 'Packed shield', cost: 30, once: true, max: 1, what: 'Start the next level with a shield or ward' },
-  { id: 'whet', name: 'Whetstone', cost: 150, what: 'For good: swords and staffs last three blows, not two' },
-  { id: 'strap', name: 'Stout strap', cost: 150, what: 'For good: shields and wards soak three hits, not two' },
-  { id: 'lode', name: 'Lodestone charm', cost: 200, what: 'For good: motes leap to you from further off' },
+  { id: 'heart', name: 'Life charm', cost: 3, max: 9, what: 'One more life for the level' },
+  { id: 'hearts', name: 'Three life charms', cost: 7, gives: ['heart', 3], what: 'A bundle, a little cheaper' },
+  { id: 'guard', name: 'Oak heart', cost: 4, max: 5, what: 'Start with a shield or ward' },
+  { id: 'blade', name: 'Packed blade', cost: 4, max: 5, what: 'Start with a sword or staff' },
+  { id: 'feather', name: 'Feather charm', cost: 5, max: 5, what: 'Lifts you out of one fall into a pit' },
+  { id: 'whistle', name: 'Companion\u2019s whistle', cost: 6, max: 5, what: 'Calls a lost companion straight back, once' },
+  { id: 'wisp', name: 'Finder wisp', cost: 6, max: 5, what: 'Tugs toward letters, moonstones and hidden doors' },
+  { id: 'draught', name: 'Ember draught', cost: 9, max: 5, what: 'The first three blows do nothing' },
 ];
+const CARRY = 3;
 const owned = (id) => (progress.wares && progress.wares[id]) || 0;
-const purse = () => progress.purse || 0;
+const purse = () => progress.coins || 0;
+const earn = (n) => { progress.coins = purse() + n; saveProgress(); };
+let carrying = [];          // what was chosen for the level being played
+
 
 const defaults = () => ({
   master: 10, music: 7, sfx: 8, quality: 'high', glow: true, shake: true, zoom: 'normal',
@@ -241,7 +256,7 @@ function resultsMenu() {
   ui.menu({
     title: won ? 'The lantern burns again' : 'The forest goes dark', clear: won, top: won,
     body: won
-      ? `<b>${sim.motes}</b> motes for the purse (now <b>${purse()}</b>)<br>Time <b>${ui.clock(sim.time)}</b>${best !== undefined && Math.floor(best) === Math.floor(sim.time) ? ' (best)' : ''} &nbsp;·&nbsp; Motes <b>${sim.motes} / ${sim.motesTotal}</b><br>Moonstones <b>${stones} / ${level.stones}</b> &nbsp;·&nbsp; Falls <b>${sim.deaths}</b>`
+      ? `Lantern coins this run <b>${sim.coins}</b> (you have <b>${purse()}</b>)<br>Time <b>${ui.clock(sim.time)}</b>${best !== undefined && Math.floor(best) === Math.floor(sim.time) ? ' (best)' : ''} &nbsp;·&nbsp; Motes <b>${sim.motes} / ${sim.motesTotal}</b><br>Moonstones <b>${stones} / ${level.stones}</b> &nbsp;·&nbsp; Falls <b>${sim.deaths}</b>`
       : 'Corwin and Tansy are lost among the trees.',
     foot: footNav(),
     items: won ? [{ label: 'Onward', act: openMap }, { label: 'Play again', act: () => begin() }] : [{ label: 'Try again', act: () => begin() }, { label: 'Back to the map', act: openMap }],
@@ -254,7 +269,7 @@ const levelBefore = (i) => { for (let j = i - 1; j >= 0; j--) if (STOPS[j].build
 const stopState = (i) => { const st = STOPS[i], prev = levelBefore(i); return st.stall ? (settings.openAll || progress[prev.id]?.done ? 'open' : 'locked') : progress[st.id]?.done ? 'lit' : !prev || settings.openAll || progress[prev.id]?.done ? 'open' : 'locked'; };
 function stopInfo(i) {
   const st = STOPS[i], rec = progress[st.id], state = stopState(i);
-  if (st.stall) return state === 'locked' ? 'The keeper sets out his stall once the first lantern is lit.' : `Spend the motes you bring home. In your purse: <b>${purse()}</b>`;
+  if (st.stall) return state === 'locked' ? 'The keeper sets out his stall once the first lantern is lit.' : `He takes lantern coins. You have <b>${purse()}</b>`;
   if (!st.build) return state === 'locked' ? 'The road ahead is dark. Light the lantern before it first.' : 'This stretch of the road has not been built yet.';
   if (!rec) return 'Not yet travelled.';
   const stones = (rec.stones || []).filter(Boolean).length;
@@ -273,6 +288,8 @@ function drawMapScreen() {
     foot: `${input.device === 'gamepad' ? 'D-pad' : '← →'} travel · ${input.name('jump')} enter · ${input.name('roll')} title`,
   }, (i) => { if (i === mapAt) enterStop(); else { mapAt = i; audio.sfx('menu_move'); drawMapScreen(); } });
 }
+// Back onto the map where you were standing (leaving the stall), without resetting anything.
+function openMapAt() { state = 'map'; input.settle(); drawMapScreen(); }
 function openMap() {
   ui.closeMenu(); ui.showHud(false); ui.hint('');
   state = 'map'; audio.duck(1); audio.music('title'); input.settle();
@@ -282,34 +299,88 @@ function openMap() {
 function enterStop() {
   const st = STOPS[mapAt], s = stopState(mapAt);
   if (s === 'locked') { audio.sfx('menu_back'); ui.toast('The road there is still dark', 1.8); return; }
-  if (st.stall) { audio.sfx('menu_select'); stallMenu(); return; }
+  if (st.stall) { openShop(); return; }
   if (!st.build) { audio.sfx('menu_back'); ui.toast('That stretch of the road is not built yet', 2.2); return; }
+  if (!enterStop.packed) return packMenu((chosen) => { carrying = chosen; enterStop.packed = true; enterStop(); });
+  enterStop.packed = false;
   audio.sfx('menu_select'); stop = st;
   ui.iris(false, st.x / 1600, st.y / 900); audio.sfx('wipe'); state = 'starting';
   setTimeout(() => { ui.map(null); begin(); unpack(); setTimeout(() => ui.iris(true, ...view.toScreen(sim.p.x, sim.p.y + 1)), 80); }, 520);
 }
-function stallMenu(start = 0) {
-  const leave = () => { ui.closeMenu(); drawMapScreen(); };
-  ui.menu({ title: 'The Lantern-Keeper\u2019s Stall', sub: `In your purse: ${purse()} motes. Motes from every level you finish are added to it.`, back: leave, start, foot: footNav(),
-    items: [...WARES.map((w, i) => {
-      const have = owned(w.id), full = have >= (w.max || 1);
-      return { label: `${w.name} <small style="opacity:.65">${w.what}</small>`, value: () => (full ? (w.once ? `packed ${have}` : 'yours') : `${w.cost} motes${have ? ` · packed ${have}` : ''}`),
-        act: () => {
-          if (full) { ui.toast(w.once ? 'You can carry no more of those' : 'Already yours', 1.6); audio.sfx('menu_back'); return; }
-          if (purse() < w.cost) { ui.toast(`${w.cost - purse()} motes short`, 1.6); audio.sfx('menu_back'); return; }
-          progress.purse = purse() - w.cost; (progress.wares = progress.wares || {})[w.id] = have + 1; saveProgress();
-          audio.sfx('pickup_weapon'); ui.toast(`${w.name} bought`, 1.6); sim = newSim(); stallMenu(i);
-        } };
-    }), { label: 'Back to the road', act: leave }] });
+// Colours for the heroes, sold beside the wares. Bought once, worn or not as you like.
+const SKINS = [
+  { id: 'k-moss', who: 'knight', name: 'Corwin, moss armour', cost: 8, cape: 0x3f8a3a, mul: [0.62, 1.12, 0.6] },
+  { id: 'k-night', who: 'knight', name: 'Corwin, night armour', cost: 8, cape: 0x2a3a9a, mul: [0.5, 0.62, 1.3] },
+  { id: 'k-gilt', who: 'knight', name: 'Corwin, gilded', cost: 14, cape: 0xe3bb4e, mul: [1.4, 1.12, 0.45] },
+  { id: 'm-rose', who: 'mage', name: 'Tansy, rose robes', cost: 8, cape: 0xd0508a, mul: [1.4, 0.62, 0.9] },
+  { id: 'm-ember', who: 'mage', name: 'Tansy, ember robes', cost: 8, cape: 0xe0702a, mul: [1.45, 0.82, 0.42] },
+  { id: 'm-frost', who: 'mage', name: 'Tansy, frost robes', cost: 14, cape: 0xbfe8ff, mul: [0.6, 1.02, 1.4] },
+];
+const worn = (who) => SKINS.find((k) => k.id === (progress.worn || {})[who]) || null;
+const applySkins = () => view.setOptions({ skins: { knight: worn('knight'), mage: worn('mage') } });
+applySkins();
+// Inside the stall. Old Wick has a word about whatever you are looking at.
+let shopAt = 1, shopSay = '';
+const shopRows = () => [{ head: true, name: 'To carry' }, ...WARES.map((w) => ({ w })), { head: true, name: 'To wear' }, ...SKINS.map((k) => ({ k })), { leave: true }];
+function drawShop() {
+  const rows = shopRows(), at = rows[shopAt];
+  const pitch = at.leave ? 'Mind how you go. The road is darker than it was.' : at.w ? `${at.w.what}. ${at.w.cost} coin${at.w.cost > 1 ? 's' : ''}, and it is used up when you carry it.`
+    : (progress.skins || {})[at.k.id] ? ((progress.worn || {})[at.k.who] === at.k.id ? 'Suits you. Say the word and I will fold it away again.' : 'That one is yours already. Want it on?') : `New colours, ${at.k.cost} coins. Yours for good once bought.`;
+  ui.shop({ coins: purse(), at: shopAt, say: shopSay || pitch, foot: `${input.device === 'gamepad' ? 'D-pad' : '\u2191 \u2193'} look · ${input.name('jump')} buy · ${input.name('roll')} leave`,
+    items: rows.map((q) => q.head ? { head: true, name: q.name } : q.leave ? { name: 'Back to the road' }
+      : q.w ? { name: q.w.name, tag: `${q.w.cost} \u25CF${!q.w.gives && owned(q.w.id) ? ` · have ${owned(q.w.id)}` : ''}` }
+      : { name: q.k.name, tag: (progress.skins || {})[q.k.id] ? ((progress.worn || {})[q.k.who] === q.k.id ? 'wearing' : 'owned') : `${q.k.cost} \u25CF` }) },
+    (i) => { if (shopRows()[i].head) return; if (i === shopAt) shopBuy(); else { shopAt = i; shopSay = ''; audio.sfx('menu_move'); drawShop(); } });
 }
-// Whatever is packed is used by the level you walk into.
+function openShop() { state = 'shop'; ui.map(null); shopAt = 1; shopSay = purse() ? 'Lantern-lighters! Come in out of the dark. What will it be?' : 'Lantern-lighters! Come in. No coins yet? They turn up along the road, and the chiefs carry a few.'; audio.sfx('door'); drawShop(); }
+function leaveShop() { ui.shop(null); audio.sfx('menu_back'); openMapAt(); }
+function shopBuy() {
+  const at = shopRows()[shopAt];
+  if (at.leave) return leaveShop();
+  const short = (cost) => { shopSay = `That is ${cost - purse()} more than you have. Come back when the road has paid you.`; audio.sfx('menu_back'); drawShop(); };
+  if (at.w) {
+    const w = at.w, item = w.gives ? w.gives[0] : w.id, n = w.gives ? w.gives[1] : 1, cap = (WARES.find((q) => q.id === item) || w).max || 9;
+    if (owned(item) + n > cap) { shopSay = 'Your pack will not hold another. Use some first.'; audio.sfx('menu_back'); return drawShop(); }
+    if (purse() < w.cost) return short(w.cost);
+    progress.coins = purse() - w.cost; (progress.wares = progress.wares || {})[item] = owned(item) + n; saveProgress();
+    shopSay = `${w.name}. A good choice. You choose what to carry when you set out.`; audio.sfx('pickup_weapon');
+  } else {
+    const k = at.k; progress.skins = progress.skins || {}; progress.worn = progress.worn || {};
+    if (!progress.skins[k.id]) { if (purse() < k.cost) return short(k.cost); progress.coins = purse() - k.cost; progress.skins[k.id] = true; progress.worn[k.who] = k.id; shopSay = 'There. Now you look the part.'; audio.sfx('pickup_shield'); }
+    else if (progress.worn[k.who] === k.id) { progress.worn[k.who] = ''; shopSay = 'Back to the old colours, then.'; audio.sfx('menu_select'); }
+    else { progress.worn[k.who] = k.id; shopSay = 'On it goes.'; audio.sfx('menu_select'); }
+    saveProgress(); applySkins();
+  }
+  drawShop();
+}
+function updateShop(p) {
+  const rows = shopRows(), move = (d) => { let i = shopAt; do { i = (i + d + rows.length) % rows.length; } while (rows[i].head); shopAt = i; shopSay = ''; audio.sfx('menu_move'); drawShop(); };
+  if (p.up) move(-1); else if (p.down) move(1); else if (p.confirm) shopBuy(); else if (p.back || p.pause) leaveShop();
+}
+// Before a level: choose what to carry from the pack. Nothing in the pack, nothing to ask.
+function packMenu(go, chosen = [], start = 0) {
+  const have = WARES.filter((w) => !w.gives && owned(w.id) > 0);
+  if (!have.length) return go([]);
+  ui.menu({ title: 'What will you carry?', sub: `Up to ${CARRY} things. Whatever you carry is used up.`, back: () => { ui.closeMenu(); drawMapScreen(); }, start, foot: footNav(),
+    items: [...have.map((w, i) => ({ label: `${w.name} <small style="opacity:.65">${w.what}</small>`, value: () => (chosen.includes(w.id) ? '\u2713 carrying' : `have ${owned(w.id)}`),
+      act: () => { const at = chosen.indexOf(w.id); if (at >= 0) chosen.splice(at, 1); else if (chosen.length < CARRY) chosen.push(w.id); else { ui.toast(`${CARRY} is all you can carry`, 1.4); audio.sfx('menu_back'); } packMenu(go, chosen, i); } })),
+      { label: chosen.length ? 'Set out' : 'Set out with nothing', act: () => { ui.closeMenu(); go(chosen); } }] });
+}
+// Whatever is carried is taken from the pack and takes effect as the level begins.
 function unpack() {
   const w = progress.wares || {};
-  if (w.heart) { sim.lives += w.heart; w.heart = 0; }
-  if (w.blade) { sim.weapon = sim.uses; w.blade = 0; }
-  if (w.guard) { sim.shield = sim.soak; w.guard = 0; }
-  saveProgress();
+  for (const id of carrying) if (w[id] > 0) w[id]--;
+  if (carrying.includes('heart')) sim.lives += 1;
+  if (carrying.includes('blade')) sim.weapon = sim.uses;
+  if (carrying.includes('guard')) sim.shield = sim.soak;
+  if (carrying.includes('feather')) sim.feather = true;
+  if (carrying.includes('whistle')) sim.whistle = true;
+  if (carrying.includes('draught')) sim.draught = 3;
+  finder = carrying.includes('wisp');
+  if (carrying.length) ui.toast('Carrying: ' + carrying.map((id) => WARES.find((q) => q.id === id).name).join(', '), 3);
+  carrying = []; saveProgress();
 }
+let finder = false;
 function updateMap(p) {
   if (p.right || p.up) { if (mapAt < STOPS.length - 1) { mapAt++; audio.sfx('map_move'); drawMapScreen(); } }
   else if (p.left || p.down) { if (mapAt > 0) { mapAt--; audio.sfx('map_move'); drawMapScreen(); } }
@@ -320,7 +391,7 @@ function updateMap(p) {
 function begin() {
   loadLevel(stop);
   sim = newSim();
-  ui.closeMenu(); ui.map(null); ui.showHud(true);
+  ui.closeMenu(); ui.map(null); ui.shop(null); ui.showHud(true);
   state = 'play'; acc = 0; resultsT = -1; view.cam.snap = true; swallow();
   audio.duck(1); audio.music(levelMusic());
   ui.card(stop.name, level.tag || '', 3.6);
@@ -331,7 +402,6 @@ function recordWin() {
   r.done = true;
   r.best = r.best === undefined ? sim.time : Math.min(r.best, sim.time);
   r.motes = Math.max(r.motes || 0, sim.motes);
-  progress.purse = purse() + sim.motes;      // what you carried to the lantern goes in the purse
   if (sim.letters.every(Boolean)) r.moss = true;
   saveProgress();
 }
@@ -439,6 +509,12 @@ function updateHint() {
     if ((d.exit ? d.zone : 'main') === sim.zone && Math.abs(p.x - d.x) < 1.2 && Math.abs(p.y - d.y) < 1.5 && (d.exit || !sim.bonusDone[d.zone]))
       return ui.hint(`${kbd('up')} ${d.exit ? 'leave the hollow' : 'enter the hollow'}`);
   }
+  if (finder && sim.zone === 'main') {      // the finder wisp: says which way the nearest hidden thing lies
+    let best = null, bd = 18;
+    level.pickups.forEach((k, i) => { if ((k.type === 'letter' || k.type === 'moonstone') && !sim.taken[i] && (k.zone ?? 'main') === 'main') { const d = Math.hypot(k.x - p.x, k.y - p.y); if (d < bd) { bd = d; best = k; } } });
+    for (const d of level.doors) if (!d.exit && !sim.bonusDone[d.zone]) { const q = Math.hypot(d.x - p.x, d.y - p.y); if (q < bd) { bd = q; best = d; } }
+    if (best && bd > 1.2) { const dx = best.x - p.x, dy = best.y - p.y; return ui.hint(`\u2726 The wisp tugs ${Math.abs(dy) > Math.abs(dx) * 1.2 ? (dy > 0 ? 'upward' : 'downward') : dx > 0 ? 'onward' : 'back the way you came'}${Math.abs(dy) > 2.5 && Math.abs(dy) <= Math.abs(dx) * 1.2 ? (dy > 0 ? ', and up' : ', and down') : ''}`); }
+  }
   if (sim.zone !== 'main' || !settings.hints) return ui.hint('');
   const list = level.hints ? level.hints.map(([a, b, text]) => [a, b, () => text]) : HINTS;
   for (const [x0, x1, text, yMax] of list) if (p.x >= x0 && p.x <= x1 && (yMax === undefined || p.y < yMax)) return ui.hint(text());
@@ -473,7 +549,7 @@ function handle(e) {
     case 'bossCrash': audio.sfx('shield_break', { rate: 0.6 }); rumble(1, 300); break;
     case 'bossHit': audio.sfx('boss_hit', { alt: 0.8 }); rumble(0.6, 150); break;
     case 'bossFall': audio.sfx('hero_lost', { rate: 0.6 }); slowT = 0.9; break;      // let the last blow hang in the air
-    case 'bossDown': audio.music(levelMusic()); audio.sfx('boss_down'); audio.sfx('stone_break', { alt: 1 }); ui.toast('The way is open'); break;
+    case 'bossDown': earn(3); audio.music(levelMusic()); audio.sfx('boss_down'); audio.sfx('stone_break', { alt: 1 }); ui.toast('The way is open'); break;
     case 'kill': audio.sfx(e.how === 'sword' ? 'sword_hit' : e.how === 'bolt' ? 'bolt_hit' : 'goblin_bop', { alt: 1.15, rate: 1 + Math.min(6, e.chain) * 0.09 }); rumble(0.3, 70); if (e.chain >= 2 && e.how !== 'sword' && e.how !== 'bolt') ui.float('×' + e.chain, ...view.toScreen(e.x, e.y + 1), e.chain >= 5); break;
     case 'swing': audio.sfx('sword_swing'); break;
     case 'cast': audio.sfx('staff_cast'); break;
@@ -482,9 +558,10 @@ function handle(e) {
       if (e.kind === 'mote') { moteStreak = time - moteAt < 0.7 ? Math.min(12, moteStreak + 1) : 0; moteAt = time; audio.sfx('mote', { rate: 2 ** (moteStreak / 12), vol: 0.55, gap: 0.03, vary: 0 }); }
       else if (e.kind === 'moonstone') { audio.sfx('moonstone'); ui.toast('A moonstone!'); recordStones(); }
       else if (e.kind === 'letter') audio.sfx('moonstone', { rate: 1.3, vol: 0.8 });
+      else if (e.kind === 'coin') { audio.sfx('mote', { rate: 0.7, vol: 0.9 }); earn(1); ui.float('+1 coin', ...view.toScreen(e.x, e.y + 0.6)); }
       else if (e.kind !== 'life') audio.sfx(e.kind === 'weapon' ? 'pickup_weapon' : 'pickup_shield');
       break;
-    case 'life': audio.sfx('extra_life'); ui.toast(e.letters ? 'M-O-S-S! One more life' : e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
+    case 'life': if (e.letters) earn(3); audio.sfx('extra_life'); ui.toast(e.letters ? 'M-O-S-S! One more life and three coins' : e.chain ? 'Eight in a row: one more life' : 'One more life'); break;
     case 'cannonIn': audio.sfx('door', { rate: 1.5, vol: 0.8 }); break;
     case 'cannonFire': audio.sfx('staff_cast', { rate: 0.7 }); audio.sfx('swap', { rate: 1.4, vol: 0.7 }); rumble(0.5, 140); break;
     case 'shieldHit': audio.sfx('shield_hit'); rumble(0.6, 140); if (settings.flashes) ui.hurtFlash(); break;
@@ -513,7 +590,10 @@ function handle(e) {
     case 'enterBonus': audio.sfx('door'); audio.music('bonus'); ui.toast('A hidden hollow!'); break;
     case 'exitBonus': audio.sfx('door'); audio.music(levelMusic()); if (e.why === 'time') ui.toast('Too slow, this time'); else if (e.why === 'fall') ui.toast('Dropped out of the hollow'); break;
     case 'doorShut': ui.toast('This hollow is spent', 1.6); break;
-    case 'bonusClear': audio.sfx('bonus_clear'); break;
+    case 'bonusClear': audio.sfx('bonus_clear'); earn(2); ui.toast('Hollow cleared: two coins', 2); break;
+    case 'draught': audio.sfx('shield_hit', { rate: 0.8 }); ui.toast(e.left ? `The draught holds: ${e.left} left` : 'The draught is spent', 1.4); break;
+    case 'feather': audio.sfx('hero_freed', { rate: 1.3 }); ui.toast('The feather charm lifts you out', 2); break;
+    case 'whistle': audio.sfx('hero_freed'); ui.toast(`${NAMES[e.who]} comes back to the whistle`, 2); break;
     case 'tick': audio.sfx('timer_tick'); break;
     case 'complete': audio.music('complete', false); recordWin(); resultsT = 4.2; break;
   }
@@ -546,6 +626,7 @@ function frame(now) {
 
   if (ui.menuOpen) ui.nav(p);
   else if (state === 'map') updateMap(p);
+  else if (state === 'shop') updateShop(p);
   else if (state === 'play') {
     if (p.pause && sim.mode === 'play') pauseMenu();
     else if (!debug.freeze) {
@@ -571,7 +652,7 @@ function frame(now) {
   ui.showHud(state === 'play' || state === 'paused' || state === 'results');
   ui.hud(sim, settings); ui.update(dt); audio.update(dt);
   const staged = state === 'intro' || state === 'gate';
-  if (state !== 'map') view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' || staged, intro: staged ? introScene(state === 'gate' ? 0 : introT) : null });
+  if (state !== 'map' && state !== 'shop') view.draw(sim, sim.hitstop > 0 || state !== 'play' ? 1 : acc / DT, state === 'paused' ? 0 : dt, time, { title: state === 'title' || state === 'starting' || staged, intro: staged ? introScene(state === 'gate' ? 0 : introT) : null });
   requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && sim.mode === 'play') pauseMenu(); last = performance.now(); });

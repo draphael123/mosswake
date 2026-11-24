@@ -89,6 +89,10 @@ export function spawnRig(name, variant = {}) {
   let cur = null, curState = '';
   const bones = {}; inner.traverse((o) => { if (o.isBone) bones[o.name] = o; });
   const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qC = new THREE.Quaternion();
+  // Bones posed by hand this frame, with what they were before. They are put back before the next frame's
+  // animation runs: a clip that has no track for a bone would otherwise leave each frame's turn on top of the last.
+  const posed = new Map();
+  const keep = (b) => { if (!posed.has(b)) posed.set(b, b.quaternion.clone()); };
   return {
     root, inner,
     has: (state) => !!actions[state],
@@ -124,6 +128,7 @@ export function spawnRig(name, variant = {}) {
         const b = bones[names[i]], c = bones[names[i + 1]];
         if (!b || !c) return;
         root.updateWorldMatrix(true, true);
+        keep(b);
         b.getWorldPosition(vA); c.getWorldPosition(vB); vB.sub(vA).normalize(); vC.copy(target).sub(vA).normalize();
         qA.setFromUnitVectors(vB, vC); b.getWorldQuaternion(qB); b.parent.getWorldQuaternion(qC);
         qC.invert().multiply(qA).multiply(qB);
@@ -133,6 +138,7 @@ export function spawnRig(name, variant = {}) {
     // Swing a bone about the axis the game is viewed along (positive is anticlockwise on screen). Call after update(), parents first.
     turn(name, angle) {
       const b = bones[name]; if (!b || !angle) return;
+      keep(b);
       root.updateWorldMatrix(true, true);
       b.getWorldQuaternion(qB); b.parent.getWorldQuaternion(qC);
       qA.setFromAxisAngle(vA.set(0, 0, 1), angle);
@@ -143,6 +149,6 @@ export function spawnRig(name, variant = {}) {
     scaleBone(name, x, y = x, z = x) { if (bones[name]) bones[name].scale.set(x, y, z); },
     // Where a bone is, in the rig's own space, at a given moment of a clip. For timing clips against the rules.
     probe(state, time, bone) { const a = actions[state]; if (!a) return null; mixer.stopAllAction(); a.reset().play(); a.time = time; mixer.update(0); cur = null; return this.bonePos(bone); },
-    update(dt) { mixer.update(dt); },
+    update(dt) { for (const [b, q] of posed) b.quaternion.copy(q); posed.clear(); mixer.update(dt); },
   };
 }

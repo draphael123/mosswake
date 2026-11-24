@@ -232,6 +232,7 @@ export function buildForest() {
     b2: { id: 'b2', x0: 900, x1: 945, y0: 93, y1: 116, bonus: true, timer: 30, entry: { x: 902.5, y: 100 } },
   };
 
+  { let n = 0; for (const k of pickups) if (k.type === 'mote' && (k.zone ?? 'main') === 'main' && ++n % 19 === 10) k.type = 'coin'; }
   return {
     name: 'The Mosswake', id: 'forest', tag: 'Relight the lantern at the end of the road', spawn: { x: 5, y: 0 }, zones, solids, slopes, pickups, enemies, vines, bounces,
     brambles, doors, checkpoints, shrines, goal, decorTrunks, items, boss, stones: 3, campfire: { x: 8.4, y: 0 }, startLantern: { x: 6.5, y: 0 },

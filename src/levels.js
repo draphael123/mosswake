@@ -95,6 +95,7 @@ function hollow(k, id, door, timer = 28) {
 function mote3(k, x, y) { for (let i = 0; i < 3; i++) k.mote(x, y + i * 1.3); }
 
 function finish(k, meta, x1, yTop) {
+  { let n = 0; for (const p of k.L.pickups) if (p.type === 'mote' && !p.zone && ++n % 19 === 10) p.type = 'coin'; }      // now and then a mote is a lantern coin
   return Object.assign(k.L, { spawn: { x: 5, y: 0 }, stones: 3, zones: { main: { id: 'main', x0: 0, x1, y0: -8, y1: yTop + 24 }, ...k.L.rooms } }, meta);
 }
 
@@ -104,12 +105,12 @@ export function buildCamp() {
   const k = kit(), { ground, branch, slope, line, arc, foe, rune, flask, weapon, shield, stone, lantern, shrine, mover, spikes, jet, mote } = k;
   k.letter(0, 27, 3.2); k.letter(1, 162, 14.4); k.letter(2, 173.7, 16.7); k.letter(3, 212.5, 5.2);
   k.cannon(157, 9.9, 55, 21); k.cannon(166, 14.2, 40, 20);
-  hollow(k, 'b1', { x: 20.6, y: 3.3 });                                          // secret: its mouth is up on the scaffold only Tansy's jump reaches
+  hollow(k, 'b1', { x: 20.6, y: 2.4 });                                          // secret: its mouth is up on the scaffold only Tansy's jump reaches
   k.toad(194.5, 2);                                                               // a toad to ride through the gang and over the cook-fires                       // a high road over the bruiser: one catapult throws you into the next
   ground(-12, 0, 32);
   ground(0, 30, 0); ground(30, 34, -1.5); spikes(30, 34, -1.5); ground(34, 60, 0);
   line(6, 11, 1.2, 4); foe('footpad', 16, 0, 12, 22); rune(24.5, 0);
-  branch(17.5, 21.5, 3.3, false); stone(0, 19.5, 4.5);                       // the mage's jump reaches this scaffold
+  branch(17.5, 21.5, 2.4, false); stone(0, 19.5, 3.6);                       // a scaffold either hero can jump to (it was 3.3, which only Tansy could: Daniel could see the door and not reach it)
   arc(29.5, 34.5, 2.2, 1.2, 5);
   shield(38, 0); foe('rogue', 45, 0, 40, 50); line(46, 52, 1.2, 4); foe('archer', 57, 0);
   mover(65, 0, 3, 3, 0, 4); arc(61, 69, 1.5, 0.5, 5);
@@ -210,7 +211,7 @@ export function buildReach() {
     look: { weather: 'rain', far: ['hills', 'dead'], ambient: 'wisp', fore: 0x0c1214, sun: [12, 20, 18], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, water: -0.22, sky: ['#cfd6c8', '#8a9a98', '#4a5068', '#1a1a2a'], moss: 0x8f9a70, earth: 0x6f6658,
       leaves: [0x6a6644, 0x4a4a36, 0x8a8454], bark: 0xa8b0b4, bush: 0xb0a070, vine: 0x8a7a40, rock: 0x7c8488 },
     hints: [[19, 25.5, 'The wind is at your back here. Jump and let it carry you'], [84, 90, 'Now it blows against you. Take the short hops'],
-      [48, 51.5, 'Lily pads sink a moment after you land. Fall in and you swim: tap jump to stroke up, and leap out at the surface'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
+      [48, 51.5, 'Lily pads sink a moment after you land. Fall in and you swim: hold up or down to rise or dive, jump for a quick stroke, and jump at the surface to leap out'], [10, 17, 'Marsh frogs sit, then hop at you. Step in after they land']],
   }, x1, 12);
 }
 

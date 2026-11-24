@@ -24,6 +24,7 @@ export function createUI(root, onSound) {
     <div id="hint" class="hidden"></div>
     <div id="shade" class="hidden"></div>
     <div id="map" class="hidden"></div>
+    <div id="shop" class="hidden"></div>
     <div id="menu" class="hidden"></div>
     <div id="floats"></div>
     <div id="flash"></div>
@@ -160,10 +161,52 @@ export function createUI(root, onSound) {
         <g class="bobB"><circle cx="15" cy="-8" r="11" fill="#f0c9a0" stroke="#2a2a30" stroke-width="2"/><path d="M 0 -14 h 30 l -8 -4 l -4 -24 l -10 22 z" fill="#333789" stroke="#e3bb4e" stroke-width="2"/></g>
       </g>
     </svg>
-    <div class="maphead"><b>The Mosswake</b><span>${d.percent}% of the forest relit${d.purse !== undefined ? ` &nbsp;·&nbsp; purse ${d.purse} motes` : ''}</span></div>
+    <div class="maphead"><b>The Mosswake</b><span>${d.percent}% of the forest relit${d.purse !== undefined ? ` &nbsp;·&nbsp; ${d.purse} lantern coins` : ''}</span></div>
     <div class="mapinfo"><h3>${at.name}</h3><p>${at.info}</p><p class="keys">${d.foot}</p></div>`;
   }
   el.map.addEventListener('click', (e) => { const n = e.target.closest('.node'); if (n && mapClick) mapClick(+n.dataset.i); });
+
+  // ----------------------------------------------------------------- shop
+  // Inside the lantern-keeper's stall: Old Wick behind his counter, his wares on the board beside him, and
+  // whatever he has to say about the one you are looking at.
+  let shopClick = null;
+  function drawShop(d) {
+    const ink = INK, lamp = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -40 v18" stroke="${ink}" stroke-width="3"/><circle r="46" fill="url(#slamp)"/><path d="M-14 -22 h28 l6 34 h-40 z" fill="#ffd76a" stroke="${ink}" stroke-width="3"/><path d="M-18 -22 h36 l-6 -10 h-24 z M-22 12 h44 v7 h-44 z" fill="#3a2a18"/></g>`;
+    const rows = d.items.map((it, i) => `<button class="ware${i === d.at ? ' sel' : ''}${it.head ? ' head' : ''}" data-i="${i}"><span>${it.name}</span><em>${it.tag || ''}</em></button>`).join('');
+    $('shop').innerHTML = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+      <defs><radialGradient id="slamp"><stop offset="0" stop-color="rgba(255,200,90,0.75)"/><stop offset="1" stop-color="rgba(255,200,90,0)"/></radialGradient>
+        <linearGradient id="swall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a1c"/><stop offset="1" stop-color="#22160e"/></linearGradient></defs>
+      <rect width="1600" height="900" fill="url(#swall)"/>
+      ${Array.from({ length: 13 }, (_, i) => `<path d="M${i * 130 - 20} 0 V900" stroke="#2a1c12" stroke-width="5"/>`).join('')}
+      <path d="M0 150 H1600" stroke="#1a100a" stroke-width="12"/>
+      ${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 100 - 20} 60 h100 l-14 96 h-72 z" fill="${i % 2 ? '#c8452f' : '#f1e4bf'}" stroke="${ink}" stroke-width="4"/>`).join('')}
+      <path d="M40 330 h620 v16 h-620 z M40 470 h620 v16 h-620 z" fill="#6b4a2b" stroke="${ink}" stroke-width="4"/>
+      ${[90, 170, 250, 330, 560, 630].map((x, i) => `<path d="M${x} 330 v-${44 + (i % 3) * 14} q14 -22 28 0 v${44 + (i % 3) * 14} z" fill="${['#c8452f', '#6f9a48', '#7fa6c8', '#e3bb4e', '#9a7aff', '#d8a050'][i]}" stroke="${ink}" stroke-width="3"/>`).join('')}
+      ${[80, 150, 560, 620].map((x, i) => `<rect x="${x}" y="${420 - (i % 2) * 14}" width="50" height="${50 + (i % 2) * 14}" rx="6" fill="${['#8a6238', '#b98a52', '#7a5632', '#9a7448'][i]}" stroke="${ink}" stroke-width="3"/>`).join('')}
+      ${lamp(250, 230, 1.1)}${lamp(560, 250, 0.9)}${lamp(60, 250, 0.8)}
+      <g class="keeper" transform="translate(390 640)">
+        <path d="M-120 250 C-130 60 -90 -30 0 -30 C90 -30 130 60 120 250 Z" fill="#5a6a4a" stroke="${ink}" stroke-width="6"/>
+        <path d="M-60 20 q60 40 120 0 l10 170 h-140 z" fill="#b98a52" stroke="${ink}" stroke-width="5"/>
+        <circle cx="0" cy="-90" r="74" fill="#e8c9a0" stroke="${ink}" stroke-width="6"/>
+        <path d="M-70 -70 C-90 30 -40 90 0 96 C40 90 90 30 70 -70 C40 -30 -40 -30 -70 -70 Z" fill="#f1ede0" stroke="${ink}" stroke-width="5"/>
+        <path d="M-26 -60 q26 22 52 0" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round"/>
+        <g class="eyes"><ellipse cx="-28" cy="-104" rx="8" ry="10" fill="${ink}"/><ellipse cx="28" cy="-104" rx="8" ry="10" fill="${ink}"/></g>
+        <path d="M-48 -124 q20 -14 40 -2 M8 -126 q20 -12 40 2" fill="none" stroke="#f1ede0" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="0" cy="-84" r="13" fill="#d89a7a" stroke="${ink}" stroke-width="4"/>
+        <path d="M-110 -140 C-90 -200 90 -200 110 -140 Z" fill="#3a4a34" stroke="${ink}" stroke-width="6"/><path d="M-140 -140 h280" stroke="${ink}" stroke-width="16" stroke-linecap="round"/><path d="M-136 -140 h272" stroke="#4a5c40" stroke-width="9" stroke-linecap="round"/>
+        <g transform="translate(0 -196)"><rect x="-7" y="-22" width="14" height="26" fill="#f1e4bf" stroke="${ink}" stroke-width="3"/><path class="wick" d="M0 -56 q12 16 0 34 q-12 -18 0 -34" fill="#ffb040" stroke="${ink}" stroke-width="2.5"/><circle cy="-36" r="40" fill="url(#slamp)"/></g>
+        <g class="arm"><path d="M96 60 q70 -20 96 -90" fill="none" stroke="${ink}" stroke-width="40" stroke-linecap="round"/><path d="M96 60 q70 -20 96 -90" fill="none" stroke="#5a6a4a" stroke-width="30" stroke-linecap="round"/><circle cx="194" cy="-36" r="22" fill="#e8c9a0" stroke="${ink}" stroke-width="5"/>${lamp(196, 44, 0.9)}</g>
+      </g>
+      <path d="M0 760 h720 v140 h-720 z" fill="#7a5632" stroke="${ink}" stroke-width="6"/><path d="M0 760 h720" stroke="#9a7448" stroke-width="10"/>
+      ${[60, 200, 340, 480, 620].map((x) => `<path d="M${x} 770 v130" stroke="#5a3d26" stroke-width="4"/>`).join('')}
+    </svg>
+    <div class="shophead"><b>The Lantern-Keeper\u2019s Stall</b><span><i class="ic mote"></i> ${d.coins} lantern coin${d.coins === 1 ? '' : 's'}</span></div>
+    <div class="say"><b>Old Wick</b>${d.say}</div>
+    <div class="board">${rows}</div>
+    <div class="shopfoot">${d.foot}</div>`;
+    const s = $('shop').querySelector('.ware.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' });
+  }
+  $('shop').addEventListener('click', (e) => { const n = e.target.closest('.ware'); if (n && shopClick) shopClick(+n.dataset.i); });
 
   return {
     hud, showHud: (on) => show(el.hud, on), clock,
@@ -181,6 +224,7 @@ export function createUI(root, onSound) {
       if (p.confirm) act('act');
       else if ((p.back || p.pause) && menuDef.back) { onSound('menu_back'); menuDef.back(); }
     },
+    shop(def, onClick) { shopClick = onClick; show($('shop'), !!def); if (def) drawShop(def); },
     map(def, onClick) { mapDef = def; mapClick = onClick; show(el.map, !!def); if (def) drawMap(); },
     // The opening's letterbox bars and the line of words under the picture.
     bars(on) { $('bars').classList.toggle('on', !!on); },

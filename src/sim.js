@@ -51,6 +51,9 @@ export function createSim(level, opts = {}) {
     p: null, chain: 0, hitstop: 0,
     // What the lantern-keeper's stall can change: how long a blade and a shield last, and how far motes come to you.
     uses: opts.weaponUses ?? WEAPON_USES, soak: opts.shieldHits ?? SHIELD_HITS, reach: opts.moteReach ?? 0,
+    // Things carried in from the stall, each spent as it is used: a draught that shrugs off blows, a charm
+    // that lifts you out of one pit, a whistle that calls a lost companion straight back.
+    draught: 0, feather: false, whistle: false, coins: 0,
   };
   s.motesTotal = level.pickups.filter((k) => k.type === 'mote' && (k.zone ?? 'main') === 'main').length;
   resetActors(s);
@@ -371,12 +374,14 @@ function swim(s, input, pressed, dir, pool) {
     emit(s, 'splash', { x: p.x, y: pool.y });
   }
   if (dir) p.face = dir;
-  p.vx = approach(p.vx, dir * H.run * 0.62, 24 * DT);
+  p.vx = approach(p.vx, dir * H.run * 0.72, 24 * DT);
   if (pressed.jump) {
     if (p.y + H.h > pool.y - 0.9) { p.vy = H.jumpV * 0.95; p.noCut = true; emit(s, 'jump', { x: p.x, y: p.y }); emit(s, 'splash', { x: p.x, y: pool.y, out: true }); }
-    else { p.vy = 6.6; emit(s, 'stroke', { x: p.x, y: p.y + H.h * 0.6 }); }
+    else { p.vy = 6.6; p.vx += p.face * 2.2; p.strokeT = 0.45; emit(s, 'stroke', { x: p.x, y: p.y + H.h * 0.6 }); }      // a stroke: up, and a push the way you face
   }
-  const sink = input.down ? -4.5 : -1.5;
+  p.strokeT = Math.max(0, (p.strokeT || 0) - DT);
+  // Hold up to swim up, down to dive; let go and you sink only slowly. Jump is the quick stroke on top of that.
+  const sink = input.up ? 3.6 : input.down ? -4.6 : -0.7;
   p.vy = p.vy > sink ? Math.max(sink, p.vy - 13 * DT) : Math.min(sink, p.vy + 22 * DT);
   p.duck = false; p.coyote = 0; p.jumpBuf = 0; p.sprint = false; p.look = 0; p.lookT = 0;
   moveHero(s);
@@ -1011,6 +1016,11 @@ function dismount(s, dir, scared) {
 function hurt(s, pushDir) {
   const p = s.p;
   if (p.invuln > 0 || s.mode !== 'play') return;
+  if (s.draught > 0) {      // the ember draught: the blow lands and does nothing
+    s.draught--; p.invuln = 1.0; s.hitstop = 3; p.rolling = 0;
+    emit(s, 'draught', { x: p.x, y: p.y, left: s.draught });
+    return;
+  }
   if (s.riding) {      // the toad takes the fright instead of you
     dismount(s, pushDir, true);
     p.rolling = 0; p.attackT = 0; p.invuln = 1.3; p.vx = pushDir * 5; p.vy = 9; p.ground = false; s.hitstop = 5;
@@ -1031,10 +1041,22 @@ function loseLead(s) {
   const p = s.p;
   emit(s, 'heroLost', { who: s.lead, x: p.x, y: p.y });
   s.partner = false; s.lead = other(s.lead); p.invuln = 1.7; s.trail.length = 0;
+  if (s.whistle) {      // one blast and the other is back at your shoulder
+    s.whistle = false; s.partner = true;
+    Object.assign(s.f, { x: p.x - p.face, y: p.y + 4, px: p.x - p.face, py: p.y + 4, vx: 0, vy: 0, mode: 'fly', ground: false, stuck: 0, tries: 0 });
+    emit(s, 'whistle', { who: other(s.lead), x: p.x, y: p.y });
+  }
 }
 
 function pitFall(s) {
   const p = s.p;
+  if (s.feather) {      // the feather charm: lifted out and set down where you last stood, nothing lost
+    s.feather = false;
+    if (s.riding) { s.mounts[s.mount].state = 'wait'; s.mounts[s.mount].x = p.safeX; s.mounts[s.mount].y = p.safeY; s.riding = false; s.mount = -1; }
+    Object.assign(p, { x: p.safeX, y: p.safeY, px: p.safeX, py: p.safeY, vx: 0, vy: 0, ground: true, vine: -1, rolling: 0, shot: 0, invuln: 1.5 });
+    emit(s, 'feather', { x: p.x, y: p.y }); emit(s, 'rescue', { x: p.x, y: p.y });
+    return;
+  }
   if (s.riding) { s.mounts[s.mount].state = 'gone'; s.riding = false; s.mount = -1; }
   if (!s.partner) return die(s);
   loseLead(s);
@@ -1081,6 +1103,7 @@ function touchThings(s, pressed) {
     else if (k.type === 'mote') {
       if (s.bonus) s.bonus.got++; else if (++s.motes % 100 === 0) { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     } else if (k.type === 'moonstone') s.stones[k.id] = true;
+    else if (k.type === 'coin') s.coins++;
     else if (k.type === 'letter') { s.letters[k.id] = true; if (s.letters.every(Boolean)) { s.lives++; emit(s, 'life', { x: k.x, y: k.y, letters: true }); } }
     else if (k.type === 'life') { s.lives++; emit(s, 'life', { x: k.x, y: k.y }); }
     s.taken[i] = true;

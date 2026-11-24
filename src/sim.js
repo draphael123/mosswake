@@ -85,7 +85,7 @@ function resetActors(s) {
 const hero = (s) => HEROES[s.lead];
 // Pools of standing water: stretches of a level where a fall ends in a swim, not a loss.
 const poolAt = (s, x) => { for (const q of s.level.pools || []) if (x > q.x0 && x < q.x1) return q; return null; };
-const boxH = (s) => (s.p.rolling > 0 ? ROLL_H : s.p.duck ? DUCK_H : hero(s).h);
+const boxH = (s) => (s.p.rolling > 0 || s.p.sliding ? ROLL_H : s.p.duck ? DUCK_H : hero(s).h);
 const other = (who) => (who === 'knight' ? 'mage' : 'knight');
 const emit = (s, type, data) => s.events.push({ type, ...data });
 const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
@@ -147,7 +147,9 @@ export function step(s, input = NO_INPUT) {
     if (Math.ceil(s.bonus.timer) < before && s.bonus.timer < 5.01 && s.bonus.timer > 0) emit(s, 'tick');
     if (s.bonus.timer <= 0) exitBonus(s, 'time');
   }
-  if (s.mode === 'play' && p.y < s.level.zones[s.zone].y0) {
+  // In a level that climbs, the bottom of the zone is a long way down: a fall well below the last safe footing counts.
+  const fellFar = s.level.fallDepth && s.zone === 'main' && !p.ground && p.vine < 0 && !p.swim && p.y < p.safeY - s.level.fallDepth;
+  if (s.mode === 'play' && (p.y < s.level.zones[s.zone].y0 || fellFar)) {
     if (s.bonus) exitBonus(s, 'fall'); else pitFall(s);
   }
 }
@@ -171,8 +173,8 @@ function updateOnVine(s, input, pressed) {
   v.omega += (-k * Math.sin(v.theta) + dir * 2.6 * Math.cos(v.theta)) * DT;
   // Keep a held vine swinging at a useful size without asking for perfect pumping.
   const energy = 0.5 * v.omega * v.omega + k * (1 - Math.cos(v.theta));
-  if (energy < k * (1 - Math.cos(0.85))) v.omega += (v.omega >= 0 ? 1 : -1) * 1.4 * DT;
-  if (energy > k * (1 - Math.cos(1.05))) v.omega *= 0.97;
+  if (energy < k * (1 - Math.cos(1.12))) v.omega += (v.omega >= 0 ? 1 : -1) * 1.9 * DT;
+  if (energy > k * (1 - Math.cos(1.32))) v.omega *= 0.97;
   v.theta += v.omega * DT;
   if (dir) p.face = dir;
   p.vineR = Math.max(2.5, Math.min(v.len, p.vineR + ((input.down ? 1 : 0) - (input.up ? 1 : 0)) * 3.2 * DT));
@@ -185,7 +187,7 @@ function updateOnVine(s, input, pressed) {
   if (v.wither) { v.held += DT; if (v.held >= WITHER_TIME) snapped = true; }
   if (pressed.jump || snapped) {
     const vt = p.vineR * v.omega;
-    p.vx = vt * Math.cos(v.theta) + (snapped ? 0 : dir * 1.5);
+    p.vx = vt * Math.cos(v.theta) * (snapped ? 1 : 1.18) + (snapped ? 0 : dir * 2);      // a let-go throws you on, further than the swing alone would
     p.vy = vt * Math.sin(v.theta) + (snapped ? 0 : Math.sqrt(2 * H.gravity * 0.92));   // same lift for both heroes
     p.noCut = true; p.lastVine = p.vine; p.vineCd = 0.45; p.vine = -1; p.anim = 'jump';
     if (snapped) { v.gone = 3.5; emit(s, 'vineSnap', { x: p.x, y: p.y }); } else emit(s, 'jump', { vine: true });
@@ -255,10 +257,18 @@ function updatePlayer(s, input, pressed) {
     p.rolling = H.rollTime; p.rollCd = H.rollTime + 0.22; s.chain = 0;
     emit(s, 'roll', { x: p.x, y: p.y });
   }
+  const wasSliding = p.sliding; p.sliding = false;
   if (p.rolling > 0) {
     p.rolling -= DT;
     p.vx = p.face * H.rollSpeed;
     if (p.rolling <= 0) { p.rolling = 0; if (!canStand(s)) p.rolling = DT; }
+  } else if (p.ground && input.down && s.held < 0 && (p.grad || (wasSliding && Math.abs(p.vx) > 3))) {
+    // Hold down on a slope to sit back and slide. It gathers speed downhill, carries on along the flat
+    // until it runs out, and bowls over anything a dash would.
+    const down = p.grad ? -Math.sign(p.grad) : Math.sign(p.vx);
+    if (!wasSliding) { s.chain = 0; emit(s, 'slide', { x: p.x, y: p.y }); }
+    p.sliding = true; p.duck = false; p.face = down;
+    p.vx = p.grad ? approach(p.vx, down * 15.5, 30 * DT) : approach(p.vx, 0, 8 * DT);
   } else if (p.ground && p.duck) {
     p.vx = approach(p.vx, 0, H.friction * 1.2 * DT); if (dir) p.face = dir;
   } else if (p.ground) {
@@ -311,7 +321,7 @@ function updatePlayer(s, input, pressed) {
   p.look = input.up ? (p.lookT > 0.45 ? 1 : 0) : p.lookT > 1.1 ? -0.7 : 0;   // down is also duck, so it waits longer and peeks less
   if (p.ground && p.rolling <= 0 && Math.abs(p.vx) > 2) { p.stride += Math.abs(p.vx) * DT; if (p.stride > 1.75) { p.stride = 0; emit(s, 'step', { x: p.x, y: p.y, fast: p.sprint }); } }
   const skid = dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 2.5;
-  p.anim = p.attackT > 0 ? 'attack' : p.rolling > 0 ? 'roll' : !p.ground ? (p.vy > 0 ? 'jump' : 'fall') : p.duck ? 'duck' : skid ? 'skid' : Math.abs(p.vx) > 0.6 ? 'run' : 'idle';
+  p.anim = p.attackT > 0 ? 'attack' : p.sliding ? 'slide' : p.rolling > 0 ? 'roll' : !p.ground ? (p.vy > 0 ? 'jump' : 'fall') : p.duck ? 'duck' : skid ? 'skid' : Math.abs(p.vx) > 0.6 ? 'run' : 'idle';
 }
 
 // Under water: a slow sink, a stroke upward on each press of jump, and a leap clear from the surface.
@@ -735,10 +745,10 @@ function touchEnemies(s, input) {
       chainUp(s);
       killEnemy(s, e, 'stomp');
       p.vy = input.jump ? 17 : 12; p.noCut = true; p.rolling = 0; p.y = Math.max(p.y, e.y + e.h * 0.5); s.hitstop = 3;
-    } else if (p.rolling > 0 && !spiked && !blocked(s, e, p.px)) {
+    } else if ((p.rolling > 0 || (p.sliding && Math.abs(p.vx) > 4)) && !spiked && !blocked(s, e, p.px)) {
       chainUp(s);
       killEnemy(s, e, 'roll');
-      p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); s.hitstop = 2;   // a kill keeps the roll going
+      if (p.rolling > 0) { p.rolling = Math.max(p.rolling, 0.22); p.rollCd = Math.max(p.rollCd, 0.3); } s.hitstop = 2;   // a kill keeps the roll going
     } else if (p.ghost > 0 && !fromAbove) {
       /* dashing: spikes and shields are slipped past, not struck */
     } else {

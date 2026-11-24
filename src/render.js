@@ -31,6 +31,7 @@ const MOODS = {
   hollow: [0x4a3418, 0xffdc9a, 0xffc070, 3.0, 0xffd070], heartwood: [0x3a2410, 0xffc880, 0xffa850, 2.6, 0xffb040],
   marsh: [0x5a6468, 0xd0dcd8, 0xdfe6e0, 2.3, 0xcfe0d0], mire: [0x3e4458, 0xb8c0e0, 0xc8d0f0, 2.0, 0xb0b8ff],
   keep: [0x161c3a, 0x9fb0ff, 0xb8c8ff, 2.2, 0xa0b8ff], keepDeep: [0x10142c, 0x8f9cf0, 0xa8b4ff, 2.0, 0xffb060],
+  tower: [0x1c1612, 0xe0b890, 0xffb070, 2.3, 0xffa050], towerHigh: [0x161420, 0xc8b0c0, 0xff9a5a, 2.1, 0xff8a40],      // torchlit stone, no sky
   hills: [0x4a5d34, 0xfff2c2, 0xffe0a0, 4.1, 0xfff0a0],
 };
 const FOV = 30, ZOOMS = { close: 18.5, normal: 22, far: 26, macro: 5.5 };      // macro is for inspecting models up close
@@ -60,6 +61,21 @@ function noiseTexture(base, spread, streak = 0, size = 256, blots = 0) {
 }
 
 // Box whose texture repeats by size instead of stretching.
+// Coursed stone for the inside of the keep.
+function masonryTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'), r = rng(4242);
+  x.fillStyle = '#3a3840'; x.fillRect(0, 0, 256, 256);
+  for (let row = 0; row < 8; row++) for (let i = -1; i < 4; i++) {
+    const k = 104 + Math.round((r() - 0.5) * 34), bx = i * 64 + (row % 2) * 32 + 2, by = row * 32 + 2;
+    x.fillStyle = `rgb(${k},${k - 2},${k + 8})`; x.fillRect(bx, by, 60, 28);
+    x.fillStyle = 'rgba(255,255,255,0.07)'; x.fillRect(bx, by, 60, 3); x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(bx, by + 24, 60, 4);
+    for (let j = 0; j < 14; j++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},0.06)`; x.fillRect(bx + r() * 56, by + r() * 24, 2 + r() * 5, 1 + r() * 3); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
 function tiledBox(w, h, d, tile) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
   const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -439,7 +455,7 @@ export function createView(canvas) {
       if (P && P.bush) bush.add = bushB.add = (x, y, z, sx) => put('bush', x, y - (sx / 1.25) * 0.38, z, (sx / 1.25) * 2.1, undefined, look.bush === undefined ? {} : { tint: look.bush });
       for (let i = 0, n = Math.round(w * 1.1); i < n; i++) {
         const x = g.x0 + 0.4 + r() * (w - 0.8), k = r();
-        if (k < 0.4) { const z = -4.5 - Math.pow(r(), 1.4) * 16, s = 0.45 + r() * 0.75; (r() < 0.6 ? bush : bushB).add(x, g.y1 + s * 0.38, z, s * 1.25, s * 0.75, s, r() * 3, r() * 3, 0); }
+        if (k < 0.4) { if (look.bushes === false) continue; const z = -4.5 - Math.pow(r(), 1.4) * 16, s = 0.45 + r() * 0.75; (r() < 0.6 ? bush : bushB).add(x, g.y1 + s * 0.38, z, s * 1.25, s * 0.75, s, r() * 3, r() * 3, 0); }
         else { const z = r() < 0.25 ? 1.6 + r() * 2 : -1.3 - r() * 7, h = 0.16 + r() * 0.2, b = petal[Math.floor(r() * petal.length)]; grass.add(x, g.y1 + h / 2, z, 0.02, h, 0.02); b.add(x, g.y1 + h, z, 0.11, 0.07, 0.11, 0, r() * 3, 0); }
       }
     }
@@ -491,6 +507,14 @@ export function createView(canvas) {
         spots(46, (x) => { const y = topAt(x + 8); if (y !== null) put('tower', x + 8, y - 1, -13, 17, 0); });
         spots(8, (x, y) => { const z = -2.6 - r() * 2; if (put('torch', x, y, z, 2.2, 0)) glowAt(x, y + 2.1, z + 0.3, 0xff9a3a, 3.6); });
         spots(9, (x, y) => put(r() < 0.5 ? 'barrel' : 'crate', x, y, -3 - r() * 3, 0.8 + r() * 0.3));
+        return true;
+      }
+      if (k === 'tower') {      // the goblins' own tower: stores, mess tables, torches and their colours on every pillar
+        spots(8, (x, y) => { const z = -2.4 - r() * 1.6; if (put('torch', x, y, z, 2.2, 0)) glowAt(x, y + 2.1, z + 0.3, 0xff9a3a, 3.8); });
+        spots(5, (x, y) => put(r() < 0.5 ? 'barrel' : 'crate', x, y, -3 - r() * 4.5, 0.8 + r() * 0.5));
+        spots(13, (x, y) => { if (put('pillar', x, y, -7.6, 6.5 + r() * 2, 0)) put('banner', x, y + 2.6, -6.7, 3.2, 0, { loose: true }); });
+        spots(27, (x, y) => put('table', x, y, -4.8, 1.1));
+        spots(19, (x, y) => put('rubble', x, y, -6 - r() * 2, 0.7 + r() * 0.5));
         return true;
       }
       if (k === 'marsh') {
@@ -649,6 +673,33 @@ export function createView(canvas) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5 + r() * 4.5, 46), new THREE.MeshBasicMaterial({ map: shaftT, color: 0xfff1bd, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       m.position.set(x, floorAt(x) + 15, r() < 0.25 ? 2.5 : -2.5 - r() * 9); m.rotation.z = -0.42 - r() * 0.1; m.userData = { base: 0.2 + r() * 0.22, ph: r() * 6 };
       world.add(m); dyn.shafts.push(m);
+    }
+    // Indoors: a wall close behind the path instead of a forest and a sky, ribbed so it reads as curved,
+    // with openings that let the outside light in. Bark for the hollow oak, coursed stone for the keep.
+    if (look.inside) {
+      const I = look.inside, zm = L.zones.main, ix0 = zm.x0 - 40, ix1 = I.x1 ?? zm.x1 + 40, yb = zm.y0 - 12, yt = I.top ?? zm.y1 + 20, wz = I.z ?? -10, stone = I.kind === 'stone';
+      const wm = new THREE.MeshStandardMaterial({ map: stone ? masonryTexture() : tex.bark, color: I.color ?? (stone ? 0xa29ca8 : 0xc09a6a), roughness: 1 });
+      const wall = new THREE.Mesh(tiledBox(ix1 - ix0, yt - yb, 2, stone ? 6 : 9), wm); wall.position.set((ix0 + ix1) / 2, (yb + yt) / 2, wz - 1); wall.receiveShadow = true; world.add(wall);
+      const ribM = stone ? new THREE.MeshStandardMaterial({ color: I.rib ?? 0x6a6672, roughness: 1 }) : new THREE.MeshStandardMaterial({ map: tex.bark, color: I.rib ?? 0x9a7448, roughness: 1 });
+      const ribs = new Batch(world, stone ? M.geo.box : trunkGeo, ribM, 500, false, true), shelf = new Batch(world, M.geo.dome, M.material(I.shelf ?? 0xd9a04a, { roughness: 0.7 }), 300);
+      for (let x = ix0; x < ix1; x += stone ? 9 : 4.5 + r() * 5.5) {
+        if (stone) { ribs.add(x, (yb + yt) / 2, wz + 0.45, 1.3, yt - yb, 1.1); continue; }
+        const rad = 1.1 + r() * 1.7; ribs.add(x, (yb + yt) / 2, wz + 0.2, rad, yt - yb, rad * 0.55, 0, r() * 6, (r() - 0.5) * 0.05);
+        const fy = topAt(x); if (fy !== null) for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) { const s = 0.5 + r() * 0.7; shelf.add(x + (r() - 0.5) * rad, fy + 2.5 + i * 1.3 + r() * 5, wz + 0.2 + rad * 0.5, s, s * 0.35, s * 0.8); }      // bracket fungus up the ribs
+      }
+      const oc = document.createElement('canvas'); oc.width = 64; oc.height = 96;
+      { const x2 = oc.getContext('2d');
+        if (stone) { x2.fillStyle = '#fff'; x2.beginPath(); x2.moveTo(8, 96); x2.lineTo(8, 34); x2.arc(32, 34, 24, Math.PI, 0); x2.lineTo(56, 96); x2.fill(); x2.fillStyle = 'rgba(20,18,26,1)'; x2.fillRect(30, 6, 4, 90); x2.fillRect(8, 52, 48, 4); }
+        else { const g = x2.createRadialGradient(32, 48, 4, 32, 48, 46); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,0.95)'); g.addColorStop(0.75, 'rgba(255,255,255,0.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = g; x2.save(); x2.translate(32, 48); x2.scale(0.62, 1); x2.translate(-32, -48); x2.fillRect(-40, 0, 150, 96); x2.restore(); } }
+      const ot = new THREE.CanvasTexture(oc), om = new THREE.MeshBasicMaterial({ map: ot, color: I.glow ?? 0xffe2a0, transparent: true, fog: false });
+      for (let x = zm.x0 + 5 + r() * 6; x < Math.min(ix1, zm.x1) - 4; x += 12 + r() * 9) {
+        const fy = topAt(x); if (fy === null) continue;
+        const w = stone ? 1.7 : 1.6 + r() * 1.6, h = stone ? 3.6 : w * (1.3 + r() * 0.6), y = fy + 4.6 + r() * 2.4;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), om); m.position.set(x, y, wz + 0.08); world.add(m);
+        M.halo(world, I.glow ?? 0xffe2a0, w * 4.2, 0.26, [x, y, wz + 0.5]);
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, 15), new THREE.MeshBasicMaterial({ map: shaftT, color: I.glow ?? 0xffe2a0, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+        sh.position.set(x + 2.6, y - 5.6, wz + 4); sh.rotation.z = -0.44; sh.userData = { base: 0.13 + r() * 0.08, ph: r() * 6 }; world.add(sh); dyn.shafts.push(sh);
+      }
     }
     const mistT = M.haloTexture();
     // Standing water: a still surface running back from the cut, and the cut itself seen through its depth.
@@ -981,10 +1032,13 @@ export function createView(canvas) {
     g.hold('weapon', st.weapon > 0); g.hold('shield', st.shield > 0);
     // On a vine the body hangs from the hands: swing it about the grip, not the feet.
     const vine = a === 'vine', th = st.theta || 0, grip = HEROES[m.kind].h * 0.9, side = Math.cos(m.root.rotation.y) >= 0 ? 1 : -1;
-    g.root.rotation.z = vine ? th * side : 0;
+    // The body trails the rope rather than swinging as a rigid plank with it: it hangs nearer plumb and lags the turn.
+    m.hangA = vine ? (m.hangA ?? th * 0.7) + (th * 0.7 - (st.omega || 0) * 0.1 - (m.hangA ?? th * 0.7)) * Math.min(1, dt * 9) : undefined;
+    const ha = vine ? m.hangA : 0;
+    g.root.rotation.z = vine ? ha * side : 0;
     const hang = 1.8;      // how far below the grip the feet hang: arms at full stretch above the head
-    g.root.position.x = vine ? hang * Math.sin(th) * side : 0;
-    g.root.position.y = vine ? grip - hang * Math.cos(th) : a === 'duck' && !g.has('duck') ? -0.45 : 0;
+    g.root.position.x = vine ? hang * Math.sin(ha) * side : 0;
+    g.root.position.y = vine ? grip - hang * Math.cos(ha) : (a === 'duck' || a === 'slide') && !g.has('duck') ? -0.45 : 0;
     // One-shot moves (a swing, a throw, a take-off, a landing) start past the clip's wind-up, timed so the
     // clip's own strike falls inside the moment the rules count it, and are left to follow through.
     const once = (clip, at, speed, hold, fade = 0.05) => { g.play(clip, { speed, restart: true, fade, at }); m.busy = hold; m.busyClip = clip; };
@@ -1009,12 +1063,13 @@ export function createView(canvas) {
       else if (vine) g.play('idle', { speed: 0.3, fade: 0.1 });
       else if (air || (a === 'attack' && air)) g.play('air', { fade: 0.16 });
       else if (a === 'hurt') g.play('death');
-      else if (a === 'duck') g.play('duck', { fade: 0.1 });
+      else if (a === 'duck' || a === 'slide') g.play('duck', { fade: 0.1 });
       else if (a === 'skid') g.play('run', { speed: 0.45 });
       else g.play(st.carry ? 'carry' : 'idle', { fade: 0.16 });
     }
     m.lastAnim = a === 'attack' ? m.lastAnim : a;
     g.update(dt);
+    if (a === 'slide') g.root.rotation.z = side * 0.3;      // sat back on the heels
     m.swimK = Math.max(0, Math.min(1, (m.swimK || 0) + (a === 'swim' ? dt * 5 : -dt * 7)));
     if (m.swimK > 0 && !vine) {
       g.root.rotation.z = -side * 1.15 * m.swimK; g.root.position.y = 0.55 * m.swimK; g.root.position.x = -side * 0.35 * m.swimK;
@@ -1064,6 +1119,7 @@ export function createView(canvas) {
     lead.root.visible = !(p.invuln > 0 && s.mode === 'play' && Math.floor(time * 22) % 2 === 0);
     if (s.mode === 'dead') lead.spin.rotation.z += time * 9;
     if (p.rolling > 0 && s.mode === 'play' && dt > 0) { burst('dust', px - p.face * 0.5, py + 0.15, 1, { up: true }); burst(s.lead === 'mage' ? 'magic' : 'spark', px - p.face * (0.4 + Math.random()), py + 0.4 + Math.random() * 0.9, 1, { power: 0.2, vx: -p.face * 5, color: s.lead === 'mage' ? 0x9aa0ff : 0xe8eef8 }); }
+    if (p.sliding && s.mode === 'play' && dt > 0) burst('dust', px - p.face * 0.5, py + 0.12, 2, { up: true, power: 0.9 });
     if (done && Math.random() < dt * 14) burst('confetti', px + (Math.random() - 0.5) * 7, L.goal.y + 5.5, 1, { color: [0xffd76a, 0xff8fb0, 0x8fd8ff, 0xb6ff8a][Math.floor(Math.random() * 4)], power: 0.3 });
 
     // The partner has a body of its own in the rules; draw it where it is.

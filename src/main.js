@@ -10,6 +10,22 @@ import { loadRigs, rigInfo } from './rigs.js';
 import { loadProps } from './props.js';
 
 const STORE = 'mosswake.settings.v1', SAVE = 'mosswake.progress.v1';
+// What's new, newest first. Shown from the title screen. Add to the top with each deploy.
+const CHANGES = [
+  ['24 November, evening', [
+    'Lantern Keep rebuilt: a long climb up the inside of the goblins\u2019 tower, with the Bandit King on the roof',
+    'Withered Reach has water. Fall in and you swim: tap jump to stroke up, leap out at the surface. Fish, weed and motes to dive for',
+    'The dash now dodges: it slips through spiked brutes, shields, bosses and bolts',
+    'Hold down on a slope to slide, and bowl goblins over',
+    'Vines swing wider and throw you further',
+    'Five different bosses: each has his own build, colours and weapon',
+    'The Hollow Oak looks like the inside of a tree; its top third is no longer bare',
+    'Smoother: the forest ran at about 45 frames a second and now holds 60. New setting: Steady frame rate',
+    'New sword swing, overhead carry, vine hang, take-off and landing for both heroes',
+    'One style of tree per level; no more tables hanging over gaps or rocks you walk through',
+  ]],
+  ['24 November, morning', ['Five levels, each ending in a goblin chief', 'Modelled scenery, a parchment map, framed menus']],
+];
 const NAMES = { knight: 'Sir Corwin', mage: 'Tansy' };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -88,6 +104,8 @@ function titleMenu(drop) {
   const items = [
     { label: hasProgress() ? 'Continue' : 'Begin', act: openMap },
     { label: 'Settings', act: () => settingsMenu(() => titleMenu()) },
+    { label: 'What\u2019s new', act: () => ui.menu({ title: 'What\u2019s new', back: () => titleMenu(), foot: footNav(),
+      body: CHANGES.map(([when, list]) => `<b>${when}</b><br>` + list.map((t) => '\u2022 ' + t).join('<br>')).join('<br><br>'), items: [{ label: 'Back', act: () => titleMenu() }] }) },
   ];
   if (hasProgress()) items.push({ label: 'Start over', act: () => ui.menu({ title: 'Start over?', sub: 'Every lantern goes dark again', back: () => titleMenu(), start: 1, items: [
     { label: 'Yes, erase my progress', act: () => { progress = {}; saveProgress(); sim = newSim(); titleMenu(); ui.toast('Progress erased'); } },
@@ -309,6 +327,7 @@ const HINTS = [
   [82.5, 88, () => 'A fire flask bursts where it lands and catches everything close by'],
   [90.5, 96.5, () => 'Red caps throw you high'],
   [300.5, 308, () => 'Downhill you run faster, and a runestone thrown downhill keeps rolling'],
+  [330, 336, () => `Hold ${kbd('down')} on a slope to slide. A slide bowls goblins over`],
   [394, 401, () => 'The Toll-Keeper bars the lantern. Branches clear his shockwaves; leave them when he lobs fire. Stomp him while his hammer is stuck'],
   [117, 122, () => 'Some walls only fire will open', 2],
   [134, 143.4, () => `Brambles give way to a dash or a thrown runestone`, 3],
@@ -343,6 +362,7 @@ function handle(e) {
     case 'step': audio.sfx('footstep', { vol: e.fast ? 0.4 : 0.28, alt: 1.6, rate: sim.lead === 'mage' ? 1.15 : 1, gap: 0.08 }); break;
     case 'roll': audio.sfx('dash', { vol: 0.8 }); break;
     case 'bounce': audio.sfx('bounce'); break;
+    case 'slide': audio.sfx('dash', { rate: 0.7, vol: 0.6 }); break;
     case 'splash': audio.sfx('land', { rate: 0.55, vol: 0.9 }); break;
     case 'stroke': audio.sfx('jump', { rate: 0.6, vol: 0.3 }); break;
     case 'lift': audio.sfx('lift', { alt: 0.8 }); break;

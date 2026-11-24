@@ -119,10 +119,10 @@ export function buildOak() {
   ground(241, 298, 25); arc(226, 241, 26.4, 0.5, 6);
   const x1 = arena(k, 256, 25, { name: 'Grubnash the Climber', look: 'grub', hp: 5, attacks: ['leapUp', 'windup', 'lobUp'], tint: 0x4a6a2a });
   return finish(k, {
-    id: 'oak', name: 'The Hollow Oak', music: 'oak',
+    id: 'oak', name: 'The Hollow Oak', music: 'oak', fallDepth: 11,
     regions: [{ x0: -20, x1: 120, kind: 'hollow' }, { x0: 120, x1: 400, kind: 'heartwood' }],
     dress: [{ x0: -20, x1: 320, kind: 'grove' }],
-    look: { sun: [-5, 30, 12], treeModel: null, canopy: true, trunks: 1.7, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
+    look: { sun: [-5, 30, 12], treeModel: null, canopy: false, giants: false, flutter: false, inside: { kind: 'bark', glow: 0xffe2a0 }, sky: ['#ffe6a8', '#d99a44', '#6a4420', '#1c1208'], moss: 0xb0a460, earth: 0x96704a, hues: [0xffb040, 0xff7a3a, 0xffe07a] },
     hints: [[43, 47.5, 'Old bark gives way a moment after you land. Keep moving'], [70, 75, 'Spiders drop on a thread. Slip under as they climb, or bounce on their backs']],
   }, x1, 30);
 }
@@ -165,16 +165,19 @@ export function buildReach() {
 }
 
 // ----------------------------------------------------------- 5. Lantern Keep
-// The ruined castle at night: fire on a timer, and everything the road has taught you.
+// Up the inside of the goblins' tower, floor by floor, by stair, hoist, crumbling step and ramp, with
+// fire on a timer and everything the road has taught you. The Bandit King waits on the roof.
 export function buildKeep() {
   const k = kit(), { ground, branch, slope, line, arc, foe, rune, flask, weapon, shield, stone, life, lantern, shrine, mover, crumb, spikes, jet, mote } = k;
-  ground(-12, 0, 36);
+  ground(-12, 0, 70);
+  // The gatehouse
   ground(0, 24, 0); line(6, 12, 1.2, 4); foe('footpad', 15, 0, 11, 22); weapon(9, 0);
   ground(24, 36, 2.2); ground(36, 60, 4.4); foe('gknight', 33, 2.2, 29.5, 35); rune(25, 2.2);
   jet(42, 4.4, 2.6, 0); jet(47, 4.4, 2.6, 0.33); jet(52, 4.4, 2.6, 0.66); line(44.5, 49.5, 5.6, 2); foe('archer', 57.5, 4.4);
   ground(64, 80, 4.4); lantern(66.5, 4.4); foe('rogue', 73, 4.4, 68, 78); shield(69, 4.4); arc(60, 64, 5.6, 0.8, 3);
   branch(70, 74, 7.7, false); stone(0, 72, 8.9);                                  // the mage's ledge
-  mover(82, 7.3, 3.2, 0, 2.9, 5); mote(82, 7); mote(82, 9.2); mote(82, 11.4);
+  mover(82.4, 7.3, 3.2, 0, 2.9, 5); mote(82.4, 7); mote(82.4, 9.2); mote(82.4, 11.4);      // every lift runs flush against the wall it climbs, so nobody slips down beside it
+  // The guardroom
   ground(84, 96, 10.2); ground(96, 100, 8.8); spikes(96, 100, 8.8); ground(100, 110, 10.2);
   foe('gknight', 90, 10.2, 86, 95); flask(85.5, 10.2); foe('footpad', 105, 10.2, 101, 109); arc(95.5, 100.5, 12.2, 1, 4);
   crumb(112, 115, 10.2); crumb(118, 121, 10.2); crumb(124, 127, 10.2); mote(113.5, 11.5); mote(119.5, 11.5); mote(125.5, 11.5);
@@ -182,16 +185,31 @@ export function buildKeep() {
   ground(130, 150, 10.2); shrine(133, 10.2); foe('archer', 146, 10.2); foe('rogue', 140, 10.2, 135, 144); weapon(136, 10.2);
   mover(154.5, 10.2, 3, 2.5, 0, 4.4); mover(164.5, 10.2, 3, 2.5, 0, 4.4, 0.5); arc(151, 159, 11.6, 0.4, 4); arc(161, 169, 11.6, 0.4, 4);
   ground(170, 196, 10.2); lantern(172.5, 10.2); foe('gknight', 182, 10.2, 176, 188); foe('archer', 192, 10.2); rune(174.5, 10.2); life(190, 13.6);
-  slope(196, 210, 10.2, 4); for (let i = 0; i < 6; i++) mote(197.5 + i * 2.2, 10.2 - (i * 2.2 + 1.5) * (6.2 / 14) + 1.2);
-  ground(210, 226, 4); jet(214.5, 4, 2.2, 0); jet(219.5, 4, 2.2, 0.5); foe('rogue', 223, 4, 221, 225.5);
-  mover(228, 6.4, 2.6, 0, 2.2, 3.6); stone(2, 228, 11.6);                          // a small lift over the last gap; the stone is at its top
-  ground(230, 288, 4); foe('footpad', 236, 4, 232, 241);
-  const x1 = arena(k, 246, 4, { name: 'The Bandit King', look: 'king', hp: 7, attacks: ['windup', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a });
+  // The great stair and the kitchens
+  ground(196, 204, 12.4); ground(204, 212, 14.6); ground(212, 236, 16.8); mote(200, 13.8); mote(208, 16); foe('footpad', 208, 14.6, 205, 211);
+  jet(218, 16.8, 2.2, 0); jet(223, 16.8, 2.2, 0.5); jet(228, 16.8, 2.2, 0); line(220.5, 225.5, 18, 2); foe('rogue', 232.5, 16.8, 230, 235.5); flask(214, 16.8);
+  mover(238.4, 19.7, 3.2, 0, 2.9, 5); mote(238.4, 19.4); mote(238.4, 21.6); mote(238.4, 23.8);
+  // The barracks
+  ground(240, 262, 22.6); lantern(242.5, 22.6); weapon(245, 22.6); foe('gknight', 252, 22.6, 247, 258); foe('archer', 259.5, 22.6); line(247, 255, 23.8, 4);
+  crumb(264, 267, 23.6); crumb(270, 273, 25.1); crumb(276, 279, 26.6); crumb(282, 285, 28.1);
+  mote(265.5, 24.9); mote(271.5, 26.4); mote(277.5, 27.9); mote(283.5, 29.4);
+  // The armoury
+  ground(288, 312, 29.6); shrine(291, 29.6); shield(294, 29.6); foe('rogue', 300, 29.6, 296, 305); foe('footpad', 308, 29.6, 304, 311); rune(289.5, 29.6);
+  mover(316.5, 29.6, 3, 2.5, 0, 4.4); mover(326.5, 29.6, 3, 2.5, 0, 4.4, 0.5); arc(313, 321, 31, 0.4, 4); arc(323, 331, 31, 0.4, 4);
+  ground(332, 356, 29.6); lantern(334.5, 29.6); jet(340, 29.6, 2.2, 0); jet(345, 29.6, 2.2, 0.5); foe('gknight', 351, 29.6, 348, 355); line(341.5, 343.5, 30.8, 2);
+  // The last ramp and the lift to the roof
+  slope(356, 368, 29.6, 34.6); for (let i = 0; i < 5; i++) mote(357.5 + i * 2.2, 29.6 + (i * 2.2 + 1.5) * (5 / 12) + 1.2);
+  ground(368, 380, 34.6); foe('archer', 377, 34.6); life(372, 38);
+  mover(382.4, 37.5, 3.2, 0, 2.9, 5); stone(2, 382.4, 43.6);                           // ride the lift to its top and jump
+  ground(384, 442, 40.4);
+  const x1 = arena(k, 400, 40.4, { name: 'The Bandit King', look: 'king', hp: 7, attacks: ['windup', 'lobUp', 'leapUp', 'summon', 'chargeUp'], gang: 'rogue', tint: 0x7a1a1a });
   return finish(k, {
-    id: 'keep', name: 'Lantern Keep', music: 'keep',
-    regions: [{ x0: -20, x1: 130, kind: 'keep' }, { x0: 130, x1: 400, kind: 'keepDeep' }],
-    dress: [{ x0: -20, x1: 320, kind: 'ruins' }, { x0: -20, x1: 320, kind: 'keep' }],
-    look: { sun: [16, 22, 9], treeModel: 'pine', treeStep: 18, treeH: 9, canopy: false, trunks: 0.2, shafts: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a94a0, earth: 0x70727c },
-    hints: [[25, 30, 'A goblin knight\'s shield stops everything from the front. Land on his helm, or get behind him'], [37, 41, 'The keep\'s fires flare on a beat']],
-  }, x1, 16);
+    id: 'keep', name: 'Lantern Keep', music: 'keep', fallDepth: 11,
+    regions: [{ x0: -20, x1: 200, kind: 'tower' }, { x0: 200, x1: 386, kind: 'towerHigh' }, { x0: 386, x1: 520, kind: 'keep' }],
+    dress: [{ x0: -20, x1: 384, kind: 'tower' }, { x0: 384, x1: 460, kind: 'keep' }],
+    look: { sun: [16, 22, 9], treeModel: null, canopy: false, giants: false, shafts: false, flutter: false, moon: true, sky: ['#3a4a8a', '#26305e', '#141a38', '#070914'], moss: 0x8a8690, earth: 0x77737c, bark: 0x8a8690,
+      leaves: [0x4a5a52, 0x34443c, 0x5a6a5a], rock: 0x8a8a96, bushes: false, inside: { kind: 'stone', x1: 384, top: 43.5, glow: 0xa8c0ff } },
+    hints: [[25, 30, 'A goblin knight\'s shield stops everything from the front. Land on his helm, dash through him, or get behind him'], [37, 41, 'The keep\'s fires flare on a beat'],
+      [2, 10, 'The goblins\' tower. The Bandit King is on the roof'], [236, 240, 'Another hoist. Up again']],
+  }, x1, 56);
 }

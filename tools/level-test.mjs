@@ -20,7 +20,7 @@ function bot() {
     if (p.vine >= 0) { const v = s.vines[p.vine]; inp.down = true; jump = v.theta > 0.5 && v.omega > 0.4; }
     else if (p.ground) {
       const wh = wallH(p.x + 0.75), noFloor = !groundAt(p.x + 0.7);
-      const reach = tops.some((r) => r.x1 > p.x + 0.9 && r.x0 < p.x + 4.4 && r.y1 <= p.y + 2.4 && r.y1 >= p.y - 3.5 && !(r.x0 <= p.x && r.x1 >= p.x)) || onSlope(p.x + 3);
+      const reach = tops.some((r) => r.x1 > p.x + 0.9 && r.x0 < p.x + 4.4 && r.y1 <= p.y + (r.mover !== undefined ? 0.8 : 2.4) && r.y1 >= p.y - 3.5 && !(r.x0 <= p.x && r.x1 >= p.x)) || onSlope(p.x + 3);
       const vineNear = s.vines.some((v) => v.gone <= 0 && v.x > p.x && v.x < p.x + 6.5);
       const moverNear = s.movers.some((m, i) => i !== p.plat && m.def.x + Math.abs(m.def.ax || 0) + m.def.w / 2 > p.x && m.def.x - Math.abs(m.def.ax || 0) - m.def.w / 2 < p.x + 6);
       if (wh > 2.5) { if (p.plat >= 0 || moverNear) inp.right = false; else jump = true; }
